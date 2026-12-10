@@ -1,0 +1,554 @@
+package de.firstresponder.einsatzstatistik.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import de.firstresponder.einsatzstatistik.AppViewModel
+import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Auswahl
+import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.ListenTyp
+import de.firstresponder.einsatzstatistik.data.Person
+import de.firstresponder.einsatzstatistik.data.Stichwort
+import de.firstresponder.einsatzstatistik.logik.MONATE
+import de.firstresponder.einsatzstatistik.logik.WOCHENTAGE
+import de.firstresponder.einsatzstatistik.logik.alarmstunde
+import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.logik.alsText
+import de.firstresponder.einsatzstatistik.logik.anfahrtMin
+import de.firstresponder.einsatzstatistik.logik.ausrueckenMin
+import de.firstresponder.einsatzstatistik.logik.datumDeutsch
+import de.firstresponder.einsatzstatistik.logik.datumWert
+import de.firstresponder.einsatzstatistik.logik.gesamtMin
+import de.firstresponder.einsatzstatistik.logik.isoJahr
+import de.firstresponder.einsatzstatistik.logik.kw
+import de.firstresponder.einsatzstatistik.logik.qualifikation
+import de.firstresponder.einsatzstatistik.logik.wochenart
+import de.firstresponder.einsatzstatistik.logik.wochentag
+import de.firstresponder.einsatzstatistik.logik.zahlAusText
+import de.firstresponder.einsatzstatistik.logik.zahlEingabe
+import de.firstresponder.einsatzstatistik.logik.zeitAus
+import kotlinx.coroutines.launch
+import java.time.LocalTime
+
+/** Offene Listenauswahl im Formular. */
+private class Auswahlziel(
+    val titel: String,
+    val optionen: List<String>,
+    val wert: String,
+    val setzen: (String) -> Unit,
+    val zusatz: (String) -> String? = { null },
+    val neuText: ((String) -> String)? = null,
+    val onNeu: ((String) -> Unit)? = null,
+    val sucheFokus: Boolean = false,
+)
+
+private class Zeitziel(val titel: String, val wert: String, val setzen: (String) -> Unit)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: SnackbarHostState) {
+    val scope = rememberCoroutineScope()
+    var verwerfenFragen by remember { mutableStateOf(false) }
+    var loeschenFragen by remember { mutableStateOf(false) }
+    var auswahl by remember { mutableStateOf<Auswahlziel?>(null) }
+    var zeitZiel by remember { mutableStateOf<Zeitziel?>(null) }
+    var datumOffen by remember { mutableStateOf(false) }
+    var qualiFuer by remember { mutableStateOf<String?>(null) }
+    var kmText by remember(e.id) { mutableStateOf(e.kilometer?.let { zahlEingabe(it) } ?: "") }
+
+    /** Änderung immer auf den aktuellen Entwurf anwenden. */
+    fun mit(f: (Einsatz) -> Einsatz) {
+        vm.entwurf?.let { vm.entwurfAendern(f(it)) }
+    }
+
+    fun schliessen() {
+        if (vm.entwurfGeaendert) verwerfenFragen = true else vm.entwurfSchliessen()
+    }
+
+    fun speichern() {
+        vm.entwurfSpeichern()?.let { fehler -> scope.launch { snackbar.showSnackbar(fehler) } }
+    }
+
+    BackHandler { schliessen() }
+
+    val quali = remember(daten.besatzung) { daten.qualifikationen() }
+    val gruppeVon = remember(daten.stichworte) { daten.stichworte.associate { it.stichwort to it.gruppe } }
+    val doppelt = remember(daten.einsaetze, e.nummer, e.id) {
+        val n = e.nummer.trim()
+        if (n.isEmpty()) null else daten.einsaetze.firstOrNull { it.id != e.id && it.nummer.trim() == n }
+    }
+
+    fun listenAuswahl(typ: ListenTyp, titel: String, wert: String, setzen: (Einsatz, String) -> Einsatz) {
+        auswahl = Auswahlziel(
+            titel = titel,
+            optionen = daten.liste(typ),
+            wert = wert,
+            setzen = { w -> mit { setzen(it, w) } },
+            neuText = { "„$it“ als ${typ.einzahl} anlegen" },
+            onNeu = { neu ->
+                vm.listeHinzufuegen(typ, neu)
+                val vorhanden = vm.daten.value.liste(typ).firstOrNull { it.equals(neu, ignoreCase = true) } ?: neu
+                mit { setzen(it, vorhanden) }
+                auswahl = null
+            },
+            sucheFokus = daten.liste(typ).size > 15,
+        )
+    }
+
+    fun personAuswahl(index: Int) {
+        auswahl = Auswahlziel(
+            titel = "Person ${index + 1}",
+            optionen = daten.besatzung.map { it.name },
+            wert = e.personen[index],
+            setzen = { w -> mit { it.mitPerson(index, w) } },
+            zusatz = { name -> quali[name]?.ifBlank { "Qualifikation offen" } },
+            neuText = { "„$it“ zur Besatzung hinzufügen" },
+            onNeu = { name ->
+                val fehler = vm.personSpeichern(null, Person(name))
+                val vorhanden = vm.daten.value.besatzung.firstOrNull { it.name.equals(name, ignoreCase = true) }?.name ?: name
+                mit { it.mitPerson(index, vorhanden) }
+                auswahl = null
+                if (fehler == null) qualiFuer = vorhanden
+            },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = { schliessen() }) { Icon(Icons.Filled.Close, contentDescription = "Schließen") }
+                },
+                title = { Text(if (vm.entwurfIstNeu) "Neuer Einsatz" else "Einsatz bearbeiten") },
+                actions = {
+                    if (!vm.entwurfIstNeu) {
+                        IconButton(onClick = { loeschenFragen = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Einsatz löschen")
+                        }
+                    }
+                    TextButton(onClick = { speichern() }) {
+                        Text("Speichern", fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (vm.entwurfWiederhergestellt) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Restore, contentDescription = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Nicht gespeicherter Einsatz wurde wiederhergestellt.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ Einsatz
+            AbschnittKarte("Einsatz", icon = Icons.Filled.Badge) {
+                OutlinedTextField(
+                    value = e.nummer,
+                    onValueChange = { v -> mit { it.copy(nummer = v) } },
+                    label = { Text("Einsatznummer *") },
+                    singleLine = true,
+                    isError = e.nummer.isBlank() || doppelt != null,
+                    supportingText = {
+                        when {
+                            e.nummer.isBlank() -> Text("Pflichtfeld – nur Einsätze mit Nummer zählen in der Statistik.")
+                            doppelt != null -> Text("Nummer bereits vergeben (Einsatz vom ${datumDeutsch(doppelt.datum)}).")
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val datumWert = e.datumWert()
+                KlickFeld(
+                    label = "Datum",
+                    wert = datumWert?.let { "${WOCHENTAGE[it.dayOfWeek.value - 1]}, ${datumDeutsch(e.datum)}" } ?: "",
+                    platzhalter = "Datum wählen",
+                    leadingIcon = Icons.Filled.Event,
+                    onClick = { datumOffen = true },
+                )
+                KlickFeld(
+                    label = "Einsatzstichwort",
+                    wert = e.stichwort,
+                    leadingIcon = Icons.Filled.LocalOffer,
+                    supporting = gruppeVon[e.stichwort]?.takeIf { it.isNotBlank() },
+                    trailing = leerenKnopf(e.stichwort) { mit { it.copy(stichwort = "") } },
+                    onClick = {
+                        auswahl = Auswahlziel(
+                            titel = "Einsatzstichwort",
+                            optionen = daten.stichworte.map { it.stichwort },
+                            wert = e.stichwort,
+                            setzen = { w -> mit { it.copy(stichwort = w) } },
+                            zusatz = { gruppeVon[it] },
+                            neuText = { "„$it“ zum Stichwortkatalog hinzufügen" },
+                            onNeu = { neu ->
+                                vm.stichwortSpeichern(null, Stichwort(neu, herkunft = "Eigene Ergänzung"))
+                                val vorhanden = vm.daten.value.stichworte
+                                    .firstOrNull { it.stichwort.equals(neu, ignoreCase = true) }?.stichwort ?: neu
+                                mit { it.copy(stichwort = vorhanden) }
+                                auswahl = null
+                            },
+                            sucheFokus = true,
+                        )
+                    },
+                )
+                KlickFeld(
+                    label = "Alarmierung",
+                    wert = e.alarmierung,
+                    leadingIcon = Icons.Filled.NotificationsActive,
+                    trailing = leerenKnopf(e.alarmierung) { mit { it.copy(alarmierung = "") } },
+                    onClick = { listenAuswahl(ListenTyp.ALARMIERUNG, "Alarmierung", e.alarmierung) { x, w -> x.copy(alarmierung = w) } },
+                )
+                AuswahlChips("Einsatzart", Auswahl.EINSATZART, e.einsatzart) { w -> mit { it.copy(einsatzart = w) } }
+                AuswahlChips("Sonderrechte", Auswahl.SONDERRECHTE, e.sonderrechte) { w -> mit { it.copy(sonderrechte = w) } }
+            }
+
+            // ------------------------------------------------------------ Zeiten
+            AbschnittKarte("Zeiten", icon = Icons.Filled.Schedule, untertitel = "„Jetzt“ setzt die aktuelle Uhrzeit") {
+                ZeitZeile("Alarmzeit", e.alarmzeit, onOeffnen = {
+                    zeitZiel = Zeitziel("Alarmzeit", e.alarmzeit) { w -> mit { it.copy(alarmzeit = w) } }
+                }, onSetzen = { w -> mit { it.copy(alarmzeit = w) } })
+                ZeitZeile("Status 3 (Ausrücken)", e.status3, onOeffnen = {
+                    zeitZiel = Zeitziel("Status 3", e.status3) { w -> mit { it.copy(status3 = w) } }
+                }, onSetzen = { w -> mit { it.copy(status3 = w) } })
+                ZeitZeile("Status 4 (Ankunft)", e.status4, onOeffnen = {
+                    zeitZiel = Zeitziel("Status 4", e.status4) { w -> mit { it.copy(status4 = w) } }
+                }, onSetzen = { w -> mit { it.copy(status4 = w) } })
+                ZeitZeile("Ende", e.ende, onOeffnen = {
+                    zeitZiel = Zeitziel("Ende", e.ende) { w -> mit { it.copy(ende = w) } }
+                }, onSetzen = { w -> mit { it.copy(ende = w) } })
+                BerechnetZeile(
+                    listOf(
+                        "Ausrücken" to (e.ausrueckenMin()?.let { "$it min" } ?: "–"),
+                        "Anfahrt" to (e.anfahrtMin()?.let { "$it min" } ?: "–"),
+                        "Gesamt" to (e.gesamtMin()?.let { "$it min" } ?: "–"),
+                    ),
+                )
+            }
+
+            // ------------------------------------------------------------ Patient
+            AbschnittKarte("Patient", icon = Icons.Filled.Person, untertitel = "Keine Namen oder identifizierenden Angaben speichern") {
+                AuswahlChips("Geschlecht", Auswahl.GESCHLECHT, e.geschlecht) { w -> mit { it.copy(geschlecht = w) } }
+                AuswahlChips("Altersgruppe", Auswahl.ALTERSGRUPPE, e.altersgruppe) { w -> mit { it.copy(altersgruppe = w) } }
+            }
+
+            // ------------------------------------------------------------ Fahrzeuge
+            AbschnittKarte("Fahrzeuge", icon = Icons.Filled.DirectionsCar) {
+                KlickFeld(
+                    label = "Eigenes Fahrzeug",
+                    wert = e.eigenesFahrzeug,
+                    trailing = leerenKnopf(e.eigenesFahrzeug) { mit { it.copy(eigenesFahrzeug = "") } },
+                    onClick = { listenAuswahl(ListenTyp.DRK, "Eigenes Fahrzeug", e.eigenesFahrzeug) { x, w -> x.copy(eigenesFahrzeug = w) } },
+                )
+                KlickFeld(
+                    label = "Übergabe Fahrzeug",
+                    wert = e.uebergabeFahrzeug,
+                    trailing = leerenKnopf(e.uebergabeFahrzeug) { mit { it.copy(uebergabeFahrzeug = "") } },
+                    onClick = { listenAuswahl(ListenTyp.HLR, "Übergabe Fahrzeug", e.uebergabeFahrzeug) { x, w -> x.copy(uebergabeFahrzeug = w) } },
+                )
+                KlickFeld(
+                    label = "Weiteres Fahrzeug",
+                    wert = e.weiteresFahrzeug,
+                    trailing = leerenKnopf(e.weiteresFahrzeug) { mit { it.copy(weiteresFahrzeug = "") } },
+                    onClick = { listenAuswahl(ListenTyp.HLR, "Weiteres Fahrzeug", e.weiteresFahrzeug) { x, w -> x.copy(weiteresFahrzeug = w) } },
+                )
+                KlickFeld(
+                    label = "RTH / ITH",
+                    wert = e.rth,
+                    trailing = leerenKnopf(e.rth) { mit { it.copy(rth = "") } },
+                    onClick = { listenAuswahl(ListenTyp.RTH, "RTH / ITH", e.rth) { x, w -> x.copy(rth = w) } },
+                )
+            }
+
+            // ------------------------------------------------------------ Einsatzort
+            AbschnittKarte("Einsatzort", icon = Icons.Filled.Place) {
+                KlickFeld(
+                    label = "Ort",
+                    wert = e.ort,
+                    trailing = leerenKnopf(e.ort) { mit { it.copy(ort = "") } },
+                    onClick = { listenAuswahl(ListenTyp.ORTE, "Ort / Dorf", e.ort) { x, w -> x.copy(ort = w) } },
+                )
+                OutlinedTextField(
+                    value = e.adresse,
+                    onValueChange = { v -> mit { it.copy(adresse = v) } },
+                    label = { Text("Adresse (optional)") },
+                    supportingText = { Text("Keine identifizierenden Adressen speichern.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = kmText,
+                    onValueChange = { v ->
+                        val sauber = v.filter { it.isDigit() || it == ',' || it == '.' }.take(9)
+                        kmText = sauber
+                        mit { it.copy(kilometer = zahlAusText(sauber)) }
+                    },
+                    label = { Text("Kilometer") },
+                    suffix = { Text("km") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // ------------------------------------------------------------ Besatzung
+            AbschnittKarte("Besatzung", icon = Icons.Filled.Groups, untertitel = "Namen werden in den Stammdaten gepflegt") {
+                for (i in 0..3) {
+                    val name = e.personen[i]
+                    KlickFeld(
+                        label = "Person ${i + 1}",
+                        wert = name,
+                        supporting = if (name.isBlank()) null else (quali[name]?.ifBlank { "Qualifikation offen" } ?: "nicht in der Besatzungsliste"),
+                        trailing = leerenKnopf(name) { mit { it.mitPerson(i, "") } },
+                        onClick = { personAuswahl(i) },
+                    )
+                }
+            }
+
+            // ------------------------------------------------------------ Transport
+            AbschnittKarte("Transport", icon = Icons.Filled.LocalHospital) {
+                AuswahlChips("Transport", Auswahl.TRANSPORT, e.transport) { w -> mit { it.copy(transport = w) } }
+                KlickFeld(
+                    label = "Krankenhaus",
+                    wert = e.krankenhaus,
+                    trailing = leerenKnopf(e.krankenhaus) { mit { it.copy(krankenhaus = "") } },
+                    onClick = { listenAuswahl(ListenTyp.KLINIKEN, "Krankenhaus", e.krankenhaus) { x, w -> x.copy(krankenhaus = w) } },
+                )
+            }
+
+            // ------------------------------------------------------------ Berechnete Felder
+            AbschnittKarte(
+                "Automatisch berechnet",
+                icon = Icons.Filled.Functions,
+                untertitel = "Wie die gelben Spalten der Excel-Tabelle",
+            ) {
+                val d = e.datumWert()
+                BerechnetRaster(
+                    listOf(
+                        "Jahr" to (d?.year?.toString() ?: "–"),
+                        "Monat" to (d?.let { MONATE[it.monthValue - 1] } ?: "–"),
+                        "ISO-Jahr / KW" to (if (d != null) "${e.isoJahr()} / KW ${e.kw()}" else "–"),
+                        "Wochentag" to (e.wochentag()?.let { WOCHENTAGE[it - 1] } ?: "–"),
+                        "Wochenart" to (e.wochenart() ?: "–"),
+                        "Alarmstunde" to (e.alarmstunde()?.let { "$it Uhr" } ?: "–"),
+                    ) + (0..3).mapNotNull { i ->
+                        if (e.personen[i].isBlank()) null
+                        else "Qualifikation ${i + 1}" to e.qualifikation(i, quali).ifBlank { "–" }
+                    },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(onClick = { speichern() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Einsatz speichern")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Dialoge
+    auswahl?.let { a ->
+        ListenAuswahlDialog(
+            titel = a.titel,
+            optionen = a.optionen,
+            gewaehlt = a.wert,
+            onWahl = { w -> a.setzen(w); auswahl = null },
+            onAbbrechen = { auswahl = null },
+            zusatz = a.zusatz,
+            neuAnlegenText = a.neuText,
+            onNeu = a.onNeu,
+            sucheFokussieren = a.sucheFokus,
+        )
+    }
+    zeitZiel?.let { z ->
+        ZeitDialog(
+            titel = z.titel,
+            initial = zeitAus(z.wert),
+            onOk = { t -> z.setzen(t.alsText()); zeitZiel = null },
+            onAbbrechen = { zeitZiel = null },
+        )
+    }
+    if (datumOffen) {
+        DatumDialog(
+            initial = e.datumWert(),
+            onOk = { d -> mit { it.copy(datum = d.alsIso()) }; datumOffen = false },
+            onAbbrechen = { datumOffen = false },
+        )
+    }
+    qualiFuer?.let { name ->
+        QualifikationDialog(
+            name = name,
+            onWahl = { q ->
+                vm.personSpeichern(name, Person(name, q))
+                qualiFuer = null
+            },
+            onAbbrechen = { qualiFuer = null },
+        )
+    }
+    if (verwerfenFragen) {
+        BestaetigenDialog(
+            titel = "Änderungen verwerfen?",
+            text = "Die Eingaben zu diesem Einsatz wurden noch nicht gespeichert.",
+            bestaetigen = "Verwerfen",
+            gefaehrlich = true,
+            onOk = { verwerfenFragen = false; vm.entwurfSchliessen() },
+            onAbbrechen = { verwerfenFragen = false },
+        )
+    }
+    if (loeschenFragen) {
+        BestaetigenDialog(
+            titel = "Einsatz löschen?",
+            text = "Einsatz ${e.nummer} vom ${datumDeutsch(e.datum)} wird endgültig gelöscht.",
+            bestaetigen = "Löschen",
+            gefaehrlich = true,
+            onOk = { loeschenFragen = false; vm.einsatzLoeschen(e.id) },
+            onAbbrechen = { loeschenFragen = false },
+        )
+    }
+}
+
+private fun leerenKnopf(wert: String, onLeeren: () -> Unit): (@Composable () -> Unit)? =
+    if (wert.isBlank()) {
+        null
+    } else {
+        { IconButton(onClick = onLeeren) { Icon(Icons.Filled.Close, contentDescription = "Leeren") } }
+    }
+
+@Composable
+private fun ZeitZeile(label: String, wert: String, onOeffnen: () -> Unit, onSetzen: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        KlickFeld(
+            label = label,
+            wert = wert,
+            platzhalter = "--:--",
+            leadingIcon = Icons.Filled.Schedule,
+            trailing = leerenKnopf(wert) { onSetzen("") },
+            onClick = onOeffnen,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        FilledTonalButton(
+            onClick = { onSetzen(LocalTime.now().withSecond(0).withNano(0).alsText()) },
+            modifier = Modifier.widthIn(min = 84.dp),
+        ) { Text("Jetzt") }
+    }
+}
+
+@Composable
+private fun BerechnetZeile(werte: List<Pair<String, String>>) {
+    val farbe = LocalBerechnetFarbe.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        werte.forEach { (k, v) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                Text(k, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(v, style = MaterialTheme.typography.titleMedium, color = farbe, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BerechnetRaster(werte: List<Pair<String, String>>) {
+    val farbe = LocalBerechnetFarbe.current
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        maxItemsInEachRow = 2,
+    ) {
+        werte.forEach { (k, v) ->
+            Column(Modifier.weight(1f)) {
+                Text(k, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(v, style = MaterialTheme.typography.bodyLarge, color = farbe)
+            }
+        }
+    }
+}
+
+@Composable
+fun QualifikationDialog(name: String, onWahl: (String) -> Unit, onAbbrechen: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onAbbrechen,
+        title = { Text("Qualifikation von $name") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Auswahl.QUALIFIKATION.forEach { q ->
+                    TextButton(onClick = { onWahl(q) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(q, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onAbbrechen) { Text("Später") } },
+    )
+}

@@ -1,0 +1,27 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signatur-Schlüssel niemals einchecken (öffentliches Repository)
+keystore.properties
+*.jks
+*.keystore
+
+# Gebaute APKs
+/dist/
+*.apk
+*.aab
+
+# Private Originaldateien
+*.xlsx
+
+# Bildschirmfotos aus BildschirmTest (lokal)
+app/src/test/snapshots/

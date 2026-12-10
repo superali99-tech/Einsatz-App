@@ -1,0 +1,472 @@
+package de.firstresponder.einsatzstatistik.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.logik.Auswertung
+import de.firstresponder.einsatzstatistik.logik.MONATE
+import de.firstresponder.einsatzstatistik.logik.MONATE_KURZ
+import de.firstresponder.einsatzstatistik.logik.Statistik
+import de.firstresponder.einsatzstatistik.logik.WOCHENTAGE
+import de.firstresponder.einsatzstatistik.logik.WOCHENTAGE_KURZ
+import de.firstresponder.einsatzstatistik.logik.Zeile
+import de.firstresponder.einsatzstatistik.logik.Zeitvergleich
+import de.firstresponder.einsatzstatistik.logik.jahr
+import de.firstresponder.einsatzstatistik.logik.minutenText
+import de.firstresponder.einsatzstatistik.logik.prozentDeutsch
+import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
+import java.time.LocalDate
+import java.time.temporal.IsoFields
+
+private val BEREICHE = listOf(
+    "Übersicht", "Zeit", "Monate & Jahre", "Einsatzarten", "Orte & Fahrzeuge",
+    "Besatzung", "Krankenhäuser", "Luftrettung", "Stichwörter",
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBereich: Int = 0) {
+    var gewaehltesJahr by rememberSaveable { mutableStateOf<Int?>(null) }
+    var bereich by rememberSaveable { mutableIntStateOf(startBereich) }
+    val jahre = remember(daten.einsaetze) { daten.einsaetze.mapNotNull { it.jahr() }.distinct().sortedDescending() }
+    val jahr = gewaehltesJahr?.takeIf { it in jahre }
+    val gefiltert = remember(daten.einsaetze, jahr) {
+        if (jahr == null) daten.einsaetze else daten.einsaetze.filter { it.jahr() == jahr }
+    }
+    val a = remember(gefiltert, daten) { Statistik.auswerten(gefiltert, daten) }
+    val heute = LocalDate.now()
+    val vergleich = remember(daten.einsaetze, heute) { Statistik.zeitvergleich(daten.einsaetze, heute) }
+    val listenZustand = rememberLazyListState()
+    LaunchedEffect(bereich) { listenZustand.scrollToItem(0) }
+    val zeitraum = if (jahr == null) "alle Jahre" else "Jahr $jahr"
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Statistik", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Automatisch aus allen Einsätzen · $zeitraum",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        },
+        bottomBar = navigation,
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    FilterChip(selected = jahr == null, onClick = { gewaehltesJahr = null }, label = { Text("Alle Jahre") })
+                }
+                items(jahre) { j ->
+                    FilterChip(selected = jahr == j, onClick = { gewaehltesJahr = j }, label = { Text(j.toString()) })
+                }
+            }
+            PrimaryScrollableTabRow(selectedTabIndex = bereich, edgePadding = 12.dp) {
+                BEREICHE.forEachIndexed { i, titel ->
+                    Tab(selected = bereich == i, onClick = { bereich = i }, text = { Text(titel) })
+                }
+            }
+            LazyColumn(
+                state = listenZustand,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (a.anzahl == 0 && bereich != 2) {
+                    item {
+                        HinweisKarte(
+                            if (daten.einsaetze.isEmpty()) {
+                                "Noch keine Einsätze erfasst. Die Statistiken füllen sich automatisch, sobald Einsätze gespeichert werden."
+                            } else {
+                                "Für diesen Zeitraum sind keine Einsätze erfasst."
+                            },
+                        )
+                    }
+                }
+                when (bereich) {
+                    0 -> uebersicht(a, zeitraum)
+                    1 -> zeit(a)
+                    2 -> monateUndJahre(vergleich, heute)
+                    3 -> einsatzarten(a)
+                    4 -> orteUndFahrzeuge(a)
+                    5 -> besatzung(a)
+                    6 -> krankenhaeuser(a)
+                    7 -> luftrettung(a)
+                    else -> stichworte(a)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HinweisKarte(text: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun KennzahlRaster(werte: List<Triple<String, String, String?>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        werte.chunked(2).forEach { paar ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                paar.forEach { (label, wert, zusatz) ->
+                    Kennzahl(label, wert, Modifier.weight(1f), zusatz)
+                }
+                if (paar.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private fun anteilsTabelle(zeilen: List<Zeile>): List<List<String>> =
+    zeilen.map { listOf(it.kategorie, it.anzahl.toString(), prozentDeutsch(it.anteil)) }
+
+// ============================================================================ Übersicht
+
+private fun LazyListScope.uebersicht(a: Auswertung, zeitraum: String) {
+    item {
+        AbschnittKarte("Kennzahlen", icon = Icons.Filled.BarChart) {
+            HeroZahl("Einsätze gesamt", a.anzahl.toString(), zeitraum)
+            KennzahlRaster(
+                listOf(
+                    Triple("Ø Ausrücken", minutenText(a.mittelAusruecken), "Alarm → Status 3"),
+                    Triple("Ø Anfahrt", minutenText(a.mittelAnfahrt), "Status 3 → Status 4"),
+                    Triple("Ø Gesamtdauer", minutenText(a.mittelGesamt), "Alarm → Ende"),
+                    Triple("Kilometer gesamt", zahlDeutsch(a.kilometer, 1) + " km", null),
+                ),
+            )
+        }
+    }
+    item {
+        AbschnittKarte("Am häufigsten", icon = Icons.AutoMirrored.Filled.ShowChart) {
+            Tabelle(
+                kopf = listOf("Kennzahl", "Wert"),
+                zeilen = listOf(
+                    listOf("Häufigster Wochentag", a.haeufigsterWochentag ?: "–"),
+                    listOf("Häufigste Alarmstunde", a.haeufigsteStunde?.let { "$it Uhr" } ?: "–"),
+                    listOf("Häufigste Alarmierung", a.haeufigsteAlarmierung ?: "–"),
+                    listOf(
+                        "Häufigster Tag + Stunde",
+                        a.spitze?.let { "${WOCHENTAGE[it.wochentag - 1]}, ${it.stunde} Uhr (${it.anzahl})" } ?: "–",
+                    ),
+                ),
+                gewichte = listOf(1.2f, 1.3f),
+            )
+        }
+    }
+    item {
+        AbschnittKarte("Patientengeschlecht", icon = Icons.Filled.Person) { AnteilsAufteilung(a.geschlecht) }
+    }
+    item {
+        AbschnittKarte("Altersgruppe", icon = Icons.Filled.Person) { AnteilsAufteilung(a.altersgruppe) }
+    }
+}
+
+// ============================================================================ Zeitstatistik
+
+private fun LazyListScope.zeit(a: Auswertung) {
+    item {
+        AbschnittKarte("Wochentage", icon = Icons.Filled.CalendarMonth, untertitel = "Einsätze je Wochentag") {
+            SaeulenDiagramm(
+                reihen = listOf(a.wochentage.map { it.anzahl }),
+                reihenFarben = listOf(LocalDiagrammFarben.current.reihen[0]),
+                xBeschriftung = { WOCHENTAGE_KURZ[it] },
+                detail = { i -> "${WOCHENTAGE[i]}: ${a.wochentage[i].anzahl} Einsätze · ${prozentDeutsch(a.wochentage[i].anteil)}" },
+            )
+            TabellenAnsicht { Tabelle(listOf("Wochentag", "Anzahl", "Anteil"), anteilsTabelle(a.wochentage)) }
+        }
+    }
+    item {
+        AbschnittKarte("Alarmstunden", icon = Icons.Filled.AccessTime, untertitel = "Einsätze je Stunde der Alarmierung") {
+            SaeulenDiagramm(
+                reihen = listOf(a.stunden.map { it.anzahl }),
+                reihenFarben = listOf(LocalDiagrammFarben.current.reihen[0]),
+                xBeschriftung = { if (it % 3 == 0) it.toString() else "" },
+                detail = { h -> "$h:00–${h}:59 Uhr: ${a.stunden[h].anzahl} Einsätze · ${prozentDeutsch(a.stunden[h].anteil)}" },
+            )
+            TabellenAnsicht {
+                Tabelle(
+                    listOf("Stunde", "Anzahl", "Anteil"),
+                    a.stunden.map { listOf("${it.kategorie} Uhr", it.anzahl.toString(), prozentDeutsch(it.anteil)) },
+                )
+            }
+        }
+    }
+    item {
+        AbschnittKarte(
+            "Wochentag und Stunde",
+            icon = Icons.Filled.GridOn,
+            untertitel = "Farbige Matrix: je kräftiger, desto mehr Einsätze",
+        ) {
+            Heatmap(a.matrix, WOCHENTAGE_KURZ) { h, t ->
+                val n = a.matrix[h][t]
+                "${WOCHENTAGE[t]}, $h:00–$h:59 Uhr: $n ${if (n == 1) "Einsatz" else "Einsätze"}"
+            }
+        }
+    }
+    item {
+        AbschnittKarte("Gerade / ungerade Kalenderwoche", icon = Icons.Filled.CalendarMonth) {
+            AnteilsAufteilung(a.wochenart)
+        }
+    }
+    item {
+        AbschnittKarte("Durchschnittliche Zeiten", icon = Icons.Filled.Timer) {
+            KennzahlRaster(
+                listOf(
+                    Triple("Ausrücken", minutenText(a.mittelAusruecken), null),
+                    Triple("Anfahrt", minutenText(a.mittelAnfahrt), null),
+                    Triple("Gesamt", minutenText(a.mittelGesamt), null),
+                ),
+            )
+        }
+    }
+}
+
+// ============================================================================ Monate und Jahre
+
+private fun LazyListScope.monateUndJahre(v: Zeitvergleich, heute: LocalDate) {
+    item {
+        HinweisKarte("Dieser Bereich vergleicht immer das aktuelle Jahr mit dem Vorjahr – unabhängig vom Jahresfilter.")
+    }
+    item {
+        val farben = LocalDiagrammFarben.current
+        AbschnittKarte("Monatsvergleich", icon = Icons.Filled.BarChart, untertitel = "${v.jahr} im Vergleich zu ${v.jahr - 1}") {
+            Legende(listOf(farben.reihen[0] to v.jahr.toString(), farben.nebensache to (v.jahr - 1).toString()))
+            SaeulenDiagramm(
+                reihen = listOf(v.monateJahr, v.monateVorjahr),
+                reihenFarben = listOf(farben.reihen[0], farben.nebensache),
+                xBeschriftung = { if (it % 2 == 0) MONATE_KURZ[it] else "" },
+                detail = { m -> "${MONATE[m]}: ${v.jahr}: ${v.monateJahr[m]} · ${v.jahr - 1}: ${v.monateVorjahr[m]}" },
+            )
+            TabellenAnsicht {
+                Tabelle(
+                    listOf("Monat", v.jahr.toString(), (v.jahr - 1).toString()),
+                    (0..11).map { listOf(MONATE[it], v.monateJahr[it].toString(), v.monateVorjahr[it].toString()) },
+                )
+            }
+        }
+    }
+    item {
+        val farben = LocalDiagrammFarben.current
+        val wochenVorjahr = LocalDate.of(v.isoJahr - 1, 12, 28).get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        AbschnittKarte(
+            "Kalenderwochen",
+            icon = Icons.AutoMirrored.Filled.ShowChart,
+            untertitel = "ISO-Jahr ${v.isoJahr} (bis KW ${v.aktuelleKw}) im Vergleich zu ${v.isoJahr - 1}",
+        ) {
+            Legende(listOf(farben.reihen[0] to v.isoJahr.toString(), farben.nebensache to (v.isoJahr - 1).toString()))
+            LinienDiagramm(
+                reihen = listOf(v.kwJahr, v.kwVorjahr),
+                reihenFarben = listOf(farben.reihen[0], farben.nebensache),
+                enden = listOf(v.aktuelleKw, wochenVorjahr),
+                xBeschriftung = { i -> if (i == 0 || (i + 1) % 10 == 0) "KW ${i + 1}" else "" },
+                detail = { i ->
+                    val aktuell = if (i < v.aktuelleKw) v.kwJahr[i].toString() else "–"
+                    "KW ${i + 1}: ${v.isoJahr}: $aktuell · ${v.isoJahr - 1}: ${v.kwVorjahr[i]}"
+                },
+            )
+            TabellenAnsicht {
+                Tabelle(
+                    listOf("KW", v.isoJahr.toString(), (v.isoJahr - 1).toString()),
+                    (0 until 53).filter { it < wochenVorjahr || it < v.aktuelleKw }.map {
+                        listOf(
+                            "KW ${it + 1}",
+                            if (it < v.aktuelleKw) v.kwJahr[it].toString() else "–",
+                            if (it < wochenVorjahr) v.kwVorjahr[it].toString() else "–",
+                        )
+                    },
+                )
+            }
+        }
+    }
+    item {
+        AbschnittKarte("Jahre", icon = Icons.Filled.TableChart, untertitel = "Stand ${heute.year}") {
+            if (v.jahre.isEmpty()) {
+                Text("Noch keine Einsätze erfasst.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Tabelle(
+                    kopf = listOf("Jahr", "Einsätze", "Ø Gesamt", "Kilometer"),
+                    zeilen = v.jahre.map {
+                        listOf(
+                            it.jahr.toString(),
+                            it.anzahl.toString(),
+                            it.mittelGesamt?.let { m -> zahlDeutsch(m, 1) + " min" } ?: "–",
+                            zahlDeutsch(it.kilometer, 1),
+                        )
+                    },
+                    gewichte = listOf(1f, 1f, 1.2f, 1.2f),
+                )
+            }
+        }
+    }
+}
+
+// ============================================================================ Einsatzarten
+
+private fun LazyListScope.einsatzarten(a: Auswertung) {
+    item { AbschnittKarte("Einsatzart", icon = Icons.Filled.BarChart) { AnteilsAufteilung(a.einsatzart) } }
+    item { AbschnittKarte("Sonderrechte", icon = Icons.Filled.NotificationsActive) { AnteilsAufteilung(a.sonderrechte) } }
+    item {
+        AbschnittKarte("Alarmierung (NOTF-Häufigkeiten)", icon = Icons.Filled.NotificationsActive) {
+            BalkenListe(a.alarmierung, anfangs = 10)
+        }
+    }
+}
+
+// ============================================================================ Orte und Fahrzeuge
+
+private fun LazyListScope.orteUndFahrzeuge(a: Auswertung) {
+    item {
+        AbschnittKarte("Eigenes Fahrzeug", icon = Icons.Filled.DirectionsCar) { BalkenListe(a.eigenesFahrzeug) }
+    }
+    item {
+        AbschnittKarte(
+            "Hauptamtliche Nennungen",
+            icon = Icons.Filled.DirectionsCar,
+            untertitel = "Übergabe- und weitere Fahrzeuge zusammen",
+        ) { BalkenListe(a.hauptamtlich) }
+    }
+    item { AbschnittKarte("Einsatzorte", icon = Icons.Filled.Place) { BalkenListe(a.orte) } }
+}
+
+// ============================================================================ Besatzung
+
+private fun LazyListScope.besatzung(a: Auswertung) {
+    item {
+        AbschnittKarte(
+            "Gemeinsame Einsätze",
+            icon = Icons.Filled.Groups,
+            untertitel = "Anteil = an wie vielen Einsätzen die Person beteiligt war",
+        ) {
+            BalkenListe(a.besatzung, leerText = "Noch keine Besatzung eingetragen (Stammdaten → Besatzung).")
+        }
+    }
+    item {
+        AbschnittKarte("Qualifikationen", icon = Icons.Filled.Groups, untertitel = "Nennungen über Person 1–4") {
+            if (a.qualifikationen.size <= 4) AnteilsAufteilung(a.qualifikationen) else BalkenListe(a.qualifikationen)
+        }
+    }
+}
+
+// ============================================================================ Krankenhäuser
+
+private fun LazyListScope.krankenhaeuser(a: Auswertung) {
+    item { AbschnittKarte("Transport", icon = Icons.Filled.LocalHospital) { AnteilsAufteilung(a.transport) } }
+    item { AbschnittKarte("Krankenhäuser", icon = Icons.Filled.LocalHospital) { BalkenListe(a.krankenhaeuser) } }
+}
+
+// ============================================================================ Luftrettung
+
+private fun LazyListScope.luftrettung(a: Auswertung) {
+    item {
+        AbschnittKarte("Luftrettung", icon = Icons.Filled.Flight, untertitel = "Einsätze je Rufname (RTH / ITH)") {
+            KennzahlRaster(
+                listOf(
+                    Triple("Einsätze mit RTH / ITH", a.mitLuftrettung.toString(), prozentDeutsch(Statistik.anteil(a.mitLuftrettung, a.anzahl)).ifEmpty { null }),
+                    Triple("Verschiedene Maschinen", a.luftrettung.size.toString(), null),
+                ),
+            )
+            BalkenListe(a.luftrettung, anfangs = 10)
+        }
+    }
+}
+
+// ============================================================================ Stichwortstatistik
+
+private fun LazyListScope.stichworte(a: Auswertung) {
+    item {
+        AbschnittKarte(
+            "Einsatzstichwörter",
+            icon = Icons.Filled.LocalOffer,
+            untertitel = "Anteil an Einsätzen mit dokumentiertem Stichwort · keine garantierte Prognose",
+        ) {
+            KennzahlRaster(
+                listOf(
+                    Triple("Mit Stichwort", a.mitStichwort.toString(), "von ${a.anzahl} Einsätzen"),
+                    Triple("Verschiedene Stichwörter", a.stichworte.size.toString(), null),
+                ),
+            )
+        }
+    }
+    item {
+        AbschnittKarte("Häufigste Stichwörter", icon = Icons.Filled.BarChart, untertitel = "Top 10, weitere über „Alle anzeigen“") {
+            BalkenListe(a.stichworte, anfangs = 10)
+        }
+    }
+    item {
+        AbschnittKarte("Themengruppen", icon = Icons.Filled.LocalOffer) {
+            BalkenListe(a.themengruppen, anfangs = 13)
+        }
+    }
+}
