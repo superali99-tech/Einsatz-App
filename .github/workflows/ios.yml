@@ -1,0 +1,21 @@
+# Baut die iPhone-App (unsignierte .ipa) auf einem Mac von GitHub.
+name: iOS
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  pruefen:
+    runs-on: macos-15
+    steps:
+      - name: Umgebung anzeigen
+        run: |
+          sw_vers
+          xcodebuild -version
+          ls /Applications | grep -i xcode || true
+          java -version 2>&1 || true
+          xcrun simctl list runtimes | head -20 || true
