@@ -112,7 +112,8 @@ die App nicht gelöscht wird und dieselbe Apple-ID benutzt wird – zur Sicherhe
 *Mehr → Backup speichern* sichern.
 
 Gebaut wird die `.ipa` auf einem Mac von GitHub (Workflow `.github/workflows/ios.yml`, Artefakt
-„Einsatz-App-iPhone“ auf der Seite des Workflow-Laufs).
+„Einsatz-App-iPhone-…“ auf der Seite des Workflow-Laufs; gebaut wird parallel auf einem Mac mit
+Apple-Chip und einem mit Intel-Chip, beide Dateien sind gleichwertig).
 
 ## Neue Version veröffentlichen
 

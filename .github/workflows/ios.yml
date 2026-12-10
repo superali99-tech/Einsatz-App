@@ -1,5 +1,5 @@
 # Baut die iPhone-App als unsignierte .ipa (zum Installieren mit Sideloadly o. Ä.).
-# Ergebnis: Artefakt "Einsatz-App-iPhone" auf der Seite des Workflow-Laufs.
+# Ergebnis: Artefakt "Einsatz-App-iPhone-<Mac>" auf der Seite des Workflow-Laufs.
 name: iOS
 
 on:
@@ -38,9 +38,16 @@ jobs:
       - name: Tests und iPhone-Kotlin-Code
         run: ./gradlew --no-daemon :shared:testDebugUnitTest :shared:compileKotlinIosArm64
 
+  # Die eigentliche iPhone-App: braucht einen Mac. Zwei Mac-Sorten parallel (Apple-Chip
+  # und Intel), weil GitHub-Macs oft knapp sind – es reicht, wenn einer davon fertig wird.
   ipa:
-    runs-on: macos-15
-    timeout-minutes: 75
+    name: ipa (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Umgebung
@@ -59,7 +66,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-mac-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Kotlin-Framework bauen
         run: ./gradlew --no-daemon :shared:linkReleaseFrameworkIosArm64
       - name: Xcode-Projekt erzeugen
@@ -90,7 +97,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-protokoll
+          name: xcodebuild-protokoll-${{ matrix.mac }}
           path: xcodebuild.log
           if-no-files-found: ignore
       - name: .ipa packen
@@ -106,6 +113,6 @@ jobs:
           ls -la Einsatz-App-*.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Einsatz-App-iPhone
+          name: Einsatz-App-iPhone-${{ matrix.mac }}
           path: Einsatz-App-*.ipa
           retention-days: 30
