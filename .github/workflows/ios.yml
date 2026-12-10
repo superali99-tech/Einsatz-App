@@ -10,12 +10,22 @@ on:
 
 jobs:
   pruefen:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-14, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
     steps:
       - name: Umgebung anzeigen
         run: |
           sw_vers
+          uname -m
           xcodebuild -version
           ls /Applications | grep -i xcode || true
+          xcrun --sdk iphoneos --show-sdk-version || true
           java -version 2>&1 || true
-          xcrun simctl list runtimes | head -20 || true
+          echo "JAVA_HOME_21: ${JAVA_HOME_21_X64:-} ${JAVA_HOME_21_arm64:-}"
+          which xcodegen || brew list --versions xcodegen || true
+          sysctl -n hw.ncpu hw.memsize
+          df -h / | tail -1
