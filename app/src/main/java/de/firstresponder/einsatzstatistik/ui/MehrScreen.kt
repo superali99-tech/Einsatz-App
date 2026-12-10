@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -16,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -23,9 +27,14 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,28 +45,37 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.BuildConfig
 import de.firstresponder.einsatzstatistik.Darstellung
+import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Quelle
 import de.firstresponder.einsatzstatistik.data.Vorgaben
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private const val XLSX_TYP = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -68,7 +86,6 @@ fun MehrScreen(
     vm: AppViewModel,
     daten: AppDaten,
     snackbar: SnackbarHostState,
-    navigation: @Composable () -> Unit,
 ) {
     val exportStarten = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_TYP)) { uri ->
         if (uri != null) vm.excelExportieren(uri)
@@ -99,7 +116,6 @@ fun MehrScreen(
                 if (vm.arbeitet) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
-        bottomBar = navigation,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -135,6 +151,10 @@ fun MehrScreen(
                     aktiv = !vm.arbeitet,
                 ) { backupStarten.launch("Einsatz-App-Backup_$heute.json") }
             }
+
+            UpdateKarte(vm)
+
+            BenachrichtigungKarte()
 
             AbschnittKarte("Darstellung") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -219,13 +239,109 @@ fun MehrScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Alle Daten bleiben ausschließlich auf diesem Gerät – kein Konto, keine Internetverbindung nötig. " +
-                                "Regelmäßig ein Backup speichern, damit beim Handywechsel nichts verloren geht.",
+                            "Alle Einsatzdaten bleiben ausschließlich auf diesem Gerät – kein Konto nötig. Internet wird nur " +
+                                "für die Suche nach Updates genutzt (abschaltbar). Regelmäßig ein Backup speichern, damit " +
+                                "beim Handywechsel nichts verloren geht.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Installierte Version, gefundene Updates und die Update-Suche. */
+@Composable
+private fun UpdateKarte(vm: AppViewModel) {
+    AbschnittKarte("Updates", icon = Icons.Filled.SystemUpdate) {
+        val u = vm.update
+        if (u != null) {
+            Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Version ${u.version} ist verfügbar",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(
+                            "Installiert: ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                    FilledTonalButton(onClick = vm::updateAnsehen) { Text("Ansehen") }
+                }
+            }
+        } else {
+            Text("Installiert: Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+        }
+        val stand = vm.updateStatus ?: if (vm.updateZuletztGeprueft > 0) {
+            "Zuletzt nachgesehen: " + DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+                .format(Instant.ofEpochMilli(vm.updateZuletztGeprueft).atZone(ZoneId.systemDefault()))
+        } else {
+            "Noch nicht nachgesehen"
+        }
+        Text(stand, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Aktion(
+            icon = Icons.Filled.Refresh,
+            titel = if (vm.updateSucht) "Suche läuft …" else "Jetzt nach Updates suchen",
+            text = "Fragt auf GitHub nach einer neueren Version. Einsatzdaten werden dabei nicht gesendet.",
+            aktiv = !vm.updateSucht,
+        ) { vm.updatePruefen() }
+        Zeile(
+            onClick = { vm.automatischeUpdatesSetzen(!vm.automatischeUpdates) },
+            links = { Icon(Icons.Filled.Autorenew, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            rechts = { Switch(checked = vm.automatischeUpdates, onCheckedChange = vm::automatischeUpdatesSetzen) },
+        ) {
+            Text("Automatisch nachsehen", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Beim Öffnen der App, höchstens zweimal am Tag",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Aktion(
+            icon = Icons.Filled.AutoAwesome,
+            titel = "Was ist neu?",
+            text = "Die Neuerungen dieser Version",
+            aktiv = true,
+        ) { vm.neuigkeitenOeffnen() }
+    }
+}
+
+/** Erklärt die Einsatz-Benachrichtigung und zeigt, ob sie erlaubt ist. */
+@Composable
+private fun BenachrichtigungKarte() {
+    val ctx = LocalContext.current
+    var erlaubt by remember { mutableStateOf(EinsatzBenachrichtigung.erlaubt(ctx)) }
+    LifecycleResumeEffect(Unit) {
+        erlaubt = EinsatzBenachrichtigung.erlaubt(ctx)
+        onPauseOrDispose { }
+    }
+    AbschnittKarte("Benachrichtigung im Einsatz", icon = Icons.Filled.NotificationsActive) {
+        Text(
+            "Bei einem neuen Einsatz bei der Alarmzeit auf „Jetzt“ tippen (oder „Laufender Einsatz“ einschalten). " +
+                "Dann zeigt eine Benachrichtigung Datum, Alarmzeit, Fahrzeug und die Dauer. Status 3, Status 4 und " +
+                "Einsatzende lassen sich direkt dort antippen. Nach dem Ende steht dort „von … bis …“, bis der Einsatz " +
+                "gespeichert ist.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Aktion(
+            icon = if (erlaubt) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
+            titel = if (erlaubt) "Benachrichtigungen sind erlaubt" else "Benachrichtigungen sind ausgeschaltet",
+            text = "In den Android-Einstellungen ändern",
+            aktiv = true,
+        ) {
+            runCatching {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
             }
         }
     }

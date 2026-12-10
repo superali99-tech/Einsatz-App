@@ -20,17 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ListAlt
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.app.ActivityOptionsCompat
@@ -38,12 +33,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.data.Speicher
+import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.ui.AppGeruest
+import de.firstresponder.einsatzstatistik.ui.Bereich
 import de.firstresponder.einsatzstatistik.ui.EinsaetzeScreen
+import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzEditor
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
 import de.firstresponder.einsatzstatistik.ui.MehrScreen
+import de.firstresponder.einsatzstatistik.ui.NeuigkeitenInhalt
 import de.firstresponder.einsatzstatistik.ui.StammdatenScreen
 import de.firstresponder.einsatzstatistik.ui.StatistikScreen
+import de.firstresponder.einsatzstatistik.update.Aktualisierung
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,6 +60,9 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Bilder aller Bildschirme mit Beispieldaten (Paparazzi, ohne Gerät).
@@ -76,6 +84,7 @@ class BildschirmTest {
     @Before
     fun vorbereiten() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        TestEinstellungen.edit().clear().apply()
     }
 
     @After
@@ -84,6 +93,44 @@ class BildschirmTest {
     }
 
     private fun vm(): AppViewModel = AppViewModel(TestAnwendung(paparazzi.context, Files.createTempDirectory("einsatz").toFile()))
+
+    /** ViewModel mit den Beispieldaten (und optional einem Entwurf), fertig geladen. */
+    private fun geladenesVm(entwurf: Entwurf? = null): AppViewModel {
+        val ordner = Files.createTempDirectory("einsatz").toFile()
+        Speicher(ordner).speichern(daten)
+        entwurf?.let { Speicher(ordner).entwurfSpeichern(it) }
+        val vm = AppViewModel(TestAnwendung(paparazzi.context, ordner))
+        val bis = System.currentTimeMillis() + 10_000
+        while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
+        check(vm.geladen) { "Daten wurden nicht geladen" }
+        return vm
+    }
+
+    /** Ein Einsatz, der gerade läuft: heute, Alarm vor 23 Minuten, Fahrzeug vom letzten Einsatz. */
+    private fun laufenderEinsatz(): Einsatz {
+        val alarm = LocalTime.now().minusMinutes(23)
+        return Einsatz(
+            nummer = "${daten.einsaetze.size + 1}",
+            datum = LocalDate.now().alsIso(),
+            alarmzeit = alarm.format(DateTimeFormatter.ofPattern("HH:mm")),
+            status3 = alarm.plusMinutes(2).format(DateTimeFormatter.ofPattern("HH:mm")),
+            alarmierung = "ILS",
+            eigenesFahrzeug = daten.einsaetze.last().eigenesFahrzeug,
+            stichwort = "Atemnot",
+        )
+    }
+
+    private val beispielUpdate = VerfuegbaresUpdate(
+        version = "1.2.0",
+        titel = "Version 1.2.0",
+        hinweise = "• Neue Statistik\n• Kleine Verbesserungen",
+        seite = "https://github.com/beispiel/app/releases/tag/v1.2.0",
+        download = "https://github.com/beispiel/app/releases/download/v1.2.0/app.apk",
+    )
+
+    private fun updateGefunden() {
+        TestEinstellungen.edit().putString("update_gefunden", Aktualisierung.alsJson(beispielUpdate)).apply()
+    }
 
     /** Zeigt Seite [nr] eines [seiten]-mal so hohen Bildschirms – wie nach dem Scrollen. */
     @Composable
@@ -130,38 +177,29 @@ class BildschirmTest {
         CompositionLocalProvider(
             LocalOnBackPressedDispatcherOwner provides zurueck,
             LocalActivityResultRegistryOwner provides ergebnisse,
+            // Wie in der Vorschau: Diagramme sind sofort ausgewachsen (Bildschirmfotos zeigen nur ein Bild).
+            LocalInspectionMode provides true,
         ) {
             EinsatzTheme(dunkel = dunkel, content = inhalt)
         }
     }
 
-    private fun navigation(aktiv: Int): @Composable () -> Unit = {
-        NavigationBar {
-            listOf(
-                "Einsätze" to Icons.AutoMirrored.Filled.ListAlt,
-                "Statistik" to Icons.Filled.BarChart,
-                "Stammdaten" to Icons.Filled.Tune,
-                "Mehr" to Icons.Filled.MoreHoriz,
-            ).forEachIndexed { i, (titel, icon) ->
-                NavigationBarItem(selected = i == aktiv, onClick = {}, icon = { Icon(icon, null) }, label = { Text(titel) })
-            }
-        }
-    }
-
     @Test
     fun einsaetze() {
-        paparazzi.snapshot("einsaetze") { Rahmen { EinsaetzeScreen(daten, {}, {}, SnackbarHostState(), navigation(0)) } }
+        paparazzi.snapshot("einsaetze") { Rahmen { Geruest(Bereich.EINSAETZE) { EinsaetzeScreen(daten, {}, {}, SnackbarHostState()) } } }
     }
 
     @Test
     fun einsaetzeHell() {
-        paparazzi.snapshot("einsaetze_hell") { Rahmen(dunkel = false) { EinsaetzeScreen(daten, {}, {}, SnackbarHostState(), navigation(0)) } }
+        paparazzi.snapshot("einsaetze_hell") {
+            Rahmen(dunkel = false) { Geruest(Bereich.EINSAETZE) { EinsaetzeScreen(daten, {}, {}, SnackbarHostState()) } }
+        }
     }
 
     @Test
     fun einsaetzeLeer() {
         paparazzi.snapshot("einsaetze_leer") {
-            Rahmen { EinsaetzeScreen(AppDaten.mitVorgaben(), {}, {}, SnackbarHostState(), navigation(0)) }
+            Rahmen { Geruest(Bereich.EINSAETZE) { EinsaetzeScreen(AppDaten.mitVorgaben(), {}, {}, SnackbarHostState()) } }
         }
     }
 
@@ -180,45 +218,88 @@ class BildschirmTest {
 
     @Test
     fun statistik() {
-        for (i in 0..8) seiten("statistik_$i", 4) { StatistikScreen(daten, navigation(1), startBereich = i) }
+        for (i in 0..8) seiten("statistik_$i", 4) { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = i) } }
     }
 
     @Test
     fun statistikHandy() {
-        paparazzi.snapshot("statistik_handy_0") { Rahmen { StatistikScreen(daten, navigation(1), startBereich = 0) } }
-        paparazzi.snapshot("statistik_handy_1") { Rahmen { StatistikScreen(daten, navigation(1), startBereich = 1) } }
+        paparazzi.snapshot("statistik_handy_0") { Rahmen { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = 0) } } }
+        paparazzi.snapshot("statistik_handy_1") { Rahmen { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = 1) } } }
     }
 
     @Test
     fun statistikHell() {
-        for (i in listOf(0, 1, 2)) seiten("statistik_hell_$i", 3, dunkel = false) { StatistikScreen(daten, navigation(1), startBereich = i) }
+        for (i in listOf(0, 1, 2)) seiten("statistik_hell_$i", 3, dunkel = false) { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = i) } }
     }
 
     @Test
     fun statistikLeer() {
-        paparazzi.snapshot("statistik_leer") { Rahmen { StatistikScreen(AppDaten.mitVorgaben(), navigation(1)) } }
+        paparazzi.snapshot("statistik_leer") { Rahmen { Geruest(Bereich.STATISTIK) { StatistikScreen(AppDaten.mitVorgaben()) } } }
     }
 
     @Test
     fun stammdaten() {
         val vm = vm()
-        paparazzi.snapshot("stammdaten") { Rahmen { StammdatenScreen(vm, daten, SnackbarHostState(), navigation(2)) } }
+        paparazzi.snapshot("stammdaten") { Rahmen { Geruest(Bereich.STAMMDATEN) { StammdatenScreen(vm, daten, SnackbarHostState()) } } }
         paparazzi.snapshot("stammdaten_besatzung") {
-            Rahmen { StammdatenScreen(vm, daten, SnackbarHostState(), navigation(2), startSeite = "besatzung") }
+            Rahmen { Geruest(Bereich.STAMMDATEN) { StammdatenScreen(vm, daten, SnackbarHostState(), startSeite = "besatzung") } }
         }
-        paparazzi.snapshot("stammdaten_hlr") { Rahmen { StammdatenScreen(vm, daten, SnackbarHostState(), navigation(2), startSeite = "hlr") } }
+        paparazzi.snapshot("stammdaten_hlr") { Rahmen { Geruest(Bereich.STAMMDATEN) { StammdatenScreen(vm, daten, SnackbarHostState(), startSeite = "hlr") } } }
         paparazzi.snapshot("stammdaten_stichworte") {
-            Rahmen { StammdatenScreen(vm, daten, SnackbarHostState(), navigation(2), startSeite = "stichworte") }
+            Rahmen { Geruest(Bereich.STAMMDATEN) { StammdatenScreen(vm, daten, SnackbarHostState(), startSeite = "stichworte") } }
         }
         paparazzi.snapshot("stammdaten_kliniken_leer") {
-            Rahmen { StammdatenScreen(vm, AppDaten.mitVorgaben(), SnackbarHostState(), navigation(2), startSeite = "kliniken") }
+            Rahmen { Geruest(Bereich.STAMMDATEN) { StammdatenScreen(vm, AppDaten.mitVorgaben(), SnackbarHostState(), startSeite = "kliniken") } }
         }
     }
 
     @Test
     fun mehr() {
+        updateGefunden()
         val vm = vm()
-        seiten("mehr", 3) { MehrScreen(vm, daten, SnackbarHostState(), navigation(3)) }
+        seiten("mehr", 4) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
+    }
+    /** Bildschirm mit der echten unteren Leiste der App. */
+    @Composable
+    private fun Geruest(bereich: Bereich, mehrPunkt: Boolean = false, inhalt: @Composable () -> Unit) {
+        AppGeruest(bereich = bereich, onBereich = {}, mehrPunkt = mehrPunkt) { inhalt() }
+    }
+
+    @Test
+    fun laufenderEinsatzUndUpdateHinweis() {
+        updateGefunden()
+        val vm = geladenesVm(Entwurf(laufenderEinsatz(), neu = true, laufend = true))
+        check(vm.entwurfLaeuft && !vm.editorSichtbar)
+        paparazzi.snapshot("einsaetze_laufend") { Rahmen { EinsatzApp(vm) } }
+        paparazzi.snapshot("einsaetze_laufend_hell") { Rahmen(dunkel = false) { EinsatzApp(vm) } }
+    }
+
+    @Test
+    fun laufenderEinsatzBeendet() {
+        val e = laufenderEinsatz().let { it.copy(ende = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
+        val vm = geladenesVm(Entwurf(e, neu = true, laufend = true))
+        paparazzi.snapshot("einsaetze_beendet") { Rahmen { EinsatzApp(vm) } }
+    }
+
+    @Test
+    fun editorLaufend() {
+        val e = laufenderEinsatz()
+        val vm = geladenesVm(Entwurf(e, neu = true, laufend = true))
+        vm.editorOeffnen()
+        check(vm.editorSichtbar)
+        paparazzi.snapshot("editor_laufend") { Rahmen { EinsatzEditor(vm, daten, vm.entwurf!!, SnackbarHostState()) } }
+        seiten("editor_laufend_hell", 2, dunkel = false) { EinsatzEditor(vm, daten, vm.entwurf!!, SnackbarHostState()) }
+    }
+
+    @Test
+    fun wasIstNeu() {
+        paparazzi.snapshot("neuigkeiten") {
+            Rahmen {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    NeuigkeitenInhalt(Modifier.padding(24.dp))
+                }
+            }
+        }
     }
 }
 
@@ -231,6 +312,10 @@ private class TestAnwendung(basis: Context, private val ordner: File) : Applicat
     override fun getFilesDir(): File = ordner
     override fun getApplicationContext(): Context = this
     override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = TestEinstellungen
+
+    // Ohne Gerät gibt es keine Benachrichtigungen (layoutlib würde mit einem Error abbrechen).
+    override fun getSystemService(name: String): Any? =
+        if (name == NOTIFICATION_SERVICE) throw UnsupportedOperationException("keine Benachrichtigungen im Test") else super.getSystemService(name)
 }
 
 private object TestEinstellungen : SharedPreferences {

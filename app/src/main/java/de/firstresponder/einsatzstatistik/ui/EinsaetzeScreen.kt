@@ -1,7 +1,11 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +26,8 @@ import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +72,12 @@ fun EinsaetzeScreen(
     onNeu: () -> Unit,
     onOeffnen: (String) -> Unit,
     snackbar: SnackbarHostState,
-    navigation: @Composable () -> Unit,
+    /** Ein Einsatz läuft im Hintergrund – der große Knopf führt dann zu ihm zurück. */
+    laeuftEinsatz: Boolean = false,
+    /** Der Einsatz im Hintergrund ist schon beendet und muss nur noch gespeichert werden. */
+    einsatzBeendet: Boolean = false,
+    /** Hinweise über der Liste (laufender Einsatz, Update). */
+    kopf: @Composable () -> Unit = {},
 ) {
     var sucheAktiv by rememberSaveable { mutableStateOf(false) }
     var suche by rememberSaveable { mutableStateOf("") }
@@ -101,12 +113,28 @@ fun EinsaetzeScreen(
                 },
             )
         },
-        bottomBar = navigation,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNeu,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Neuer Einsatz") },
+                icon = {
+                    Icon(
+                        when {
+                            !laeuftEinsatz -> Icons.Filled.Add
+                            einsatzBeendet -> Icons.Filled.Check
+                            else -> Icons.Filled.PlayArrow
+                        },
+                        contentDescription = null,
+                    )
+                },
+                text = {
+                    Text(
+                        when {
+                            !laeuftEinsatz -> "Neuer Einsatz"
+                            einsatzBeendet -> "Einsatz abschließen"
+                            else -> "Einsatz fortsetzen"
+                        },
+                    )
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -116,6 +144,7 @@ fun EinsaetzeScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            kopf()
             if (sucheAktiv) {
                 OutlinedTextField(
                     value = suche,
@@ -166,7 +195,9 @@ fun EinsaetzeScreen(
                                 )
                             }
                         }
-                        items(liste, key = { it.id }) { e -> EinsatzKarte(e) { onOeffnen(e.id) } }
+                        items(liste, key = { it.id }) { e ->
+                            EinsatzKarte(e, Modifier.animateItem()) { onOeffnen(e.id) }
+                        }
                     }
                 }
             }
@@ -176,12 +207,26 @@ fun EinsaetzeScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EinsatzKarte(e: Einsatz, onClick: () -> Unit) {
+private fun EinsatzKarte(e: Einsatz, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // Beim Drücken gibt die Karte federnd ein wenig nach.
+    val quelle = remember { MutableInteractionSource() }
+    val gedrueckt by quelle.collectIsPressedAsState()
+    val skala by animateFloatAsState(
+        targetValue = if (gedrueckt) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f),
+        label = "Kartendruck",
+    )
     Card(
         onClick = onClick,
+        interactionSource = quelle,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = skala
+                scaleY = skala
+            },
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

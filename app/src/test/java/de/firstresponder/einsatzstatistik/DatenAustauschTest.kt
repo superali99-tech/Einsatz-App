@@ -2,6 +2,7 @@ package de.firstresponder.einsatzstatistik
 
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.data.JsonFormat
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
@@ -107,8 +108,10 @@ class DatenAustauschTest {
         val speicher = Speicher(tmp.newFolder())
         assertNull(speicher.entwurfLaden())
         val e = daten.einsaetze[0]
-        speicher.entwurfSpeichern(e, neu = true)
-        assertEquals(Speicher.Entwurf(e, true), speicher.entwurfLaden())
+        speicher.entwurfSpeichern(Entwurf(e, neu = true))
+        assertEquals(Entwurf(e, neu = true, laufend = false), speicher.entwurfLaden())
+        speicher.entwurfSpeichern(Entwurf(e, neu = true, laufend = true))
+        assertEquals(Entwurf(e, neu = true, laufend = true), speicher.entwurfLaden())
         speicher.entwurfLoeschen()
         assertNull(speicher.entwurfLaden())
     }

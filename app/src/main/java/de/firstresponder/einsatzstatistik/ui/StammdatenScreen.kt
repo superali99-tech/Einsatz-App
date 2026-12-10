@@ -89,7 +89,6 @@ fun StammdatenScreen(
     vm: AppViewModel,
     daten: AppDaten,
     snackbar: SnackbarHostState,
-    navigation: @Composable () -> Unit,
     /** Direkt geöffnete Unterseite ("besatzung", "stichworte" oder ein ListenTyp-Schlüssel). */
     startSeite: String? = null,
 ) {
@@ -120,7 +119,6 @@ fun StammdatenScreen(
                 },
             )
         },
-        bottomBar = navigation,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(

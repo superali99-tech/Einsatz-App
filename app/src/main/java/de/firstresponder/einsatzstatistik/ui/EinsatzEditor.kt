@@ -1,6 +1,12 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +32,8 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -44,7 +52,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,11 +68,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.firstresponder.einsatzstatistik.AppViewModel
+import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Auswahl
 import de.firstresponder.einsatzstatistik.data.Einsatz
@@ -114,6 +128,49 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
     var datumOffen by remember { mutableStateOf(false) }
     var qualiFuer by remember { mutableStateOf<String?>(null) }
     var kmText by remember(e.id) { mutableStateOf(e.kilometer?.let { zahlEingabe(it) } ?: "") }
+    var verwerfenNeuFragen by remember { mutableStateOf(false) }
+
+    // ------------------------------------------------------------ Benachrichtigung erlauben
+    val ctx = LocalContext.current
+    var darfBenachrichtigen by remember { mutableStateOf(EinsatzBenachrichtigung.erlaubt(ctx)) }
+    LifecycleResumeEffect(Unit) {
+        darfBenachrichtigen = EinsatzBenachrichtigung.erlaubt(ctx)
+        if (darfBenachrichtigen) vm.benachrichtigungErneuern()
+        onPauseOrDispose { }
+    }
+    fun einstellungenOeffnen() {
+        runCatching {
+            ctx.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    val erlaubnisAnfrage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        darfBenachrichtigen = EinsatzBenachrichtigung.erlaubt(ctx)
+        if (ok) {
+            vm.benachrichtigungErneuern()
+        } else {
+            scope.launch {
+                val r = snackbar.showSnackbar(
+                    "Ohne Erlaubnis gibt es keine Benachrichtigung – der Einsatz läuft trotzdem.",
+                    actionLabel = "Einstellungen",
+                    duration = SnackbarDuration.Long,
+                )
+                if (r == SnackbarResult.ActionPerformed) einstellungenOeffnen()
+            }
+        }
+    }
+    /** Fragt nach der Erlaubnis, sobald ein Einsatz läuft (ab Android 13). */
+    fun erlaubnisSicherstellen() {
+        if (EinsatzBenachrichtigung.erlaubt(ctx)) return
+        if (Build.VERSION.SDK_INT >= 33) {
+            erlaubnisAnfrage.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            einstellungenOeffnen()
+        }
+    }
 
     /** Änderung immer auf den aktuellen Entwurf anwenden. */
     fun mit(f: (Einsatz) -> Einsatz) {
@@ -121,7 +178,12 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
     }
 
     fun schliessen() {
-        if (vm.entwurfGeaendert) verwerfenFragen = true else vm.entwurfSchliessen()
+        when {
+            // Ein laufender Einsatz wartet im Hintergrund weiter.
+            vm.entwurfLaeuft -> vm.editorParken()
+            vm.entwurfGeaendert -> verwerfenFragen = true
+            else -> vm.entwurfSchliessen()
+        }
     }
 
     fun speichern() {
@@ -176,13 +238,31 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = { schliessen() }) { Icon(Icons.Filled.Close, contentDescription = "Schließen") }
+                    if (vm.entwurfLaeuft) {
+                        IconButton(onClick = { schliessen() }) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Im Hintergrund weiterlaufen lassen")
+                        }
+                    } else {
+                        IconButton(onClick = { schliessen() }) { Icon(Icons.Filled.Close, contentDescription = "Schließen") }
+                    }
                 },
-                title = { Text(if (vm.entwurfIstNeu) "Neuer Einsatz" else "Einsatz bearbeiten") },
+                title = {
+                    Text(
+                        when {
+                            vm.entwurfLaeuft -> "Laufender Einsatz"
+                            vm.entwurfIstNeu -> "Neuer Einsatz"
+                            else -> "Einsatz bearbeiten"
+                        },
+                    )
+                },
                 actions = {
                     if (!vm.entwurfIstNeu) {
                         IconButton(onClick = { loeschenFragen = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Einsatz löschen")
+                        }
+                    } else if (vm.entwurfLaeuft) {
+                        IconButton(onClick = { verwerfenNeuFragen = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Einsatz verwerfen")
                         }
                     }
                     TextButton(onClick = { speichern() }) {
@@ -276,9 +356,23 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
 
             // ------------------------------------------------------------ Zeiten
             AbschnittKarte("Zeiten", icon = Icons.Filled.Schedule, untertitel = "„Jetzt“ setzt die aktuelle Uhrzeit") {
+                if (vm.entwurfIstNeu) {
+                    LaufendZeile(
+                        laufend = vm.entwurfLaeuft,
+                        darfBenachrichtigen = darfBenachrichtigen,
+                        onUmschalten = { an ->
+                            vm.laufendSetzen(an)
+                            if (an) erlaubnisSicherstellen()
+                        },
+                        onErlauben = { erlaubnisSicherstellen() },
+                    )
+                }
                 ZeitZeile("Alarmzeit", e.alarmzeit, onOeffnen = {
                     zeitZiel = Zeitziel("Alarmzeit", e.alarmzeit) { w -> mit { it.copy(alarmzeit = w) } }
-                }, onSetzen = { w -> mit { it.copy(alarmzeit = w) } })
+                }, onSetzen = { w -> mit { it.copy(alarmzeit = w) } }, onJetzt = { w ->
+                    vm.alarmJetzt(w)
+                    if (vm.entwurfLaeuft) erlaubnisSicherstellen()
+                })
                 ZeitZeile("Status 3 (Ausrücken)", e.status3, onOeffnen = {
                     zeitZiel = Zeitziel("Status 3", e.status3) { w -> mit { it.copy(status3 = w) } }
                 }, onSetzen = { w -> mit { it.copy(status3 = w) } })
@@ -465,6 +559,16 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
             onAbbrechen = { verwerfenFragen = false },
         )
     }
+    if (verwerfenNeuFragen) {
+        BestaetigenDialog(
+            titel = "Einsatz verwerfen?",
+            text = "Der laufende Einsatz wird nicht gespeichert und die Benachrichtigung verschwindet.",
+            bestaetigen = "Verwerfen",
+            gefaehrlich = true,
+            onOk = { verwerfenNeuFragen = false; vm.entwurfSchliessen() },
+            onAbbrechen = { verwerfenNeuFragen = false },
+        )
+    }
     if (loeschenFragen) {
         BestaetigenDialog(
             titel = "Einsatz löschen?",
@@ -485,7 +589,13 @@ private fun leerenKnopf(wert: String, onLeeren: () -> Unit): (@Composable () -> 
     }
 
 @Composable
-private fun ZeitZeile(label: String, wert: String, onOeffnen: () -> Unit, onSetzen: (String) -> Unit) {
+private fun ZeitZeile(
+    label: String,
+    wert: String,
+    onOeffnen: () -> Unit,
+    onSetzen: (String) -> Unit,
+    onJetzt: (String) -> Unit = onSetzen,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         KlickFeld(
             label = label,
@@ -498,9 +608,65 @@ private fun ZeitZeile(label: String, wert: String, onOeffnen: () -> Unit, onSetz
         )
         Spacer(Modifier.width(8.dp))
         FilledTonalButton(
-            onClick = { onSetzen(LocalTime.now().withSecond(0).withNano(0).alsText()) },
+            onClick = { onJetzt(LocalTime.now().withSecond(0).withNano(0).alsText()) },
             modifier = Modifier.widthIn(min = 84.dp),
         ) { Text("Jetzt") }
+    }
+}
+
+/** Schalter "Laufender Einsatz": Benachrichtigung mit Datum, Uhrzeit und Fahrzeug. */
+@Composable
+private fun LaufendZeile(
+    laufend: Boolean,
+    darfBenachrichtigen: Boolean,
+    onUmschalten: (Boolean) -> Unit,
+    onErlauben: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (laufend) {
+                PulsPunkt(MaterialTheme.colorScheme.error)
+            } else {
+                Icon(
+                    Icons.Filled.NotificationsActive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Laufender Einsatz", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (laufend) {
+                        "Benachrichtigung zeigt Datum, Uhrzeit und Fahrzeug – Status und Ende dort antippen"
+                    } else {
+                        "Einschalten, wenn der Einsatz gerade läuft"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(checked = laufend, onCheckedChange = onUmschalten)
+        }
+        if (laufend && !darfBenachrichtigen) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.NotificationsOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 1.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "Benachrichtigungen sind für die App ausgeschaltet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onErlauben) { Text("Erlauben") }
+            }
+        }
     }
 }
 

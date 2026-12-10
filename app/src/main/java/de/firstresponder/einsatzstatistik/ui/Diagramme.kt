@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +26,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +46,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -101,6 +107,22 @@ fun HeroZahl(label: String, wert: String, zusatz: String? = null) {
             Text(zusatz, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+// ============================================================================ Einblenden
+
+/**
+ * Diagramme wachsen beim Erscheinen federnd auf ihre Größe (0 → 1).
+ * In Vorschauen und Bildschirmfotos sind sie sofort fertig.
+ */
+@Composable
+private fun einblendFortschritt(): State<Float> {
+    val vorschau = LocalInspectionMode.current
+    val fortschritt = remember { Animatable(if (vorschau) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!vorschau) fortschritt.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 110f))
+    }
+    return fortschritt.asState()
 }
 
 // ============================================================================ Balkenliste
@@ -169,13 +191,14 @@ fun BalkenListe(
 
 @Composable
 private fun Balken(anteil: Float, farbe: Color) {
+    val fortschritt by einblendFortschritt()
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(8.dp),
     ) {
-        if (anteil <= 0f) return@Canvas
-        val breite = max(size.width * anteil, 4.dp.toPx())
+        if (anteil <= 0f || fortschritt <= 0f) return@Canvas
+        val breite = max(size.width * anteil, 4.dp.toPx()) * fortschritt
         balkenZeichnen(Offset(0f, 0f), Size(breite, size.height), farbe, horizontal = true)
     }
 }
@@ -210,6 +233,7 @@ private fun DrawScope.balkenZeichnen(topLeft: Offset, groesse: Size, farbe: Colo
 fun AnteilsAufteilung(zeilen: List<Zeile>, modifier: Modifier = Modifier) {
     val farben = LocalDiagrammFarben.current
     val summe = zeilen.sumOf { it.anzahl }
+    val fortschritt by einblendFortschritt()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Canvas(
             Modifier
@@ -224,11 +248,14 @@ fun AnteilsAufteilung(zeilen: List<Zeile>, modifier: Modifier = Modifier) {
             val luecke = 2.dp.toPx()
             val teile = zeilen.withIndex().filter { it.value.anzahl > 0 }
             val verfuegbar = size.width - luecke * (teile.size - 1)
-            var x = 0f
-            teile.forEach { (i, z) ->
-                val w = verfuegbar * z.anzahl / summe
-                drawRect(farben.reihen[i % farben.reihen.size], topLeft = Offset(x, 0f), size = Size(w, size.height))
-                x += w + luecke
+            // Von links nach rechts aufdecken
+            clipRect(right = size.width * fortschritt.coerceIn(0f, 1f)) {
+                var x = 0f
+                teile.forEach { (i, z) ->
+                    val w = verfuegbar * z.anzahl / summe
+                    drawRect(farben.reihen[i % farben.reihen.size], topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    x += w + luecke
+                }
             }
         }
         zeilen.forEachIndexed { i, z ->
@@ -335,6 +362,7 @@ fun SaeulenDiagramm(
     val wertStil = MaterialTheme.typography.labelMedium.merge(Tabellenziffern).copy(color = hauptText, fontWeight = FontWeight.SemiBold)
     // Index des höchsten Werts der ersten Reihe (direkte Beschriftung)
     val maxIndex = reihen.firstOrNull()?.let { r -> r.indices.maxByOrNull { r[it] } }?.takeIf { maximum > 0 }
+    val fortschritt by einblendFortschritt()
 
     Column(modifier) {
         Text(
@@ -387,7 +415,7 @@ fun SaeulenDiagramm(
                 reihen.forEachIndexed { r, werte ->
                     val v = werte[i]
                     if (v > 0) {
-                        val h = plotH * v / oben
+                        val h = plotH * v / oben * fortschritt
                         val x = mitte - gruppe / 2f + r * (saeule + luecke)
                         balkenZeichnen(Offset(x, basis - h), Size(saeule, h), reihenFarben[r], horizontal = false)
                     }
@@ -401,7 +429,7 @@ fun SaeulenDiagramm(
                 if (i == maxIndex || i == auswahl) {
                     val v = reihen[0][i]
                     val text = messer.measure(v.toString(), wertStil)
-                    val h = plotH * v / oben
+                    val h = plotH * v / oben * fortschritt
                     val x = if (reihen.size == 1) mitte else mitte - gruppe / 2f + saeule / 2f
                     drawText(text, topLeft = Offset(x - text.size.width / 2f, basis - h - text.size.height - 2.dp.toPx()))
                 }
@@ -436,6 +464,8 @@ fun LinienDiagramm(
     val schritt = schrittweite(maximum)
     val oben = max(schritt, ceil(maximum.toDouble() / schritt).toInt() * schritt)
     val achsenStil = MaterialTheme.typography.labelSmall.merge(Tabellenziffern).copy(color = textFarbe)
+
+    val fortschritt by einblendFortschritt()
 
     fun indexBei(x: Float, links: Float, breite: Float): Int =
         if (n <= 1) 0 else ((x - links) / (breite / (n - 1))).roundToInt().coerceIn(0, n - 1)
@@ -488,6 +518,8 @@ fun LinienDiagramm(
             auswahl?.let { i ->
                 drawLine(farben.achse, Offset(x(i), obenRand), Offset(x(i), basis), strokeWidth = 1.dp.toPx())
             }
+            // Linien von links nach rechts aufdecken
+            clipRect(right = links + (plotW + rechts) * fortschritt.coerceIn(0f, 1f)) {
             // Vorjahr zuerst, damit die aktuelle Reihe oben liegt
             for (r in reihen.indices.reversed()) {
                 val werte = reihen[r]
@@ -507,6 +539,7 @@ fun LinienDiagramm(
                     drawCircle(flaeche, radius = 6.dp.toPx(), center = Offset(x(i), y(werte[i])))
                     drawCircle(reihenFarben[r], radius = 4.dp.toPx(), center = Offset(x(i), y(werte[i])))
                 }
+            }
             }
         }
     }

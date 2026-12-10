@@ -47,6 +47,13 @@ data class Einsatz(
     }
 }
 
+/**
+ * Der Einsatz, der gerade erfasst wird. [neu]: noch nie gespeichert.
+ * [laufend]: der Einsatz findet gerade statt – dann gibt es eine Benachrichtigung
+ * mit Datum, Uhrzeit und Fahrzeug, und der Entwurf darf im Hintergrund weiterlaufen.
+ */
+data class Entwurf(val einsatz: Einsatz, val neu: Boolean, val laufend: Boolean = false)
+
 /** Reiter "Besatzung": Name und Qualifikation. */
 data class Person(val name: String, val qualifikation: String = "")
 

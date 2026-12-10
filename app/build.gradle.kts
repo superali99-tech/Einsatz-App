@@ -23,8 +23,11 @@ android {
         applicationId = "de.firstresponder.einsatzstatistik"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        // Hier sucht die App nach neuen Versionen (GitHub-Releases mit angehängter APK).
+        buildConfigField("String", "UPDATE_REPO", "\"superali99-tech/Einsatz-App\"")
     }
 
     signingConfigs {

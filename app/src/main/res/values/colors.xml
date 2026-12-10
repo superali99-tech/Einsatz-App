@@ -3,4 +3,6 @@
     <color name="app_background">#FF101319</color>
     <color name="icon_background">#FF101319</color>
     <color name="icon_star">#FF8FE6FF</color>
+    <!-- Akzent der Einsatz-Benachrichtigung -->
+    <color name="benachrichtigung">#FF0B84B0</color>
 </resources>

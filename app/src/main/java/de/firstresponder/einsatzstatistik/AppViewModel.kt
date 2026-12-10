@@ -8,11 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.data.JsonFormat
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
+import de.firstresponder.einsatzstatistik.data.Schreiber
 import de.firstresponder.einsatzstatistik.data.Speicher
 import de.firstresponder.einsatzstatistik.data.Stichwort
 import de.firstresponder.einsatzstatistik.data.enthaeltWert
@@ -21,11 +24,12 @@ import de.firstresponder.einsatzstatistik.excel.ExcelExport
 import de.firstresponder.einsatzstatistik.excel.ExcelImport
 import de.firstresponder.einsatzstatistik.excel.ImportPaket
 import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.logik.alsText
 import de.firstresponder.einsatzstatistik.logik.naechsteEinsatznummer
-import kotlinx.coroutines.CoroutineScope
+import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.update.Aktualisierung
+import de.firstresponder.einsatzstatistik.update.Pruefergebnis
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.LocalTime
 
 enum class Darstellung(val schluessel: String, val titel: String) {
     DUNKEL("dunkel", "Dunkel"),
@@ -63,12 +68,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = Speicher(app.filesDir)
     private val prefs = app.getSharedPreferences("einstellungen", Context.MODE_PRIVATE)
 
-    /**
-     * Schreibaufträge werden strikt nacheinander in einem eigenen Scope abgearbeitet, der
-     * unabhängig vom ViewModel weiterläuft – so geht nichts verloren und die Reihenfolge bleibt.
-     */
-    private val schreibScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val schreibAuftraege = Channel<() -> Unit>(Channel.UNLIMITED)
+    /** Der Entwurf gehört dem ganzen Prozess, damit auch die Benachrichtigungs-Knöpfe ihn ändern können. */
+    private val ablage = Entwuerfe.ablage(app)
 
     private val _daten = MutableStateFlow(AppDaten())
     val daten: StateFlow<AppDaten> = _daten.asStateFlow()
@@ -87,12 +88,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ Einsatz-Editor
 
-    var entwurf by mutableStateOf<Einsatz?>(null)
+    val entwurf: Einsatz? get() = ablage.zustand?.einsatz
+    val entwurfIstNeu: Boolean get() = ablage.zustand?.neu == true
+
+    /** Einsatz findet gerade statt (Benachrichtigung aktiv, darf im Hintergrund warten). */
+    val entwurfLaeuft: Boolean get() = ablage.zustand?.laufend == true
+
+    /** Formular sichtbar? Ein laufender Einsatz kann geparkt werden, während man die App nutzt. */
+    var editorSichtbar by mutableStateOf(false)
         private set
-    var entwurfIstNeu by mutableStateOf(false)
-        private set
+    private var editorGewuenscht = false
     private var entwurfStart: Einsatz? = null
     var entwurfWiederhergestellt by mutableStateOf(false)
+        private set
+
+    /** Hinweis "Erst den laufenden Einsatz abschließen". */
+    var laufendHinweis by mutableStateOf(false)
         private set
 
     var importVorschau by mutableStateOf<ImportVorschau?>(null)
@@ -101,24 +112,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
-        schreibScope.launch {
-            for (auftrag in schreibAuftraege) {
-                try {
-                    auftrag()
-                } catch (ex: Exception) {
-                    meldung("Speichern fehlgeschlagen: ${ex.message}")
-                }
-            }
-        }
         viewModelScope.launch {
-            val (d, e) = withContext(Dispatchers.IO) { speicher.laden() to speicher.entwurfLaden() }
+            val (d, e) = withContext(Dispatchers.IO) { speicher.laden() to ablage.laden() }
             _daten.value = d
             if (e != null) {
-                entwurf = e.einsatz
-                entwurfIstNeu = e.neu
                 entwurfStart = if (e.neu) null else d.einsaetze.firstOrNull { it.id == e.einsatz.id }
-                entwurfWiederhergestellt = true
+                // Ein laufender Einsatz ist kein vergessener Entwurf: er wartet im Hintergrund.
+                entwurfWiederhergestellt = !e.laufend
+                editorSichtbar = !e.laufend || editorGewuenscht
             }
+            editorGewuenscht = false
             geladen = true
         }
     }
@@ -132,37 +135,198 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("darstellung", d.schluessel).apply()
     }
 
-    private fun schreiben(auftrag: () -> Unit) {
-        schreibAuftraege.trySend(auftrag)
+    // ------------------------------------------------------------ Updates & Neuigkeiten
+
+    /** Gefundene neuere Version (bleibt bis zum Update gespeichert). */
+    var update by mutableStateOf(
+        prefs.getString(P_UPDATE, null)?.let { Aktualisierung.ausGespeichert(it) }
+            ?.takeIf { Aktualisierung.istNeuer(it.version, BuildConfig.VERSION_NAME) }
+    )
+        private set
+    var updateDialogOffen by mutableStateOf(false)
+        private set
+    var updateSucht by mutableStateOf(false)
+        private set
+    var updateStatus by mutableStateOf<String?>(null)
+        private set
+    var updateZuletztGeprueft by mutableStateOf(prefs.getLong(P_GEPRUEFT, 0L))
+        private set
+    var automatischeUpdates by mutableStateOf(prefs.getBoolean(P_AUTOMATISCH, true))
+        private set
+
+    /** Version, deren Hinweis-Banner weggetippt wurde. */
+    var updateAusgeblendet by mutableStateOf(prefs.getString(P_AUSGEBLENDET, null))
+        private set
+    var neuigkeitenZeigen by mutableStateOf(false)
+        private set
+
+    /** Beim Öffnen der App: höchstens zweimal am Tag still nachsehen. */
+    fun updateAutomatischPruefen() {
+        if (!automatischeUpdates) return
+        if (System.currentTimeMillis() - updateZuletztGeprueft < 12 * 60 * 60 * 1000L) return
+        updatePruefen(still = true)
+    }
+
+    fun updatePruefen(still: Boolean = false) {
+        if (updateSucht) return
+        updateSucht = true
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                Aktualisierung.abrufen(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
+            }
+            updateSucht = false
+            val jetzt = System.currentTimeMillis()
+            when (r) {
+                is Pruefergebnis.Neu -> {
+                    update = r.update
+                    updateZuletztGeprueft = jetzt
+                    prefs.edit().putString(P_UPDATE, Aktualisierung.alsJson(r.update)).putLong(P_GEPRUEFT, jetzt).apply()
+                    updateStatus = "Version ${r.update.version} ist verfügbar."
+                    if (!still) updateDialogOffen = true
+                }
+                Pruefergebnis.Aktuell -> {
+                    update = null
+                    updateZuletztGeprueft = jetzt
+                    prefs.edit().remove(P_UPDATE).putLong(P_GEPRUEFT, jetzt).apply()
+                    updateStatus = "Du hast die neueste Version."
+                    if (!still) meldung("Du hast die neueste Version")
+                }
+                is Pruefergebnis.Fehler -> {
+                    updateStatus = r.text
+                    if (!still) meldung(r.text)
+                }
+            }
+        }
+    }
+
+    fun automatischeUpdatesSetzen(an: Boolean) {
+        automatischeUpdates = an
+        prefs.edit().putBoolean(P_AUTOMATISCH, an).apply()
+        if (an) updateAutomatischPruefen()
+    }
+
+    fun updateAnsehen() {
+        if (update != null) updateDialogOffen = true
+    }
+
+    fun updateDialogSchliessen() {
+        updateDialogOffen = false
+    }
+
+    /** Banner für diese Version ausblenden (unter "Mehr" bleibt der Hinweis). */
+    fun updateAusblenden() {
+        val v = update?.version ?: return
+        updateAusgeblendet = v
+        prefs.edit().putString(P_AUSGEBLENDET, v).apply()
+    }
+
+    /** Nach einem Update einmal zeigen, was neu ist (nicht bei der Erstinstallation). */
+    fun neuigkeitenPruefen(istUpdate: Boolean) {
+        val gesehen = prefs.getInt(P_GESEHEN, 0)
+        if (BuildConfig.VERSION_CODE <= gesehen) return
+        if (gesehen > 0 || istUpdate) {
+            neuigkeitenZeigen = true
+        } else {
+            prefs.edit().putInt(P_GESEHEN, BuildConfig.VERSION_CODE).apply()
+        }
+    }
+
+    fun neuigkeitenOeffnen() {
+        neuigkeitenZeigen = true
+    }
+
+    fun neuigkeitenGesehen() {
+        neuigkeitenZeigen = false
+        prefs.edit().putInt(P_GESEHEN, BuildConfig.VERSION_CODE).apply()
     }
 
     private fun aendern(transform: (AppDaten) -> AppDaten) {
         _daten.value = transform(_daten.value)
-        schreiben { speicher.speichern(_daten.value) }
+        Schreiber.ausfuehren(fehler = { ex -> meldung("Speichern fehlgeschlagen: ${ex.message}") }) {
+            speicher.speichern(_daten.value)
+        }
     }
 
+    /** Neuer Einsatz – oder zurück zum laufenden, falls einer im Hintergrund wartet. */
     fun neuerEinsatz() {
+        if (ablage.zustand != null) {
+            editorSichtbar = true
+            return
+        }
         val d = _daten.value
-        val e = Einsatz(nummer = naechsteEinsatznummer(d.einsaetze), datum = LocalDate.now().alsIso())
+        val zuletzt = d.einsaetze.maxByOrNull { it.sortierSchluessel() }
+        val e = Einsatz(
+            nummer = naechsteEinsatznummer(d.einsaetze),
+            datum = LocalDate.now().alsIso(),
+            // Meist fährt man dasselbe Fahrzeug wie beim letzten Mal.
+            eigenesFahrzeug = zuletzt?.eigenesFahrzeug.orEmpty(),
+        )
         entwurfStart = e
-        entwurfIstNeu = true
         entwurfWiederhergestellt = false
-        entwurf = e
-        entwurfSichern(e)
+        ablage.setzen(Entwurf(e, neu = true))
+        editorSichtbar = true
     }
 
     fun bearbeiten(id: String) {
+        val offen = ablage.zustand
+        if (offen != null) {
+            if (offen.einsatz.id == id) editorSichtbar = true else laufendHinweis = true
+            return
+        }
         val e = _daten.value.einsaetze.firstOrNull { it.id == id } ?: return
         entwurfStart = e
-        entwurfIstNeu = false
         entwurfWiederhergestellt = false
-        entwurf = e
+        ablage.setzen(Entwurf(e, neu = false))
+        editorSichtbar = true
+    }
+
+    fun laufendHinweisSchliessen() {
+        laufendHinweis = false
     }
 
     fun entwurfAendern(e: Einsatz) {
-        entwurf = e
-        entwurfSichern(e)
+        val z = ablage.zustand ?: return
+        ablage.setzen(z.copy(einsatz = e))
     }
+
+    /** Benachrichtigung für den neuen Einsatz an/aus. Ohne Alarmzeit gilt beim Einschalten "jetzt". */
+    fun laufendSetzen(an: Boolean) {
+        val z = ablage.zustand ?: return
+        if (!z.neu) return
+        var e = z.einsatz
+        if (an && e.alarmzeit.isBlank()) e = e.copy(alarmzeit = jetztText(), datum = LocalDate.now().alsIso())
+        ablage.setzen(z.copy(einsatz = e, laufend = an))
+    }
+
+    /** "Jetzt" bei der Alarmzeit eines neuen Einsatzes von heute: der Einsatz läuft gerade. */
+    fun alarmJetzt(zeit: String) {
+        val z = ablage.zustand ?: return
+        val e = z.einsatz.copy(alarmzeit = zeit)
+        val laeuft = z.laufend || (z.neu && e.datum == LocalDate.now().alsIso())
+        ablage.setzen(z.copy(einsatz = e, laufend = laeuft))
+    }
+
+    /** Laufenden Einsatz im Hintergrund weiterlaufen lassen und zur App zurückkehren. */
+    fun editorParken() {
+        if (entwurfLaeuft) editorSichtbar = false
+    }
+
+    /** Aus der Benachrichtigung: Formular zeigen (auch wenn die App gerade erst startet). */
+    fun editorOeffnen() {
+        if (!geladen) {
+            editorGewuenscht = true
+        } else if (ablage.zustand != null) {
+            editorSichtbar = true
+        }
+        laufendHinweis = false
+    }
+
+    /** Nach dem Erlauben von Benachrichtigungen sofort anzeigen. */
+    fun benachrichtigungErneuern() {
+        EinsatzBenachrichtigung.aktualisieren(getApplication(), ablage.zustand, erzwingen = true)
+    }
+
+    private fun jetztText(): String = LocalTime.now().withSecond(0).withNano(0).alsText()
 
     /** Ungespeicherte Änderungen vorhanden? (für "Änderungen verwerfen?") */
     val entwurfGeaendert: Boolean
@@ -170,11 +334,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val e = entwurf ?: return false
             return entwurfWiederhergestellt || e != entwurfStart
         }
-
-    private fun entwurfSichern(e: Einsatz) {
-        val neu = entwurfIstNeu
-        schreiben { speicher.entwurfSpeichern(e, neu) }
-    }
 
     /** Speichert den Entwurf. Gibt eine Fehlermeldung zurück oder null bei Erfolg. */
     fun entwurfSpeichern(): String? {
@@ -196,10 +355,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun entwurfSchliessen() {
-        entwurf = null
+        editorSichtbar = false
         entwurfStart = null
         entwurfWiederhergestellt = false
-        schreiben { speicher.entwurfLoeschen() }
+        ablage.setzen(null)
     }
 
     fun einsatzLoeschen(id: String) {
@@ -427,3 +586,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+private const val P_UPDATE = "update_gefunden"
+private const val P_GEPRUEFT = "update_geprueft"
+private const val P_AUTOMATISCH = "update_automatisch"
+private const val P_AUSGEBLENDET = "update_ausgeblendet"
+private const val P_GESEHEN = "neuigkeiten_gesehen"

@@ -1,0 +1,252 @@
+package de.firstresponder.einsatzstatistik.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.firstresponder.einsatzstatistik.BuildConfig
+import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.NEUIGKEITEN
+import de.firstresponder.einsatzstatistik.logik.datumWert
+import de.firstresponder.einsatzstatistik.logik.gesamtMin
+import de.firstresponder.einsatzstatistik.logik.zeitAus
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDateTime
+
+/** Karte über der Einsatzliste, solange ein Einsatz im Hintergrund läuft. */
+@Composable
+fun LaufenderEinsatzKarte(e: Einsatz, onFortsetzen: () -> Unit, modifier: Modifier = Modifier) {
+    val jetzt by produceState(LocalDateTime.now(), e.datum, e.alarmzeit) {
+        while (true) {
+            value = LocalDateTime.now()
+            delay(15_000)
+        }
+    }
+    val beginn = e.datumWert()?.let { d -> zeitAus(e.alarmzeit)?.let { LocalDateTime.of(d, it) } }
+    val minuten = beginn?.let { Duration.between(it, jetzt).toMinutes() }?.takeIf { it >= 0 }
+    val beendet = e.ende.isNotBlank()
+    val fahrzeug = e.eigenesFahrzeug.ifBlank { null }
+    val vordergrund = MaterialTheme.colorScheme.onPrimaryContainer
+    Card(
+        onClick = onFortsetzen,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (beendet) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = vordergrund, modifier = Modifier.size(22.dp))
+            } else {
+                PulsPunkt(MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                val thema = e.stichwort.ifBlank { e.alarmierung }
+                Text(
+                    if (beendet) "Einsatz beendet – noch speichern" else "Einsatz läuft" + (if (thema.isNotBlank()) " · $thema" else ""),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = vordergrund,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val teile = if (beendet) {
+                    listOfNotNull("${e.alarmzeit}–${e.ende}", e.gesamtMin()?.let { "$it min" }, fahrzeug)
+                } else {
+                    listOfNotNull(e.alarmzeit.ifBlank { null }?.let { "seit $it" }, minuten?.let { "$it min" }, fahrzeug)
+                }
+                Text(
+                    teile.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = vordergrund.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Fortsetzen", tint = vordergrund)
+        }
+    }
+}
+
+/** Roter Punkt mit sich ausbreitendem Ring – "läuft gerade". */
+@Composable
+fun PulsPunkt(farbe: Color) {
+    val puls = rememberInfiniteTransition(label = "Puls")
+    val ring by puls.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.4f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "Ring",
+    )
+    val sichtbar by puls.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "RingSichtbar",
+    )
+    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .graphicsLayer {
+                    scaleX = ring
+                    scaleY = ring
+                    alpha = sichtbar
+                }
+                .background(farbe, CircleShape),
+        )
+        Box(
+            Modifier
+                .size(10.dp)
+                .background(farbe, CircleShape),
+        )
+    }
+}
+
+/** Hinweis über der Einsatzliste, wenn eine neue Version bereitsteht. */
+@Composable
+fun UpdateBanner(u: VerfuegbaresUpdate, onAnsehen: () -> Unit, onSpaeter: () -> Unit, modifier: Modifier = Modifier) {
+    val vordergrund = MaterialTheme.colorScheme.onTertiaryContainer
+    Card(
+        onClick = onAnsehen,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = vordergrund)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Neue Version ${u.version} verfügbar",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = vordergrund,
+                )
+                Text(
+                    "Antippen, um zu sehen, was neu ist",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = vordergrund.copy(alpha = 0.8f),
+                )
+            }
+            IconButton(onClick = onSpaeter) {
+                Icon(Icons.Filled.Close, contentDescription = "Später", tint = vordergrund)
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateDialog(u: VerfuegbaresUpdate, onSchliessen: () -> Unit) {
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onSchliessen,
+        icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
+        title = { Text("Version ${u.version} ist da") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (u.hinweise.isNotBlank()) Text(u.hinweise, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Die neue Version wird im Browser heruntergeladen. Danach die Datei antippen und " +
+                        "„Aktualisieren“ wählen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching { uri.openUri(u.ziel) }
+                onSchliessen()
+            }) { Text("Herunterladen") }
+        },
+        dismissButton = { TextButton(onClick = onSchliessen) { Text("Später") } },
+    )
+}
+
+/** "Was ist neu" nach einem Update. */
+@Composable
+fun NeuigkeitenDialog(onOk: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onOk,
+        icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+        title = { Text("Neu in Version ${aktuelleNeuigkeit().version}") },
+        text = { NeuigkeitenInhalt() },
+        confirmButton = { TextButton(onClick = onOk) { Text("Alles klar") } },
+    )
+}
+
+private fun aktuelleNeuigkeit() =
+    NEUIGKEITEN.firstOrNull { it.version == BuildConfig.VERSION_NAME.substringBefore('-') } ?: NEUIGKEITEN.first()
+
+@Composable
+fun NeuigkeitenInhalt(modifier: Modifier = Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        aktuelleNeuigkeit().punkte.forEach { p ->
+            Row {
+                Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Text(p, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+fun LaufendHinweisDialog(onZumEinsatz: () -> Unit, onSchliessen: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onSchliessen,
+        title = { Text("Es läuft noch ein Einsatz") },
+        text = {
+            Text(
+                "Bitte den laufenden Einsatz zuerst speichern oder verwerfen. " +
+                    "Danach lassen sich andere Einsätze wieder öffnen.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onZumEinsatz) { Text("Zum laufenden Einsatz") } },
+        dismissButton = { TextButton(onClick = onSchliessen) { Text("Schließen") } },
+    )
+}

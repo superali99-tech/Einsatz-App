@@ -33,21 +33,26 @@ class Speicher(private val ordner: File) {
         schreibeAtomar(datei, JsonFormat.schreiben(daten, mitKennung = false), sicherung)
     }
 
-    data class Entwurf(val einsatz: Einsatz, val neu: Boolean)
-
     fun entwurfLaden(): Entwurf? {
         if (!entwurfDatei.exists()) return null
         return try {
             val o = JSONObject(entwurfDatei.readText(Charsets.UTF_8))
-            Entwurf(JsonFormat.einsatzAus(o.getJSONObject("einsatz")), o.optBoolean("neu", true))
+            Entwurf(
+                einsatz = JsonFormat.einsatzAus(o.getJSONObject("einsatz")),
+                neu = o.optBoolean("neu", true),
+                laufend = o.optBoolean("laufend", false),
+            )
         } catch (_: Exception) {
             null
         }
     }
 
     @Synchronized
-    fun entwurfSpeichern(e: Einsatz, neu: Boolean) {
-        val o = JSONObject().put("einsatz", JsonFormat.einsatzJson(e)).put("neu", neu)
+    fun entwurfSpeichern(entwurf: Entwurf) {
+        val o = JSONObject()
+            .put("einsatz", JsonFormat.einsatzJson(entwurf.einsatz))
+            .put("neu", entwurf.neu)
+            .put("laufend", entwurf.laufend)
         schreibeAtomar(entwurfDatei, o.toString(), null)
     }
 

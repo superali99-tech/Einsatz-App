@@ -1,5 +1,14 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,7 +49,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.logik.Auswertung
@@ -74,7 +83,7 @@ private val BEREICHE = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBereich: Int = 0) {
+fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
     var gewaehltesJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     var bereich by rememberSaveable { mutableIntStateOf(startBereich) }
     val jahre = remember(daten.einsaetze) { daten.einsaetze.mapNotNull { it.jahr() }.distinct().sortedDescending() }
@@ -85,8 +94,6 @@ fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBe
     val a = remember(gefiltert, daten) { Statistik.auswerten(gefiltert, daten) }
     val heute = LocalDate.now()
     val vergleich = remember(daten.einsaetze, heute) { Statistik.zeitvergleich(daten.einsaetze, heute) }
-    val listenZustand = rememberLazyListState()
-    LaunchedEffect(bereich) { listenZustand.scrollToItem(0) }
     val zeitraum = if (jahr == null) "alle Jahre" else "Jahr $jahr"
 
     Scaffold(
@@ -104,7 +111,6 @@ fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBe
                 },
             )
         },
-        bottomBar = navigation,
     ) { padding ->
         Column(
             Modifier
@@ -127,13 +133,27 @@ fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBe
                     Tab(selected = bereich == i, onClick = { bereich = i }, text = { Text(titel) })
                 }
             }
+            // Reiterwechsel: Inhalt gleitet aus der Richtung des Reiters herein.
+            AnimatedContent(
+                targetState = bereich,
+                transitionSpec = {
+                    val richtung = if (targetState > initialState) 1 else -1
+                    (
+                        slideInHorizontally(
+                            spring(dampingRatio = 0.7f, stiffness = 360f, visibilityThreshold = IntOffset.VisibilityThreshold),
+                        ) { richtung * it / 6 } + fadeIn(tween(180, delayMillis = 30))
+                        ) togetherWith (slideOutHorizontally(tween(160)) { -richtung * it / 8 } + fadeOut(tween(120)))
+                },
+                label = "Statistikbereich",
+                modifier = Modifier.fillMaxSize(),
+            ) { b ->
             LazyColumn(
-                state = listenZustand,
+                state = rememberLazyListState(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (a.anzahl == 0 && bereich != 2) {
+                if (a.anzahl == 0 && b != 2) {
                     item {
                         HinweisKarte(
                             if (daten.einsaetze.isEmpty()) {
@@ -144,7 +164,7 @@ fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBe
                         )
                     }
                 }
-                when (bereich) {
+                when (b) {
                     0 -> uebersicht(a, zeitraum)
                     1 -> zeit(a)
                     2 -> monateUndJahre(vergleich, heute)
@@ -155,6 +175,7 @@ fun StatistikScreen(daten: AppDaten, navigation: @Composable () -> Unit, startBe
                     7 -> luftrettung(a)
                     else -> stichworte(a)
                 }
+            }
             }
         }
     }
