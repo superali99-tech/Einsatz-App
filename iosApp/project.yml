@@ -45,3 +45,12 @@ targets:
           - "UserNotifications"
           - "-framework"
           - "UniformTypeIdentifiers"
+schemes:
+  EinsatzApp:
+    build:
+      targets:
+        EinsatzApp: all
+    run:
+      config: Debug
+    archive:
+      config: Release

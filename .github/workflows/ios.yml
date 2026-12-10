@@ -52,8 +52,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Android-SDK (nur falls nicht vorhanden)
-        if: env.ANDROID_HOME == ''
+      - name: Android-SDK (für die Gradle-Konfiguration)
         uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - name: Kotlin/Native zwischenspeichern
@@ -69,8 +68,8 @@ jobs:
           cd iosApp && xcodegen generate
       - name: App bauen (ohne Signatur)
         run: |
-          set -o pipefail
-          xcodebuild \
+          xcodebuild -list -project iosApp/EinsatzApp.xcodeproj
+          if ! xcodebuild \
             -project iosApp/EinsatzApp.xcodeproj \
             -scheme EinsatzApp \
             -configuration Release \
@@ -78,7 +77,22 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath iosApp/DerivedData \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -200
+            build > xcodebuild.log 2>&1; then
+            echo "::group::Fehler"
+            grep -nE "error:|Undefined symbol|ld: |clang: error|fatal" xcodebuild.log | head -150 || true
+            echo "::endgroup::"
+            tail -80 xcodebuild.log
+            exit 1
+          fi
+          grep -nE "warning: .*(Shared|framework)" xcodebuild.log | head -20 || true
+          tail -15 xcodebuild.log
+      - name: Protokoll bei Fehler sichern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-protokoll
+          path: xcodebuild.log
+          if-no-files-found: ignore
       - name: .ipa packen
         run: |
           APP=iosApp/DerivedData/Build/Products/Release-iphoneos/EinsatzApp.app
