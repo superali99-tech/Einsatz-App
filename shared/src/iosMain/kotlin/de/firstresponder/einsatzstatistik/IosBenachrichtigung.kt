@@ -48,7 +48,7 @@ object IosBenachrichtigung {
     /** Beim Start: Knöpfe anmelden und auf Antippen reagieren. */
     fun einrichten() {
         val zentrale = UNUserNotificationCenter.currentNotificationCenter()
-        zentrale.delegate = Empfaenger
+        zentrale.delegate = empfaenger
         val kategorien = KOMBINATIONEN.map { aktionen ->
             UNNotificationCategory.categoryWithIdentifier(
                 kategorie(aktionen),
@@ -95,7 +95,10 @@ object IosBenachrichtigung {
         ablage.nachDemSchreiben { aufHauptthread(fertig) }
     }
 
-    private object Empfaenger : NSObject(), UNUserNotificationCenterDelegateProtocol {
+    /** Fester Verweis: Die Mitteilungszentrale hält ihren Delegate nur schwach. */
+    private val empfaenger = Empfaenger()
+
+    private class Empfaenger : NSObject(), UNUserNotificationCenterDelegateProtocol {
         override fun userNotificationCenter(
             center: UNUserNotificationCenter,
             willPresentNotification: UNNotification,

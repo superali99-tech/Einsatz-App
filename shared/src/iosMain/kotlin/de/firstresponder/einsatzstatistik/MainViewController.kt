@@ -11,6 +11,7 @@ import platform.Foundation.NSURL
 import platform.UIKit.UIStatusBarStyle
 import platform.UIKit.UIStatusBarStyleDarkContent
 import platform.UIKit.UIStatusBarStyleLightContent
+import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
 import platform.UIKit.UIViewController
@@ -38,7 +39,10 @@ fun imVordergrund() {
     IosApp.vm.updateAutomatischPruefen()
 }
 
-/** Hülle um die Compose-Oberfläche, damit die Statusleiste zur Darstellung (hell/dunkel) passt. */
+/**
+ * Hülle um die Compose-Oberfläche, damit Statusleiste und System-Dialoge (Teilen, Dateien)
+ * zur gewählten Darstellung (dunkel, hell, wie das System) passen.
+ */
 @OptIn(ExperimentalForeignApi::class)
 private class Huelle : UIViewController(nibName = null, bundle = null) {
     var dunkel = true
@@ -49,6 +53,26 @@ private class Huelle : UIViewController(nibName = null, bundle = null) {
             }
         }
 
+    var darstellung: Darstellung = Darstellung.DUNKEL
+        set(wert) {
+            field = wert
+            stilAnwenden()
+        }
+
+    private fun stilAnwenden() {
+        val stil = when (darstellung) {
+            Darstellung.DUNKEL -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            Darstellung.HELL -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            Darstellung.SYSTEM -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+        }
+        view.window?.overrideUserInterfaceStyle = stil
+    }
+
+    override fun viewDidAppear(animated: Boolean) {
+        super.viewDidAppear(animated)
+        stilAnwenden()
+    }
+
     private val inhalt: UIViewController = ComposeUIViewController {
         val vm = IosApp.vm
         val systemDunkel = isSystemInDarkTheme()
@@ -57,7 +81,10 @@ private class Huelle : UIViewController(nibName = null, bundle = null) {
             Darstellung.HELL -> false
             Darstellung.SYSTEM -> systemDunkel
         }
-        SideEffect { dunkel = d }
+        SideEffect {
+            dunkel = d
+            if (darstellung != vm.darstellung) darstellung = vm.darstellung
+        }
         EinsatzTheme(dunkel = d) {
             EinsatzApp(vm)
         }

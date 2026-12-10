@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
@@ -332,7 +332,7 @@ private fun Registrieren(vm: AppViewModel, snackbar: SnackbarHostState, vorbeleg
         Feld("E-Mail", email, { email = it; fehler = null }, Icons.Filled.Email, KeyboardType.Email, ImeAction.Next) {
             fokus.moveFocus(FocusDirection.Down)
         }
-        Feld("Telefonnummer", telefon, { telefon = it; fehler = null }, Icons.Filled.PhoneAndroid, KeyboardType.Phone, ImeAction.Done) {
+        Feld("Telefonnummer", telefon, { telefon = it; fehler = null }, Icons.Filled.Smartphone, KeyboardType.Phone, ImeAction.Done) {
             fokus.clearFocus()
             if (!codeDa) senden()
         }
@@ -398,7 +398,7 @@ private fun Anmelden(vm: AppViewModel, snackbar: SnackbarHostState, vorbelegt: K
         onZurueck,
     ) {
         CodeHinweis(vm.angezeigterCode, onSchliessen = null)
-        Feld("Telefonnummer", telefon, { telefon = it; fehler = null; unbekannt = false }, Icons.Filled.PhoneAndroid, KeyboardType.Phone, ImeAction.Done) {
+        Feld("Telefonnummer", telefon, { telefon = it; fehler = null; unbekannt = false }, Icons.Filled.Smartphone, KeyboardType.Phone, ImeAction.Done) {
             fokus.clearFocus()
             if (!codeDa) senden()
         }
