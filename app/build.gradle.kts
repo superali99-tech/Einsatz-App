@@ -1,12 +1,29 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Bildschirmfotos aller Ansichten (Paparazzi, ohne Gerät) nur auf Wunsch:
+// ./gradlew recordPaparazziDebug -Pbilder  →  app/src/test/snapshots/images/
+// Ohne -Pbilder wird Paparazzi gar nicht erst geladen (z. B. auf GitHub).
+buildscript {
+    if (project.hasProperty("bilder")) {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies {
+            classpath("app.cash.paparazzi:paparazzi-gradle-plugin:2.0.0-alpha05")
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.paparazzi)
 }
+
+val bilder = project.hasProperty("bilder")
+if (bilder) apply(plugin = "app.cash.paparazzi")
 
 // Signatur für Release-Builds: Datei keystore.properties im Projektordner (wird nicht eingecheckt).
 // Fehlt sie, wird mit dem Debug-Schlüssel signiert.
@@ -81,12 +98,9 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }
-}
 
-// Bildschirmfotos aller Ansichten (Paparazzi, ohne Gerät) nur auf Wunsch:
-// ./gradlew recordPaparazziDebug -Pbilder  →  app/src/test/snapshots/images/
-tasks.withType<Test>().configureEach {
-    if (!project.hasProperty("bilder")) exclude("**/BildschirmTest*")
+    // Die Bildschirmfoto-Tests liegen getrennt und werden nur mit -Pbilder übersetzt.
+    if (bilder) sourceSets.getByName("test").java.srcDir("src/testBilder/java")
 }
 
 kotlin {

@@ -1,12 +1,29 @@
 # Einsatz-App – First Responder Einsatzstatistik
 
-Android-App, die die Excel-Arbeitsmappe **„FIRST RESPONDER / EINSATZSTATISTIK“** ersetzt:
-Einsätze erfassen, Stammdaten pflegen und alle Auswertungen automatisch sehen – direkt auf dem Handy,
-ohne Konto. Internet braucht die App nur, um nach neuen Versionen zu suchen.
+App für **Android und iPhone**, die die Excel-Arbeitsmappe **„FIRST RESPONDER / EINSATZSTATISTIK“** ersetzt:
+Einsätze erfassen, Stammdaten pflegen und alle Auswertungen automatisch sehen – direkt auf dem Handy.
+Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um nach neuen Versionen zu suchen.
 
 ![Vorschau der App](docs/vorschau.png)
 
 ## Funktionen
+
+**Start, Konto und eigene Liste**
+- Kurzer Ladebildschirm beim Öffnen
+- Registrieren mit Vorname, Nachname, E-Mail und Telefonnummer; „Code senden“ zeigt einen
+  sechsstelligen Bestätigungscode direkt in der App an (es wird keine SMS verschickt)
+- Anmelden mit Telefonnummer und Code; Profil bearbeiten und Abmelden unter *Mehr*
+- Das Konto liegt nur auf diesem Handy – es gibt keinen Server. Der Code ist deshalb eine
+  Bestätigung, kein Schutz vor anderen Personen, die das entsperrte Handy benutzen
+- Nach der ersten Anmeldung: mit einer **leeren Liste**, mit der **Vorlage** oder mit der
+  **Einladung eines Kollegen** starten
+
+**Kollegen einladen**
+- Unter *Mehr → Kollegen einladen* die eigene Liste teilen (WhatsApp, Mail, …): Fahrzeuge, Orte,
+  Krankenhäuser, Stichwörter und auf Wunsch die Besatzung – **nie Einsätze**
+- Auf Android kann die App (APK) gleich mitgeschickt werden
+- Die Einladungsdatei mit der Einsatz-App öffnen: Vorschau, dann zur eigenen Liste hinzufügen
+  (ohne Doppelte) oder die eigenen Listen ersetzen
 
 **Einsätze**
 - Alle 39 Spalten des Blatts *EinsatzLog* (A–AM) in einem übersichtlichen Formular
@@ -22,6 +39,7 @@ ohne Konto. Internet braucht die App nur, um nach neuen Versionen zu suchen.
 - Bei einem neuen Einsatz bei der Alarmzeit auf „Jetzt“ tippen (oder den Schalter „Laufender Einsatz“
   einschalten) – dann zeigt eine Benachrichtigung Datum, Alarmzeit, Fahrzeug und die mitlaufende Dauer
 - Status 3, Status 4 und Einsatzende direkt in der Benachrichtigung antippen, ohne die App zu öffnen
+  (iPhone: Benachrichtigung lange drücken; dort ohne mitlaufende Uhr)
 - Nach dem Einsatzende steht dort „von … bis …“ mit Dauer, bis der Einsatz gespeichert ist
 - Der laufende Einsatz wartet im Hintergrund, während die App weiter benutzt wird
 - Auf dem Sperrbildschirm erscheint kein Einsatzstichwort
@@ -41,6 +59,7 @@ ohne Konto. Internet braucht die App nur, um nach neuen Versionen zu suchen.
 **Mehr**
 - **Excel-Export** (.xlsx mit Einsätzen, Statistik, Besatzung, Stammdaten und Stichwortkatalog)
 - **Excel-Import** der bisherigen Arbeitsmappe – vorhandene Einsätze werden nicht doppelt übernommen
+  (auch Backups und Einladungen werden über „Excel, Backup oder Einladung öffnen“ geöffnet)
 - **Backup** in eine Datei und Wiederherstellen (z. B. für einen Handywechsel)
 - **Updates:** Neue Versionen werden in der App angezeigt (Hinweis über der Einsatzliste und unter *Mehr*),
   nach einem Update einmal „Was ist neu“
@@ -49,16 +68,18 @@ ohne Konto. Internet braucht die App nur, um nach neuen Versionen zu suchen.
 
 ## Datenschutz
 
-Alle Einsatzdaten bleiben auf dem Gerät. Internet nutzt die App nur für die Update-Suche: Sie fragt bei
+Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät – es gibt keinen
+Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups
+und Einladungen (Einladungen enthalten keine Einsätze). Internet nutzt die App nur für die Update-Suche: Sie fragt bei
 GitHub (`api.github.com`) nach der neuesten Version dieses Projekts. Dabei sieht GitHub die IP-Adresse und
 die Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatische Suche (höchstens zweimal
 am Tag beim Öffnen) lässt sich unter *Mehr → Updates* abschalten. Keine Patientennamen eintragen.
 Android kann die App-Daten in die verschlüsselte Geräte-Sicherung übernehmen, wenn diese auf dem Handy
 eingeschaltet ist.
 
-## Installation
+## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.1.0.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
+1. Die Datei `Einsatz-App-1.2.0.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
 3. „Installieren“ antippen. Mindestens Android 8.0 nötig.
@@ -69,16 +90,42 @@ Schlüssel signiert ist – dann bleiben alle Einsätze erhalten. Sonst vorher i
 *Mehr → Backup speichern* sichern, die alte App deinstallieren, die neue installieren und das Backup
 wiederherstellen.
 
+## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
+
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.2.0.ipa`. Ohne kostenpflichtiges
+Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
+
+1. Auf einem **Windows-PC oder Mac** [Sideloadly](https://sideloadly.io) installieren
+   (unter Windows zusätzlich iTunes und iCloud in der Version von apple.com, nicht aus dem Microsoft Store).
+2. Das iPhone per Kabel anschließen, entsperren und „Diesem Computer vertrauen“ bestätigen.
+3. Sideloadly öffnen, die `.ipa`-Datei hineinziehen, die Apple-ID eingeben und **Start** klicken
+   (ggf. den Bestätigungscode der Apple-ID eingeben).
+4. Auf dem iPhone: *Einstellungen → Allgemein → VPN und Geräteverwaltung* → die eigene Apple-ID
+   antippen → **Vertrauen**.
+5. Ab iOS 16 einmalig den **Entwicklermodus** einschalten: *Einstellungen → Datenschutz & Sicherheit →
+   Entwicklermodus* → einschalten, iPhone neu starten und bestätigen.
+6. Die App öffnen. Beim ersten laufenden Einsatz fragt sie, ob sie Mitteilungen zeigen darf.
+
+**Wichtig:** Mit einer kostenlosen Apple-ID läuft die Installation nach **7 Tagen** ab. Dann Schritt 3
+wiederholen (Sideloadly kann das auch automatisch im selben WLAN). Die Einsätze bleiben erhalten, solange
+die App nicht gelöscht wird und dieselbe Apple-ID benutzt wird – zur Sicherheit regelmäßig unter
+*Mehr → Backup speichern* sichern.
+
+Gebaut wird die `.ipa` auf einem Mac von GitHub (Workflow `.github/workflows/ios.yml`, Artefakt
+„Einsatz-App-iPhone“ auf der Seite des Workflow-Laufs).
+
 ## Neue Version veröffentlichen
 
 Die App sucht unter `releases/latest` dieses GitHub-Projekts (eingestellt in `app/build.gradle.kts`,
 `UPDATE_REPO`). So erscheint der Hinweis in der App:
 
-1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.2.0`;
-   in `data/Neuigkeiten.kt` oben eintragen, was neu ist.
-2. `./gradlew assembleRelease` mit demselben Schlüssel bauen.
-3. Auf GitHub ein Release mit dem Tag `v1.2.0` anlegen und die APK anhängen. Der Release-Text erscheint
-   im Update-Hinweis der App, der Knopf „Herunterladen“ lädt die angehängte APK.
+1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.3.0`;
+   dieselben Werte in `iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) und in
+   `shared/…/data/Neuigkeiten.kt` oben eintragen, was neu ist.
+2. `./gradlew assembleRelease` mit demselben Schlüssel bauen; die `.ipa` aus dem iOS-Workflow holen.
+3. Auf GitHub ein Release mit dem Tag `v1.3.0` anlegen und APK und `.ipa` anhängen. Der Release-Text
+   erscheint im Update-Hinweis der App. Auf Android lädt „Herunterladen“ die APK, auf dem iPhone öffnet
+   sich die Release-Seite.
 
 ## Selbst bauen
 
@@ -87,6 +134,14 @@ Voraussetzungen: JDK 17 oder neuer und das Android SDK (Plattform 36).
 ```bash
 ./gradlew assembleDebug      # Testversion: app/build/outputs/apk/debug/
 ./gradlew assembleRelease    # Release:     app/build/outputs/apk/release/
+./gradlew :shared:compileKotlinIosArm64   # iPhone-Code prüfen (geht auch unter Linux/Windows)
+```
+
+iPhone-App (nur auf einem Mac mit Xcode und [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
+
+```bash
+./gradlew :shared:linkReleaseFrameworkIosArm64
+cd iosApp && xcodegen generate && open EinsatzApp.xcodeproj
 ```
 
 Für eine eigene Signatur eine Datei `keystore.properties` im Projektordner anlegen
@@ -109,7 +164,9 @@ Ohne diese Datei wird der Release-Build mit dem Debug-Schlüssel signiert.
 
 prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Statistiken, Excel-Export,
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
-laufenden Einsatzes und das Lesen der GitHub-Antwort bei der Update-Suche.
+laufenden Einsatzes, das Lesen der GitHub-Antwort bei der Update-Suche, Konto-Regeln und Einladungen.
+Die eigenen Bausteine für ZIP, Deflate, XML, Zahlen und Kalenderwochen werden mit den Ergebnissen der
+Java-Bibliotheken verglichen.
 Mit `EINSATZ_VORLAGE=/pfad/zur/Arbeitsmappe.xlsx` wird zusätzlich der Import einer echten Arbeitsmappe
 geprüft.
 
@@ -123,11 +180,15 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 
 | Ordner | Inhalt |
 |---|---|
-| `data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar) |
-| `logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen |
-| `excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek |
-| `benachrichtigung/` | Benachrichtigung zum laufenden Einsatz und ihre Knöpfe |
-| `update/` | Suche nach neuen Versionen (GitHub-Releases) |
-| `ui/` | Oberfläche mit Jetpack Compose (Einsätze, Editor, Statistik, Stammdaten, Mehr) |
+| `shared/src/commonMain/` | Gemeinsamer Code für Android und iPhone (Kotlin Multiplatform) |
+| `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung |
+| `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz |
+| `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |
+| `  update/` | Suche nach neuen Versionen (GitHub-Releases) |
+| `  ui/` | Oberfläche mit Compose Multiplatform (Anmeldung, Einsätze, Editor, Statistik, Stammdaten, Mehr) |
+| `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen |
+| `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen |
+| `app/` | Android-App: Start, Benachrichtigung mit Knöpfen |
+| `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |
 
-Kotlin · Jetpack Compose · Material 3 · minSdk 26 · targetSdk 36
+Kotlin · Compose Multiplatform · Material 3 · Android ab 8.0 (minSdk 26, targetSdk 36) · iOS ab 16
