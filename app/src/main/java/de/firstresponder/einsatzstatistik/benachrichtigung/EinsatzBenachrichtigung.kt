@@ -18,6 +18,7 @@ import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.logik.EinsatzAktion
 import de.firstresponder.einsatzstatistik.logik.EinsatzMeldung
 import de.firstresponder.einsatzstatistik.logik.einsatzMeldung
+import de.firstresponder.einsatzstatistik.plattform.benachrichtigungenErlaubt
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -36,11 +37,7 @@ object EinsatzBenachrichtigung {
     private val gesendet = AtomicReference<Any?>(UNBEKANNT)
 
     /** Darf die App gerade Benachrichtigungen zeigen? (Ab Android 13 nur mit Erlaubnis.) */
-    fun erlaubt(ctx: Context): Boolean = runCatching {
-        val berechtigt = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        berechtigt && NotificationManagerCompat.from(ctx).areNotificationsEnabled()
-    }.getOrDefault(true)
+    fun erlaubt(ctx: Context): Boolean = benachrichtigungenErlaubt(ctx)
 
     /** Zeigt, ändert oder entfernt die Benachrichtigung passend zum Entwurf. */
     @SuppressLint("MissingPermission") // Erlaubnis wird unmittelbar davor geprüft
@@ -94,8 +91,9 @@ object EinsatzBenachrichtigung {
             .setAutoCancel(m.beendet)
             .setCategory(if (m.beendet) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_STOPWATCH)
             .apply {
-                if (m.beginnMillis != null) {
-                    setWhen(m.beginnMillis).setShowWhen(true).setUsesChronometer(true)
+                val beginn = m.beginnMillis
+                if (beginn != null) {
+                    setWhen(beginn).setShowWhen(true).setUsesChronometer(true)
                 } else {
                     setShowWhen(false)
                 }

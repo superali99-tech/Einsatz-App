@@ -25,3 +25,8 @@ keystore.properties
 
 # Bildschirmfotos aus BildschirmTest (lokal)
 app/src/test/snapshots/
+
+# iPhone: erzeugtes Xcode-Projekt und gebaute Apps
+iosApp/*.xcodeproj/
+iosApp/DerivedData/
+*.ipa

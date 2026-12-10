@@ -1,8 +1,5 @@
 package de.firstresponder.einsatzstatistik
 
-import android.app.Application
-import android.content.Context
-import android.content.SharedPreferences
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -35,14 +32,20 @@ import app.cash.paparazzi.Paparazzi
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.Speicher
-import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.plattform.Einstellungen
+import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
+import de.firstresponder.einsatzstatistik.plattform.Plattform
+import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
 import de.firstresponder.einsatzstatistik.ui.Bereich
 import de.firstresponder.einsatzstatistik.ui.EinsaetzeScreen
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzEditor
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
+import de.firstresponder.einsatzstatistik.ui.LadeBildschirm
+import de.firstresponder.einsatzstatistik.ui.ListeWaehlenScreen
 import de.firstresponder.einsatzstatistik.ui.MehrScreen
 import de.firstresponder.einsatzstatistik.ui.NeuigkeitenInhalt
 import de.firstresponder.einsatzstatistik.ui.StammdatenScreen
@@ -58,7 +61,10 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import okio.Path
+import okio.Path.Companion.toOkioPath
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.time.LocalDate
 import java.time.LocalTime
@@ -84,7 +90,17 @@ class BildschirmTest {
     @Before
     fun vorbereiten() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        TestEinstellungen.edit().clear().apply()
+        TestEinstellungen.werte.clear()
+        angemeldet()
+    }
+
+    private val beispielKonto = Konto("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", 0L)
+
+    /** Wie nach der Registrierung: Konto vorhanden und angemeldet (sonst zeigt die App die Anmeldung). */
+    private fun angemeldet(an: Boolean = true, konto: Konto? = beispielKonto) {
+        TestEinstellungen.werte.remove("konto")
+        konto?.let { TestEinstellungen.werte["konto"] = it.alsJson() }
+        TestEinstellungen.werte["angemeldet"] = an
     }
 
     @After
@@ -92,14 +108,14 @@ class BildschirmTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm(): AppViewModel = AppViewModel(TestAnwendung(paparazzi.context, Files.createTempDirectory("einsatz").toFile()))
+    private fun vm(): AppViewModel = AppViewModel(TestPlattform(Files.createTempDirectory("einsatz").toFile()))
 
     /** ViewModel mit den Beispieldaten (und optional einem Entwurf), fertig geladen. */
     private fun geladenesVm(entwurf: Entwurf? = null): AppViewModel {
         val ordner = Files.createTempDirectory("einsatz").toFile()
-        Speicher(ordner).speichern(daten)
-        entwurf?.let { Speicher(ordner).entwurfSpeichern(it) }
-        val vm = AppViewModel(TestAnwendung(paparazzi.context, ordner))
+        Speicher(ordner.toOkioPath()).speichern(daten)
+        entwurf?.let { Speicher(ordner.toOkioPath()).entwurfSpeichern(it) }
+        val vm = AppViewModel(TestPlattform(ordner))
         val bis = System.currentTimeMillis() + 10_000
         while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
         check(vm.geladen) { "Daten wurden nicht geladen" }
@@ -111,7 +127,7 @@ class BildschirmTest {
         val alarm = LocalTime.now().minusMinutes(23)
         return Einsatz(
             nummer = "${daten.einsaetze.size + 1}",
-            datum = LocalDate.now().alsIso(),
+            datum = LocalDate.now().toString(),
             alarmzeit = alarm.format(DateTimeFormatter.ofPattern("HH:mm")),
             status3 = alarm.plusMinutes(2).format(DateTimeFormatter.ofPattern("HH:mm")),
             alarmierung = "ILS",
@@ -121,15 +137,15 @@ class BildschirmTest {
     }
 
     private val beispielUpdate = VerfuegbaresUpdate(
-        version = "1.2.0",
-        titel = "Version 1.2.0",
+        version = "1.3.0",
+        titel = "Version 1.3.0",
         hinweise = "• Neue Statistik\n• Kleine Verbesserungen",
-        seite = "https://github.com/beispiel/app/releases/tag/v1.2.0",
-        download = "https://github.com/beispiel/app/releases/download/v1.2.0/app.apk",
+        seite = "https://github.com/beispiel/app/releases/tag/v1.3.0",
+        download = "https://github.com/beispiel/app/releases/download/v1.3.0/app.apk",
     )
 
     private fun updateGefunden() {
-        TestEinstellungen.edit().putString("update_gefunden", Aktualisierung.alsJson(beispielUpdate)).apply()
+        TestEinstellungen.werte["update_gefunden"] = Aktualisierung.alsJson(beispielUpdate)
     }
 
     /** Zeigt Seite [nr] eines [seiten]-mal so hohen Bildschirms – wie nach dem Scrollen. */
@@ -257,7 +273,7 @@ class BildschirmTest {
     fun mehr() {
         updateGefunden()
         val vm = vm()
-        seiten("mehr", 4) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
+        seiten("mehr", 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
     }
     /** Bildschirm mit der echten unteren Leiste der App. */
     @Composable
@@ -292,56 +308,104 @@ class BildschirmTest {
     }
 
     @Test
+    fun ladebildschirm() {
+        paparazzi.snapshot("laden") { Rahmen { LadeBildschirm() } }
+        paparazzi.snapshot("laden_hell") { Rahmen(dunkel = false) { LadeBildschirm() } }
+    }
+
+    @Test
+    fun willkommen() {
+        angemeldet(an = false, konto = null)
+        val vm = vm()
+        paparazzi.snapshot("willkommen") { Rahmen { AnmeldeBereich(vm, SnackbarHostState()) } }
+        paparazzi.snapshot("willkommen_hell") { Rahmen(dunkel = false) { AnmeldeBereich(vm, SnackbarHostState()) } }
+    }
+
+    @Test
+    fun registrieren() {
+        angemeldet(an = false, konto = null)
+        val vm = vm()
+        paparazzi.snapshot("registrieren") {
+            Rahmen { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "registrieren", vorbelegt = beispielKonto) }
+        }
+        check(vm.codeSenden(beispielKonto.telefon) == null)
+        val code = checkNotNull(vm.angezeigterCode)
+        check(code.length == 6)
+        paparazzi.snapshot("registrieren_code") {
+            Rahmen { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "registrieren", vorbelegt = beispielKonto) }
+        }
+        // Falscher Code wird abgelehnt, richtiger Code meldet an.
+        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", "000000".takeIf { it != code } ?: "111111") != null)
+        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "+49 171 2345678", code) == null)
+        check(vm.angemeldet && vm.konto?.vorname == "Max")
+    }
+
+    @Test
+    fun anmelden() {
+        angemeldet(an = false)
+        val vm = vm()
+        check(!vm.angemeldet)
+        check(vm.codeSenden(beispielKonto.telefon) == null)
+        paparazzi.snapshot("anmelden_code") {
+            Rahmen(dunkel = false) { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "anmelden", vorbelegt = beispielKonto) }
+        }
+        check(vm.anmelden("0049 171 2345678", vm.angezeigterCode!!) == null)
+        check(vm.angemeldet)
+    }
+
+    @Test
+    fun listeWaehlen() {
+        val vm = vm()
+        paparazzi.snapshot("liste_waehlen") { Rahmen { ListeWaehlenScreen(vm, SnackbarHostState()) } }
+    }
+
+    @Test
+    fun ersterStartNachRegistrierung() {
+        angemeldet(an = false, konto = null)
+        val ordner = Files.createTempDirectory("einsatz").toFile()
+        val vm = AppViewModel(TestPlattform(ordner))
+        val bis = System.currentTimeMillis() + 10_000
+        while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
+        check(vm.geladen && !vm.angemeldet && !vm.listeWaehlen)
+        vm.codeSenden("0171 2345678")
+        check(vm.registrieren("Max", "Mustermann", "max@beispiel.de", "0171 2345678", vm.angezeigterCode!!) == null)
+        check(vm.listeWaehlen) { "Nach der ersten Registrierung soll die Liste gewählt werden" }
+        paparazzi.snapshot("erster_start_liste") { Rahmen { EinsatzApp(vm) } }
+    }
+
+    @Test
     fun wasIstNeu() {
         paparazzi.snapshot("neuigkeiten") {
             Rahmen {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    NeuigkeitenInhalt(Modifier.padding(24.dp))
+                    NeuigkeitenInhalt(BuildConfig.VERSION_NAME, Modifier.padding(24.dp))
                 }
             }
         }
     }
 }
 
-/** Minimale Application für den ViewModel-Aufbau ohne Gerät. */
-private class TestAnwendung(basis: Context, private val ordner: File) : Application() {
-    init {
-        attachBaseContext(basis)
-    }
-
-    override fun getFilesDir(): File = ordner
-    override fun getApplicationContext(): Context = this
-    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = TestEinstellungen
-
-    // Ohne Gerät gibt es keine Benachrichtigungen (layoutlib würde mit einem Error abbrechen).
-    override fun getSystemService(name: String): Any? =
-        if (name == NOTIFICATION_SERVICE) throw UnsupportedOperationException("keine Benachrichtigungen im Test") else super.getSystemService(name)
+/** Plattform ohne Gerät: Daten im Temp-Ordner, Einstellungen im Speicher, keine Benachrichtigungen. */
+private class TestPlattform(ordner: File) : Plattform {
+    override val datenOrdner: Path = ordner.toOkioPath()
+    override val tempOrdner: Path = File(ordner, "tmp").toOkioPath()
+    override val einstellungen: Einstellungen = TestEinstellungen
+    override val system: String = "android"
+    override val versionName: String = BuildConfig.VERSION_NAME
+    override val versionNummer: Int = BuildConfig.VERSION_CODE
+    override val updateRepo: String = ""
+    override val updateDatei: String = ".apk"
+    override val istUpdate: Boolean = false
+    override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) = Unit
+    override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = throw IOException("Kein Internet im Test")
 }
 
-private object TestEinstellungen : SharedPreferences {
-    private val werte = HashMap<String, Any?>()
-    override fun getAll(): MutableMap<String, *> = werte
-    override fun getString(key: String?, defValue: String?): String? = werte[key] as String? ?: defValue
-    @Suppress("UNCHECKED_CAST")
-    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
-        werte[key] as MutableSet<String>? ?: defValues
-    override fun getInt(key: String?, defValue: Int): Int = werte[key] as Int? ?: defValue
-    override fun getLong(key: String?, defValue: Long): Long = werte[key] as Long? ?: defValue
-    override fun getFloat(key: String?, defValue: Float): Float = werte[key] as Float? ?: defValue
-    override fun getBoolean(key: String?, defValue: Boolean): Boolean = werte[key] as Boolean? ?: defValue
-    override fun contains(key: String?): Boolean = werte.containsKey(key)
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
-    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-        override fun putString(key: String?, value: String?) = apply { werte[key!!] = value }
-        override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { werte[key!!] = values }
-        override fun putInt(key: String?, value: Int) = apply { werte[key!!] = value }
-        override fun putLong(key: String?, value: Long) = apply { werte[key!!] = value }
-        override fun putFloat(key: String?, value: Float) = apply { werte[key!!] = value }
-        override fun putBoolean(key: String?, value: Boolean) = apply { werte[key!!] = value }
-        override fun remove(key: String?) = apply { werte.remove(key) }
-        override fun clear() = apply { werte.clear() }
-        override fun commit(): Boolean = true
-        override fun apply() = Unit
+private object TestEinstellungen : Einstellungen {
+    val werte = HashMap<String, Any?>()
+    override fun text(name: String, sonst: String): String = werte[name] as? String ?: sonst
+    override fun zahl(name: String, sonst: Long): Long = (werte[name] as? Number)?.toLong() ?: sonst
+    override fun wahr(name: String, sonst: Boolean): Boolean = werte[name] as? Boolean ?: sonst
+    override fun setzen(werte: Map<String, Any?>) {
+        werte.forEach { (k, v) -> if (v == null) this.werte.remove(k) else this.werte[k] = v }
     }
 }

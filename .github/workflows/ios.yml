@@ -1,31 +1,97 @@
-# Baut die iPhone-App (unsignierte .ipa) auf einem Mac von GitHub.
+# Baut die iPhone-App als unsignierte .ipa (zum Installieren mit Sideloadly o. Ä.).
+# Ergebnis: Artefakt "Einsatz-App-iPhone" auf der Seite des Workflow-Laufs.
 name: iOS
 
 on:
   push:
     branches: ["**"]
     paths:
+      - "shared/**"
+      - "iosApp/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Schnelle Prüfung unter Linux: gemeinsamer Code, Tests und iPhone-Kotlin-Code.
   pruefen:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15, macos-14, macos-26, macos-15-intel]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - name: Umgebung anzeigen
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Kotlin/Native zwischenspeichern
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-linux-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Tests und iPhone-Kotlin-Code
+        run: ./gradlew --no-daemon :shared:testDebugUnitTest :shared:compileKotlinIosArm64
+
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Umgebung
         run: |
           sw_vers
-          uname -m
           xcodebuild -version
-          ls /Applications | grep -i xcode || true
-          xcrun --sdk iphoneos --show-sdk-version || true
-          java -version 2>&1 || true
-          echo "JAVA_HOME_21: ${JAVA_HOME_21_X64:-} ${JAVA_HOME_21_arm64:-}"
-          which xcodegen || brew list --versions xcodegen || true
-          sysctl -n hw.ncpu hw.memsize
-          df -h / | tail -1
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Android-SDK (nur falls nicht vorhanden)
+        if: env.ANDROID_HOME == ''
+        uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Kotlin/Native zwischenspeichern
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-mac-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Kotlin-Framework bauen
+        run: ./gradlew --no-daemon :shared:linkReleaseFrameworkIosArm64
+      - name: Xcode-Projekt erzeugen
+        run: |
+          brew install xcodegen
+          cd iosApp && xcodegen generate
+      - name: App bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/EinsatzApp.xcodeproj \
+            -scheme EinsatzApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath iosApp/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -200
+      - name: .ipa packen
+        run: |
+          APP=iosApp/DerivedData/Build/Products/Release-iphoneos/EinsatzApp.app
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+          echo "Version: $VERSION"
+          /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" | head -60
+          du -sh "$APP"
+          mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry "../Einsatz-App-$VERSION.ipa" Payload)
+          ls -la Einsatz-App-*.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Einsatz-App-iPhone
+          path: Einsatz-App-*.ipa
+          retention-days: 30

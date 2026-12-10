@@ -1,0 +1,47 @@
+# Xcode-Projekt für die iPhone-App (wird mit XcodeGen erzeugt: `xcodegen generate`).
+# Die Oberfläche steckt im Kotlin-Framework "Shared" (../shared), das vorher gebaut wird:
+#   ./gradlew :shared:linkReleaseFrameworkIosArm64
+name: EinsatzApp
+options:
+  bundleIdPrefix: de.firstresponder
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: de
+settings:
+  base:
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
+targets:
+  EinsatzApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: EinsatzApp
+    settings:
+      base:
+        PRODUCT_NAME: EinsatzApp
+        PRODUCT_BUNDLE_IDENTIFIER: de.firstresponder.einsatzstatistik
+        INFOPLIST_FILE: EinsatzApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        DEAD_CODE_STRIPPING: YES
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework"
+          - "Shared"
+          - "-lc++"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "CoreText"
+          - "-framework"
+          - "UserNotifications"
+          - "-framework"
+          - "UniformTypeIdentifiers"

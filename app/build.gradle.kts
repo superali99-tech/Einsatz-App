@@ -23,8 +23,8 @@ android {
         applicationId = "de.firstresponder.einsatzstatistik"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         // Hier sucht die App nach neuen Versionen (GitHub-Releases mit angehängter APK).
         buildConfigField("String", "UPDATE_REPO", "\"superali99-tech/Einsatz-App\"")
@@ -96,6 +96,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(libs.androidx.core.splashscreen)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

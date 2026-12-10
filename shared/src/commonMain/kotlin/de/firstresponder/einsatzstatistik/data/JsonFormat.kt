@@ -1,0 +1,155 @@
+package de.firstresponder.einsatzstatistik.data
+
+import de.firstresponder.einsatzstatistik.logik.jetztMillis
+import de.firstresponder.einsatzstatistik.logik.neueId
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Speicher- und Backup-Format (JSON). Wird für die Datei im App-Speicher und für
+ * "Backup speichern / wiederherstellen" verwendet.
+ */
+object JsonFormat {
+    const val VERSION = 1
+    const val KENNUNG = "einsatz-app-backup"
+
+    fun schreiben(d: AppDaten, mitKennung: Boolean = true): String = buildJsonObject {
+        if (mitKennung) {
+            put("format", KENNUNG)
+            put("exportiert", jetztMillis())
+        }
+        put("version", VERSION)
+        putJsonArray("einsaetze") { d.einsaetze.forEach { add(einsatzJson(it)) } }
+        stammdatenJson(d).forEach { (name, wert) -> put(name, wert) }
+    }.toString()
+
+    /** Listen, Besatzung und Stichwörter (ohne Einsätze) – auch für Einladungen. */
+    fun stammdatenJson(d: AppDaten): JsonObject = buildJsonObject {
+        putJsonObject("listen") {
+            ListenTyp.entries.forEach { typ ->
+                putJsonArray(typ.schluessel) { d.liste(typ).forEach { add(it) } }
+            }
+        }
+        putJsonArray("besatzung") {
+            d.besatzung.forEach { p ->
+                add(buildJsonObject { put("name", p.name); put("qualifikation", p.qualifikation) })
+            }
+        }
+        putJsonArray("stichworte") {
+            d.stichworte.forEach { s ->
+                add(
+                    buildJsonObject {
+                        put("stichwort", s.stichwort)
+                        put("gruppe", s.gruppe)
+                        put("herkunft", s.herkunft)
+                        put("hinweis", s.hinweis)
+                    },
+                )
+            }
+        }
+    }
+
+    /** Liest einen Datenbestand. Wirft eine Ausnahme bei ungültigem Inhalt. */
+    fun lesen(text: String): AppDaten {
+        val o = jsonObjekt(text)
+        require(o.containsKey("einsaetze") && o.containsKey("listen")) { "Keine Einsatz-App-Daten" }
+        val einsaetze = (o.liste("einsaetze") ?: throw IllegalArgumentException("Einsätze fehlen"))
+            .map { einsatzAus(it as? JsonObject ?: throw IllegalArgumentException("Ungültiger Einsatz")) }
+        val s = stammdatenLesen(o)
+        return s.copy(einsaetze = einsaetze)
+    }
+
+    /** Liest Listen, Besatzung und Stichwörter aus einem Objekt (Backup oder Einladung). */
+    fun stammdatenLesen(o: JsonObject): AppDaten {
+        val listenJson = o.objekt("listen") ?: throw IllegalArgumentException("Listen fehlen")
+        val listen = ListenTyp.entries.associateWith { typ ->
+            listenJson.liste(typ.schluessel).texte().filter { it.isNotBlank() }
+        }
+        val besatzung = o.liste("besatzung").objekte()
+            .map { Person(it.text("name"), it.text("qualifikation")) }
+            .filter { it.name.isNotBlank() }
+        val stichworte = o.liste("stichworte").objekte()
+            .map { Stichwort(it.text("stichwort"), it.text("gruppe"), it.text("herkunft"), it.text("hinweis")) }
+            .filter { it.stichwort.isNotBlank() }
+        return AppDaten(emptyList(), listen, besatzung, stichworte)
+    }
+
+    fun istBackup(text: String): Boolean = try {
+        val o = jsonObjekt(text)
+        o.text("format") == KENNUNG || (o.containsKey("einsaetze") && o.containsKey("listen"))
+    } catch (_: Exception) {
+        false
+    }
+
+    fun exportZeitpunkt(text: String): Long? = try {
+        jsonObjekt(text).zahlLong("exportiert", 0L).takeIf { it > 0 }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun einsatzJson(e: Einsatz): JsonObject = buildJsonObject {
+        put("id", e.id)
+        put("nummer", e.nummer)
+        put("datum", e.datum)
+        put("alarmzeit", e.alarmzeit)
+        put("status3", e.status3)
+        put("status4", e.status4)
+        put("ende", e.ende)
+        put("alarmierung", e.alarmierung)
+        put("einsatzart", e.einsatzart)
+        put("sonderrechte", e.sonderrechte)
+        put("geschlecht", e.geschlecht)
+        put("altersgruppe", e.altersgruppe)
+        put("eigenesFahrzeug", e.eigenesFahrzeug)
+        put("uebergabeFahrzeug", e.uebergabeFahrzeug)
+        put("weiteresFahrzeug", e.weiteresFahrzeug)
+        put("ort", e.ort)
+        put("adresse", e.adresse)
+        e.kilometer?.let { put("kilometer", it) }
+        put("person1", e.person1)
+        put("person2", e.person2)
+        put("person3", e.person3)
+        put("person4", e.person4)
+        put("transport", e.transport)
+        put("krankenhaus", e.krankenhaus)
+        put("rth", e.rth)
+        put("stichwort", e.stichwort)
+        put("erstellt", e.erstellt)
+        put("geaendert", e.geaendert)
+    }
+
+    fun einsatzAus(o: JsonObject): Einsatz = Einsatz(
+        id = o.text("id").ifBlank { neueId() },
+        nummer = o.text("nummer"),
+        datum = o.text("datum"),
+        alarmzeit = o.text("alarmzeit"),
+        status3 = o.text("status3"),
+        status4 = o.text("status4"),
+        ende = o.text("ende"),
+        alarmierung = o.text("alarmierung"),
+        einsatzart = o.text("einsatzart"),
+        sonderrechte = o.text("sonderrechte"),
+        geschlecht = o.text("geschlecht"),
+        altersgruppe = o.text("altersgruppe"),
+        eigenesFahrzeug = o.text("eigenesFahrzeug"),
+        uebergabeFahrzeug = o.text("uebergabeFahrzeug"),
+        weiteresFahrzeug = o.text("weiteresFahrzeug"),
+        ort = o.text("ort"),
+        adresse = o.text("adresse"),
+        kilometer = o.zahlDouble("kilometer"),
+        person1 = o.text("person1"),
+        person2 = o.text("person2"),
+        person3 = o.text("person3"),
+        person4 = o.text("person4"),
+        transport = o.text("transport"),
+        krankenhaus = o.text("krankenhaus"),
+        rth = o.text("rth"),
+        stichwort = o.text("stichwort"),
+        erstellt = o.zahlLong("erstellt", jetztMillis()),
+        geaendert = o.zahlLong("geaendert", jetztMillis()),
+    )
+}
