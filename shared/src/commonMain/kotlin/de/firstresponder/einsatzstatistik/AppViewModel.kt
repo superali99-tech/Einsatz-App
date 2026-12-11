@@ -5,10 +5,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.firstresponder.einsatzstatistik.bericht.Bericht
+import de.firstresponder.einsatzstatistik.bericht.BerichtZeitraum
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einladung
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.data.GpsStand
 import de.firstresponder.einsatzstatistik.data.JsonFormat
 import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.KontoRegeln
@@ -24,16 +28,43 @@ import de.firstresponder.einsatzstatistik.data.gleichWie
 import de.firstresponder.einsatzstatistik.excel.ExcelExport
 import de.firstresponder.einsatzstatistik.excel.ExcelImport
 import de.firstresponder.einsatzstatistik.excel.ImportPaket
+import de.firstresponder.einsatzstatistik.logik.EinsatzAktion
+import de.firstresponder.einsatzstatistik.logik.SICHERUNG_DATEI
+import de.firstresponder.einsatzstatistik.logik.aktionAnwenden
 import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.logik.alsIsoMinute
 import de.firstresponder.einsatzstatistik.logik.alsText
+import de.firstresponder.einsatzstatistik.logik.dauerMin
+import de.firstresponder.einsatzstatistik.logik.dauerText
+import de.firstresponder.einsatzstatistik.logik.fehlendeAngaben
+import de.firstresponder.einsatzstatistik.logik.gpsKilometer
+import de.firstresponder.einsatzstatistik.logik.einsatzJetzt
+import de.firstresponder.einsatzstatistik.logik.erinnerungInMinuten
+import de.firstresponder.einsatzstatistik.logik.erinnerungNoetig
+import de.firstresponder.einsatzstatistik.logik.erinnerungText
+import de.firstresponder.einsatzstatistik.logik.erinnerungTitel
 import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.jetztLokal
+import de.firstresponder.einsatzstatistik.logik.kalenderTermin
+import de.firstresponder.einsatzstatistik.logik.minutenIndex
+import de.firstresponder.einsatzstatistik.logik.sicherungMonatsName
+import de.firstresponder.einsatzstatistik.logik.vorbelegung
+import de.firstresponder.einsatzstatistik.logik.zeitpunktAus
+import de.firstresponder.einsatzstatistik.logik.zeitpunktText
+import de.firstresponder.einsatzstatistik.logik.zuordnungLesen
+import de.firstresponder.einsatzstatistik.logik.zuordnungText
 import de.firstresponder.einsatzstatistik.logik.jetztMillis
 import de.firstresponder.einsatzstatistik.logik.jetztZeit
 import de.firstresponder.einsatzstatistik.logik.naechsteEinsatznummer
 import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.plattform.AlarmApp
 import de.firstresponder.einsatzstatistik.plattform.Ausgabe
 import de.firstresponder.einsatzstatistik.plattform.Eingabe
+import de.firstresponder.einsatzstatistik.plattform.KalenderInfo
 import de.firstresponder.einsatzstatistik.plattform.Plattform
+import de.firstresponder.einsatzstatistik.plattform.Schalter
+import de.firstresponder.einsatzstatistik.plattform.Sperre
+import de.firstresponder.einsatzstatistik.plattform.TeilDatei
 import de.firstresponder.einsatzstatistik.plattform.ganzzahl
 import de.firstresponder.einsatzstatistik.plattform.setzen
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
@@ -71,6 +102,8 @@ sealed interface ImportVorschau {
         val neueListenEintraege: Int,
         val neuePersonen: Int,
         val neueStichworte: Int,
+        /** Dienste aus der Datei, die es hier noch nicht gibt (gleicher Beginn = vorhanden). */
+        val neueDienste: List<Dienst> = emptyList(),
     ) : ImportVorschau
 
     data class Backup(val daten: AppDaten, val zeitpunkt: Long?) : ImportVorschau
@@ -141,6 +174,9 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     /** Einsatz findet gerade statt (Benachrichtigung aktiv, darf im Hintergrund warten). */
     val entwurfLaeuft: Boolean get() = ablage.zustand?.laufend == true
 
+    /** GPS-Messung des laufenden Einsatzes (Kilometer, Ort und Straße als Vorschlag). */
+    val entwurfGps: GpsStand? get() = ablage.zustand?.gps
+
     /** Formular sichtbar? Ein laufender Einsatz kann geparkt werden, während man die App nutzt. */
     var editorSichtbar by mutableStateOf(false)
         private set
@@ -157,25 +193,6 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         private set
     var arbeitet by mutableStateOf(false)
         private set
-
-    init {
-        viewModelScope.launch {
-            val (d, e) = withContext(Dispatchers.IO) {
-                ersterStart = !speicher.vorhanden()
-                speicher.laden() to ablage.laden()
-            }
-            _daten.value = d
-            if (ersterStart && angemeldet) listeWaehlen = true
-            if (e != null) {
-                entwurfStart = if (e.neu) null else d.einsaetze.firstOrNull { it.id == e.einsatz.id }
-                // Ein laufender Einsatz ist kein vergessener Entwurf: er wartet im Hintergrund.
-                entwurfWiederhergestellt = !e.laufend
-                editorSichtbar = !e.laufend || editorGewuenscht
-            }
-            editorGewuenscht = false
-            geladen = true
-        }
-    }
 
     fun meldung(text: String) {
         _meldungen.tryEmit(text)
@@ -295,6 +312,10 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     val zustimmungNoetig: Boolean
         get() = angemeldet && konto.let { it != null && it.rechtsstand != Rechtliches.STAND }
 
+    /** Einer älteren Fassung wurde schon zugestimmt – die Texte sind also nur ergänzt. */
+    val zustimmungErneut: Boolean
+        get() = konto?.rechtsstand?.isNotBlank() == true
+
     fun zustimmen() {
         val k = konto ?: return
         val neu = k.copy(rechtsstand = Rechtliches.STAND, zugestimmt = jetztMillis())
@@ -319,6 +340,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             listOf("teilen", "export", "update").forEach { DATEISYSTEM.deleteRecursively(temp / it, mustExist = false) }
         }
         prefs.setzen(GELOESCHTE_EINSTELLUNGEN.associateWith { null })
+        handyFunktionenZuruecksetzen()
         konto = null
         angemeldet = false
         angezeigterCode = null
@@ -367,7 +389,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     fun einladungsText(): String {
         val von = konto?.vorname?.let { " von $it" }.orEmpty()
         val link = if (plattform.updateRepo.isNotBlank()) {
-            "\nDie App gibt es hier: https://github.com/${plattform.updateRepo}/releases"
+            "\nDie App gibt es hier: ${Aktualisierung.ordnerSeite(plattform.updateRepo)}"
         } else {
             ""
         }
@@ -501,6 +523,8 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     fun appSichtbar() {
         appSichtbar = true
         externOffen = false
+        sperrePruefen()
+        handyStandAuffrischen()
         updateErlaubnisFehlt = plattform.kannUpdateInstallieren && plattform.updateErlaubnisFehlt
         stillPruefen()
         updateAutomatischPruefen()
@@ -515,6 +539,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     fun appVerlassen(extern: Boolean = false) {
         appSichtbar = false
         if (extern || externOffen) return
+        if (sperreAn && !gesperrt) verlassenUm = jetztMillis()
         stillInstallieren()
     }
 
@@ -812,6 +837,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         Schreiber.ausfuehren(fehler = { ex -> meldung("Speichern fehlgeschlagen: ${ex.message}") }) {
             speicher.speichern(_daten.value)
         }
+        sicherungAnstossen()
     }
 
     /** Neuer Einsatz – oder zurück zum laufenden, falls einer im Hintergrund wartet. */
@@ -821,13 +847,15 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             return
         }
         val d = _daten.value
-        val zuletzt = d.einsaetze.maxByOrNull { it.sortierSchluessel() }
-        val e = Einsatz(
+        // Meist fährt man dasselbe Fahrzeug wie beim letzten Mal; mit „Besatzung merken“ kommt die
+        // Besatzung des laufenden Dienstes bzw. des letzten Einsatzes (bis 12 Stunden) dazu.
+        val v = vorbelegung(d, besatzungMerken)
+        var e = Einsatz(
             nummer = naechsteEinsatznummer(d.einsaetze),
             datum = heute().alsIso(),
-            // Meist fährt man dasselbe Fahrzeug wie beim letzten Mal.
-            eigenesFahrzeug = zuletzt?.eigenesFahrzeug.orEmpty(),
+            eigenesFahrzeug = v.fahrzeug,
         )
+        v.personen.forEachIndexed { i, p -> e = e.mitPerson(i, p) }
         entwurfStart = e
         entwurfWiederhergestellt = false
         ablage.setzen(Entwurf(e, neu = true))
@@ -917,7 +945,12 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         }
         val warNeu = entwurfIstNeu
         entwurfSchliessen()
-        meldung(if (warNeu) "Einsatz ${fertig.nummer} gespeichert" else "Änderungen gespeichert")
+        val fehlt = fertig.fehlendeAngaben().size
+        meldung(
+            (if (warNeu) "Einsatz ${fertig.nummer} gespeichert" else "Änderungen gespeichert") +
+                (if (fehlt > 0 && erinnerungAn && erinnerungNoetig(fertig, heute())) " – Erinnerung an $fehlt fehlende Angaben folgt" else ""),
+        )
+        nachDemSpeichern(fertig)
         return null
     }
 
@@ -932,7 +965,532 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         val e = _daten.value.einsaetze.firstOrNull { it.id == id }
         aendern { d -> d.copy(einsaetze = d.einsaetze.filterNot { it.id == id }) }
         if (entwurf?.id == id) entwurfSchliessen()
+        plattform.erinnerungEntfernen(id)
+        kalenderEintragEntfernen(id)
         if (e != null) meldung("Einsatz ${e.nummer} gelöscht")
+    }
+
+    // ------------------------------------------------------------ Schnellstart (Widget, App-Symbol)
+
+    /** Schnellaktion, die vor dem Laden der Daten kam (App wurde dafür erst gestartet). */
+    private var schnellaktionWartet: String? = null
+
+    /**
+     * Schnellaktion vom App-Symbol (gedrückt halten), vom Widget oder vom iPhone-Home-Bildschirm:
+     * „start“ (neuer Einsatz läuft ab jetzt), „status3“, „status4“, „ende“ oder „dienst“.
+     */
+    fun schnellaktion(aktion: String) {
+        if (!geladen) {
+            schnellaktionWartet = aktion
+            return
+        }
+        if (aktion.startsWith(SCHNELL_BEARBEITEN)) {
+            // Aus einer Erinnerung: diesen Einsatz zum Vervollständigen öffnen.
+            bearbeiten(aktion.removePrefix(SCHNELL_BEARBEITEN))
+            return
+        }
+        when (aktion) {
+            SCHNELL_START -> einsatzStarten()
+            SCHNELL_DIENST -> dienstSeiteOeffnen()
+            else -> {
+                val a = EinsatzAktion.aus(aktion) ?: return
+                val z = ablage.zustand
+                if (z == null || !z.laufend) {
+                    meldung("Gerade läuft kein Einsatz – „Neuer Einsatz“ startet einen.")
+                    return
+                }
+                val neu = aktionAnwenden(z, a, jetztZeit())
+                if (neu == z) {
+                    meldung("${a.titel} ist schon eingetragen")
+                } else {
+                    ablage.setzen(neu)
+                    meldung("${a.titel}: ${jetztText()} Uhr")
+                }
+            }
+        }
+    }
+
+    /** Neuer Einsatz, der gerade beginnt: Alarmzeit jetzt, Benachrichtigung läuft mit. */
+    fun einsatzStarten() {
+        if (ablage.zustand != null) {
+            editorSichtbar = true
+            return
+        }
+        val e = einsatzJetzt(_daten.value, besatzungMerken)
+        entwurfStart = e
+        entwurfWiederhergestellt = false
+        ablage.setzen(Entwurf(e, neu = true, laufend = true))
+        editorSichtbar = true
+    }
+
+    // ------------------------------------------------------------ Dienste & Stunden
+
+    /** Seite „Dienste & Stunden“ offen? */
+    var dienstSeiteOffen by mutableStateOf(false)
+        private set
+
+    fun dienstSeiteOeffnen() {
+        dienstSeiteOffen = true
+    }
+
+    fun dienstSeiteSchliessen() {
+        dienstSeiteOffen = false
+    }
+
+    /** Vorschlag für einen neuen Dienst: jetzt, Fahrzeug und Besatzung wie zuletzt. */
+    fun dienstVorschlag(): Dienst {
+        val d = _daten.value
+        val letzter = d.dienste.maxByOrNull { it.beginn }
+        val v = vorbelegung(d, merken = true)
+        return Dienst(
+            beginn = jetztLokal().alsIsoMinute(),
+            fahrzeug = letzter?.fahrzeug?.ifBlank { null } ?: v.fahrzeug,
+            besatzung = letzter?.besatzung?.takeIf { it.isNotEmpty() } ?: v.personen,
+        )
+    }
+
+    /** Speichert einen neuen oder geänderten Dienst. Rückgabe: Fehlermeldung oder null. */
+    fun dienstSpeichern(dienst: Dienst): String? {
+        val beginn = zeitpunktAus(dienst.beginn) ?: return "Bitte Datum und Uhrzeit für den Beginn eintragen."
+        val ende = if (dienst.ende.isBlank()) null else zeitpunktAus(dienst.ende) ?: return "Das Ende ist ungültig."
+        val jetzt = jetztLokal()
+        if (ende != null && ende.minutenIndex() < beginn.minutenIndex()) return "Das Ende liegt vor dem Beginn."
+        if (ende != null && ende.minutenIndex() - beginn.minutenIndex() > 7 * 1440) return "Ein Dienst kann höchstens 7 Tage dauern."
+        if (beginn.minutenIndex() > jetzt.minutenIndex() + 24 * 60) return "Der Beginn liegt mehr als einen Tag in der Zukunft."
+        val andere = _daten.value.dienste.filter { it.id != dienst.id }
+        if (ende == null && andere.any { it.laeuft }) return "Es läuft schon ein Dienst – bitte zuerst beenden."
+        val a = beginn.minutenIndex()
+        val b = (ende ?: jetzt).minutenIndex()
+        val ueberschneidung = andere.firstOrNull { o ->
+            val oa = zeitpunktAus(o.beginn)?.minutenIndex() ?: return@firstOrNull false
+            val ob = (if (o.laeuft) jetzt else zeitpunktAus(o.ende))?.minutenIndex() ?: return@firstOrNull false
+            a < ob && oa < b
+        }
+        if (ueberschneidung != null) {
+            return "Überschneidet sich mit dem Dienst vom ${zeitpunktText(ueberschneidung.beginn)}."
+        }
+        val jetztMs = jetztMillis()
+        val sauber = dienst.copy(
+            beginn = beginn.alsIsoMinute(),
+            ende = ende?.alsIsoMinute().orEmpty(),
+            fahrzeug = dienst.fahrzeug.trim(),
+            besatzung = dienst.besatzung.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+            notiz = dienst.notiz.trim(),
+            geaendert = jetztMs,
+        )
+        val vorhanden = _daten.value.dienste.any { it.id == sauber.id }
+        aendern { d ->
+            val liste = if (vorhanden) d.dienste.map { if (it.id == sauber.id) sauber else it } else d.dienste + sauber.copy(erstellt = jetztMs)
+            d.copy(dienste = liste.sortedBy { it.beginn })
+        }
+        meldung(
+            when {
+                !vorhanden && sauber.laeuft -> "Dienst läuft seit ${zeitpunktText(sauber.beginn).substringAfter(", ")} Uhr"
+                !vorhanden -> "Dienst eingetragen"
+                else -> "Dienst gespeichert"
+            },
+        )
+        return null
+    }
+
+    /** Laufenden Dienst jetzt beenden. */
+    fun dienstBeenden() {
+        val d = _daten.value.laufenderDienst ?: return
+        val jetzt = jetztLokal()
+        val ende = if ((zeitpunktAus(d.beginn)?.minutenIndex() ?: 0L) > jetzt.minutenIndex()) d.beginn else jetzt.alsIsoMinute()
+        val fertig = d.copy(ende = ende, geaendert = jetztMillis())
+        aendern { x -> x.copy(dienste = x.dienste.map { if (it.id == d.id) fertig else it }) }
+        val dauer = fertig.dauerMin()
+        meldung("Dienst beendet" + (dauer?.let { " – ${dauerText(it)}" } ?: ""))
+    }
+
+    fun dienstLoeschen(id: String) {
+        aendern { d -> d.copy(dienste = d.dienste.filterNot { it.id == id }) }
+        meldung("Dienst gelöscht")
+    }
+
+    // ------------------------------------------------------------ Bericht als PDF
+
+    /** Erstellt den PDF-Bericht im Hintergrund und gibt ihn zum Teilen weiter. */
+    fun berichtTeilen(zeitraum: BerichtZeitraum, fertig: (TeilDatei) -> Unit) = imHintergrund("Bericht konnte nicht erstellt werden") {
+        val bytes = Bericht.erstellen(_daten.value, zeitraum, konto?.name.orEmpty(), heute())
+        withContext(Dispatchers.Main) { fertig(TeilDatei(zeitraum.dateiname, "application/pdf", bytes)) }
+    }
+
+    fun berichtSpeichern(zeitraum: BerichtZeitraum, ausgabe: Ausgabe) = imHintergrund("Bericht konnte nicht gespeichert werden") {
+        val bytes = Bericht.erstellen(_daten.value, zeitraum, konto?.name.orEmpty(), heute())
+        if (ausgabe.schreiben(bytes)) meldung("${zeitraum.titel} gespeichert")
+    }
+
+    fun berichtZeitraeume(): List<BerichtZeitraum> = Bericht.zeitraeume(_daten.value, heute())
+
+    // ------------------------------------------------------------ Einstellungen: Besatzung, Erinnerung
+
+    /** „Besatzung merken“ (Standard: an). */
+    var besatzungMerken by mutableStateOf(prefs.wahr(Schalter.BESATZUNG_MERKEN, true))
+        private set
+
+    fun besatzungMerkenSetzen(an: Boolean) {
+        besatzungMerken = an
+        prefs.setzen(Schalter.BESATZUNG_MERKEN to an)
+    }
+
+    /** „Erinnerung bei Lücken“ (Standard: an). */
+    var erinnerungAn by mutableStateOf(prefs.wahr(Schalter.ERINNERUNG, true))
+        private set
+
+    fun erinnerungSetzen(an: Boolean) {
+        erinnerungAn = an
+        prefs.setzen(Schalter.ERINNERUNG to an)
+    }
+
+    private fun nachDemSpeichern(e: Einsatz) {
+        if (erinnerungAn && erinnerungNoetig(e, heute())) {
+            plattform.erinnerungPlanen(e.id, erinnerungTitel(e), erinnerungText(e), erinnerungInMinuten(jetztLokal()))
+        } else {
+            plattform.erinnerungEntfernen(e.id)
+        }
+        kalenderEintragen(e)
+    }
+
+    // ------------------------------------------------------------ App-Sperre (Fingerabdruck / Face ID)
+
+    var sperreAn by mutableStateOf(prefs.wahr(Schalter.SPERRE, false))
+        private set
+
+    /** Nach wie vielen Minuten außerhalb der App wieder entsperrt werden muss (0 = sofort). */
+    var sperreMinuten by mutableStateOf(prefs.ganzzahl(Schalter.SPERRE_MINUTEN, 1))
+        private set
+
+    /** Inhalt verdeckt, bis Fingerabdruck, Face ID oder die Geräte-PIN bestätigt ist. */
+    var gesperrt by mutableStateOf(sperreAn)
+        private set
+    private var verlassenUm: Long? = null
+
+    /** Einschalten erst, nachdem die Bestätigung einmal geklappt hat (das prüft die Oberfläche). */
+    fun sperreSetzen(an: Boolean) {
+        sperreAn = an
+        prefs.setzen(Schalter.SPERRE to an)
+        if (!an) gesperrt = false
+        verlassenUm = null
+    }
+
+    fun sperreMinutenSetzen(minuten: Int) {
+        sperreMinuten = minuten
+        prefs.setzen(Schalter.SPERRE_MINUTEN to minuten)
+    }
+
+    fun entsperrt() {
+        gesperrt = false
+        verlassenUm = null
+    }
+
+    /** Die Bestätigung öffnet eine Seite des Systems – kein Grund, danach erneut zu sperren. */
+    fun entsperrenGestartet() {
+        externOffen = true
+    }
+
+    private fun sperrePruefen() {
+        val weg = verlassenUm ?: return
+        verlassenUm = null
+        if (sperreAn && jetztMillis() - weg >= sperreMinuten * 60_000L) gesperrt = true
+    }
+
+    // ------------------------------------------------------------ GPS: Kilometer & Ort
+
+    var gpsAn by mutableStateOf(plattform.gpsMoeglich && prefs.wahr(Schalter.GPS, false))
+        private set
+
+    fun gpsSetzen(an: Boolean) {
+        gpsAn = an
+        prefs.setzen(Schalter.GPS to an)
+        plattform.einstellungenGeaendert()
+        if (geladen) plattform.entwurfGeaendert(ablage.zustand)
+    }
+
+    /** GPS-Ergebnis in den Einsatz übernehmen – auch über Werte, die schon eingetragen sind. */
+    fun gpsUebernehmen(kilometer: Boolean, ort: Boolean, adresse: Boolean) {
+        val z = ablage.zustand ?: return
+        val g = z.gps?.takeIf { it.fertig } ?: return
+        var e = z.einsatz
+        if (kilometer) gpsKilometer(g.meter)?.let { e = e.copy(kilometer = it) }
+        if (ort && g.ort.isNotBlank()) {
+            val vorhanden = _daten.value.liste(ListenTyp.ORTE).firstOrNull { it.gleichWie(g.ort) }
+            if (vorhanden == null) listeHinzufuegen(ListenTyp.ORTE, g.ort.trim())
+            e = e.copy(ort = vorhanden ?: g.ort.trim())
+        }
+        if (adresse && g.adresse.isNotBlank()) e = e.copy(adresse = g.adresse.trim())
+        ablage.setzen(z.copy(einsatz = e))
+    }
+
+    val gpsMoeglich: Boolean get() = plattform.gpsMoeglich
+
+    // ------------------------------------------------------------ Alarm-App koppeln (Android)
+
+    val alarmMoeglich: Boolean get() = plattform.alarmKopplungMoeglich
+
+    var alarmAn by mutableStateOf(plattform.alarmKopplungMoeglich && prefs.wahr(Schalter.ALARM, false))
+        private set
+
+    /** Gewählte Alarm-Apps (Paketnamen). */
+    var alarmApps by mutableStateOf(alarmAppsAus(prefs.text(Schalter.ALARM_APPS, "")))
+        private set
+
+    /** Nur Benachrichtigungen mit einem dieser Wörter lösen aus (leer = jede Meldung der gewählten Apps). */
+    var alarmWoerter by mutableStateOf(prefs.text(Schalter.ALARM_WOERTER, ""))
+        private set
+
+    /** Hat die App den Benachrichtigungszugriff? (beim Zurückkehren aufgefrischt) */
+    var alarmZugriff by mutableStateOf(plattform.alarmZugriffErlaubt)
+        private set
+
+    /** Apps, die zuletzt Benachrichtigungen geschickt haben – zur Auswahl. */
+    var alarmKandidaten by mutableStateOf<List<AlarmApp>>(emptyList())
+        private set
+
+    fun alarmSetzen(an: Boolean) {
+        alarmAn = an
+        prefs.setzen(Schalter.ALARM to an)
+        alarmAuffrischen()
+    }
+
+    fun alarmAppUmschalten(paket: String) {
+        val neu = if (paket in alarmApps) alarmApps - paket else alarmApps + paket
+        alarmApps = neu
+        prefs.setzen(Schalter.ALARM_APPS to neu.sorted().joinToString(","))
+    }
+
+    fun alarmWoerterSetzen(text: String) {
+        alarmWoerter = text
+        prefs.setzen(Schalter.ALARM_WOERTER to text.trim())
+    }
+
+    fun alarmZugriffOeffnen() {
+        externOffen = true
+        plattform.alarmZugriffOeffnen()
+    }
+
+    fun alarmAuffrischen() {
+        alarmZugriff = plattform.alarmZugriffErlaubt
+        alarmKandidaten = plattform.alarmKandidaten()
+    }
+
+    // ------------------------------------------------------------ Widget (Android)
+
+    /** Bittet das Handy, das Widget auf den Startbildschirm zu legen. */
+    fun widgetAnheften() {
+        if (!plattform.widgetAnheften()) {
+            meldung("Bitte das Widget selbst hinzufügen: Startbildschirm lange drücken → Widgets → Einsatz-App")
+        }
+    }
+
+    val widgetMoeglich: Boolean get() = plattform.widgetMoeglich
+
+    // ------------------------------------------------------------ Automatische Sicherung
+
+    var sicherungAn by mutableStateOf(prefs.wahr(Schalter.SICHERUNG, false))
+        private set
+
+    /** Selbst gewählte Datei (Name zur Anzeige); leer = Standardort. */
+    var sicherungZielName by mutableStateOf(prefs.text(Schalter.SICHERUNG_ZIEL_NAME, ""))
+        private set
+    var sicherungZuletzt by mutableStateOf(prefs.zahl(Schalter.SICHERUNG_ZULETZT, 0L))
+        private set
+    var sicherungFehler by mutableStateOf(prefs.text(Schalter.SICHERUNG_FEHLER, "").ifEmpty { null })
+        private set
+
+    val sicherungStandardOrt: String get() = plattform.sicherungStandardOrt
+
+    private var sicherungJob: Job? = null
+
+    fun sicherungSetzen(an: Boolean) {
+        sicherungAn = an
+        prefs.setzen(Schalter.SICHERUNG to an)
+        if (an) sicherungJetzt(melden = true) else sicherungJob?.cancel()
+    }
+
+    /** Eigene Datei (z. B. in Google Drive) statt Standardort. [ziel] ist die Kennung der Datei. */
+    fun sicherungZielSetzen(ziel: String, name: String) {
+        sicherungZielName = name
+        prefs.setzen(Schalter.SICHERUNG_ZIEL to ziel, Schalter.SICHERUNG_ZIEL_NAME to name)
+        sicherungAn = true
+        prefs.setzen(Schalter.SICHERUNG to true)
+        sicherungJetzt(melden = true)
+    }
+
+    fun sicherungZielZuruecksetzen() {
+        sicherungZielName = ""
+        prefs.setzen(Schalter.SICHERUNG_ZIEL to null, Schalter.SICHERUNG_ZIEL_NAME to null)
+        if (sicherungAn) sicherungJetzt(melden = true)
+    }
+
+    /** Nach jeder Änderung: kurz warten (mehrere Änderungen → eine Sicherung), dann sichern. */
+    private fun sicherungAnstossen() {
+        if (!sicherungAn || !geladen) return
+        sicherungJob?.cancel()
+        sicherungJob = viewModelScope.launch {
+            delay(SICHERUNG_WARTEN_MS)
+            sicherungSchreiben(melden = false)
+        }
+    }
+
+    fun sicherungJetzt(melden: Boolean = true) {
+        sicherungJob?.cancel()
+        sicherungJob = viewModelScope.launch { sicherungSchreiben(melden) }
+    }
+
+    private suspend fun sicherungSchreiben(melden: Boolean) {
+        val d = _daten.value
+        val fehler = try {
+            withContext(Dispatchers.IO) {
+                plattform.sicherungSchreiben(JsonFormat.schreiben(d).encodeToByteArray(), SICHERUNG_DATEI, sicherungMonatsName(heute()))
+            }
+            null
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ex.message?.takeIf { it.isNotBlank() } ?: "unbekannter Fehler"
+        }
+        if (fehler == null) {
+            val jetzt = jetztMillis()
+            sicherungZuletzt = jetzt
+            sicherungFehler = null
+            prefs.setzen(Schalter.SICHERUNG_ZULETZT to jetzt, Schalter.SICHERUNG_FEHLER to null)
+            if (melden) meldung("Sicherung gespeichert (${d.einsaetze.size} Einsätze)")
+        } else {
+            sicherungFehler = fehler
+            prefs.setzen(Schalter.SICHERUNG_FEHLER to fehler)
+            if (melden) meldung("Sicherung fehlgeschlagen: $fehler")
+        }
+    }
+
+    // ------------------------------------------------------------ Kalender
+
+    val kalenderMoeglich: Boolean get() = plattform.kalenderMoeglich
+
+    var kalenderAn by mutableStateOf(plattform.kalenderMoeglich && prefs.wahr(Schalter.KALENDER, false))
+        private set
+    var kalenderName by mutableStateOf(prefs.text(Schalter.KALENDER_NAME, ""))
+        private set
+
+    /** Kalender zur Auswahl (nach der Erlaubnis geladen); null = noch nicht geladen. */
+    var kalenderListe by mutableStateOf<List<KalenderInfo>?>(null)
+        private set
+
+    fun kalenderLaden() {
+        viewModelScope.launch {
+            kalenderListe = try {
+                withContext(Dispatchers.IO) { plattform.kalenderListe() }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    fun kalenderWaehlen(k: KalenderInfo) {
+        kalenderName = k.name
+        kalenderAn = true
+        prefs.setzen(Schalter.KALENDER_ID to k.id, Schalter.KALENDER_NAME to k.name, Schalter.KALENDER to true)
+        meldung("Neue Einsätze kommen in den Kalender „${k.name}“")
+    }
+
+    fun kalenderSetzen(an: Boolean) {
+        kalenderAn = an
+        prefs.setzen(Schalter.KALENDER to an)
+    }
+
+    /** Wie viele gespeicherte Einsätze lassen sich eintragen (Datum und Alarmzeit vorhanden)? */
+    fun kalenderMoeglicheEinsaetze(): Int = _daten.value.einsaetze.count { kalenderTermin(it) != null }
+
+    /** Alle bisherigen Einsätze eintragen (schon eingetragene werden nur aktualisiert). */
+    fun kalenderAlleEintragen() = imHintergrund("Eintragen in den Kalender fehlgeschlagen") {
+        val kid = prefs.text(Schalter.KALENDER_ID, "")
+        if (kid.isBlank()) error("Bitte zuerst einen Kalender wählen")
+        var n = 0
+        _daten.value.einsaetze.forEach { e -> if (kalenderSchreiben(kid, e)) n++ }
+        meldung("$n Einsätze im Kalender eingetragen")
+    }
+
+    private fun kalenderEintragen(e: Einsatz) {
+        if (!kalenderAn) return
+        val kid = prefs.text(Schalter.KALENDER_ID, "")
+        if (kid.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                kalenderSchreiben(kid, e)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                meldung("Kalender: ${ex.message ?: "Eintrag nicht möglich"}")
+            }
+        }
+    }
+
+    /** Schreibt (oder ändert) den Termin eines Einsatzes. True, wenn eingetragen. */
+    private suspend fun kalenderSchreiben(kalenderId: String, e: Einsatz): Boolean {
+        val t = kalenderTermin(e) ?: return false
+        val bisher = kalenderSperre.mit { zuordnungLesen(prefs.text(Schalter.KALENDER_EINTRAEGE, ""))[e.id] }
+        val id = plattform.kalenderEintragen(kalenderId, bisher, t.titel, t.ort, t.beschreibung, t.beginnMillis(), t.endeMillis())
+            ?: return false
+        if (id != bisher) {
+            kalenderSperre.mit {
+                val z = zuordnungLesen(prefs.text(Schalter.KALENDER_EINTRAEGE, "")) + (e.id to id)
+                prefs.setzen(Schalter.KALENDER_EINTRAEGE to zuordnungText(z))
+            }
+        }
+        return true
+    }
+
+    private val kalenderSperre = Sperre()
+
+    private fun kalenderEintragEntfernen(einsatzId: String) {
+        val eintrag = kalenderSperre.mit {
+            val z = zuordnungLesen(prefs.text(Schalter.KALENDER_EINTRAEGE, ""))
+            val id = z[einsatzId]
+            if (id != null) prefs.setzen(Schalter.KALENDER_EINTRAEGE to zuordnungText(z - einsatzId))
+            id
+        } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                plattform.kalenderEntfernen(eintrag)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Gemeinsam
+
+    /** Beim Zurückkehren in die App: Erlaubnisse und GPS-Messung abgleichen. */
+    private fun handyStandAuffrischen() {
+        alarmAuffrischen()
+        if (geladen) plattform.entwurfGeaendert(ablage.zustand)
+    }
+
+    private fun handyFunktionenZuruecksetzen() {
+        sicherungJob?.cancel()
+        besatzungMerken = true
+        erinnerungAn = true
+        sperreAn = false
+        sperreMinuten = 1
+        gesperrt = false
+        verlassenUm = null
+        gpsAn = false
+        alarmAn = false
+        alarmApps = emptySet()
+        alarmWoerter = ""
+        sicherungAn = false
+        sicherungZielName = ""
+        sicherungZuletzt = 0L
+        sicherungFehler = null
+        kalenderAn = false
+        kalenderName = ""
+        kalenderListe = null
+        dienstSeiteOffen = false
+        plattform.einstellungenGeaendert()
     }
 
     // ------------------------------------------------------------ Stammdaten
@@ -1072,12 +1630,22 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     private fun excelVorschau(p: ImportPaket): ImportVorschau.Excel {
         val d = _daten.value
-        val schluessel = d.einsaetze.map { it.nummer.trim() + "|" + it.datum }.toHashSet()
+        // Doppelt ist ein Einsatz mit gleicher Nummer am gleichen Tag – oder mit gleichem Tag und
+        // gleicher Alarmzeit (falls die Nummer in einer der Dateien anders geschrieben ist).
+        val schluessel = d.einsaetze.flatMap { importSchluessel(it) }.toHashSet()
         val neu = mutableListOf<Einsatz>()
         var doppelt = 0
         for (e in p.einsaetze) {
-            if (schluessel.add(e.nummer.trim() + "|" + e.datum)) neu += e else doppelt++
+            val k = importSchluessel(e)
+            if (k.any { it in schluessel }) {
+                doppelt++
+            } else {
+                neu += e
+                schluessel.addAll(k)
+            }
         }
+        val dienstBeginne = d.dienste.map { it.beginn }.toHashSet()
+        val neueDienste = p.dienste.filter { dienstBeginne.add(it.beginn) }
         // Wie die Auswahllisten der Vorlage: verwendete Werte gehören in die Stammdaten.
         val listen = ListenTyp.entries.associateWith { typ ->
             val werte = p.listen[typ].orEmpty().toMutableList()
@@ -1095,7 +1663,14 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         }
         val neuePersonen = p.besatzung.count { neuP -> d.besatzung.none { it.name.gleichWie(neuP.name) } }
         val neueStichworte = stichworte.count { s -> d.stichworte.none { it.stichwort.gleichWie(s.stichwort) } }
-        return ImportVorschau.Excel(p, neu, doppelt, listen, stichworte, neueListen, neuePersonen, neueStichworte)
+        return ImportVorschau.Excel(p, neu, doppelt, listen, stichworte, neueListen, neuePersonen, neueStichworte, neueDienste)
+    }
+
+    private fun importSchluessel(e: Einsatz): List<String> = buildList {
+        val nummer = e.nummer.trim()
+        if (nummer.isNotEmpty()) add("n|$nummer|${e.datum}")
+        val zeit = e.alarmzeit.trim()
+        if (e.datum.isNotBlank() && zeit.isNotEmpty()) add("z|${e.datum}|$zeit")
     }
 
     fun importUebernehmen() {
@@ -1121,9 +1696,12 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
                     v.stichworte.forEach { s ->
                         if (stichworte.none { it.stichwort.gleichWie(s.stichwort) }) stichworte += s
                     }
-                    neu.copy(besatzung = besatzung, stichworte = stichworte)
+                    neu.copy(besatzung = besatzung, stichworte = stichworte, dienste = neu.dienste + v.neueDienste)
                 }
-                meldung("${v.neueEinsaetze.size} Einsätze importiert")
+                meldung(
+                    "${v.neueEinsaetze.size} Einsätze importiert" +
+                        (if (v.neueDienste.isNotEmpty()) ", ${v.neueDienste.size} Dienste" else ""),
+                )
             }
             is ImportVorschau.Backup -> {
                 aendern { v.daten }
@@ -1156,6 +1734,31 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             }
         }
     }
+
+    // Steht am Ende der Klasse: Beim Laden sind so alle Eigenschaften schon angelegt.
+    init {
+        viewModelScope.launch {
+            val (d, e) = withContext(Dispatchers.IO) {
+                ersterStart = !speicher.vorhanden()
+                speicher.laden() to ablage.laden()
+            }
+            _daten.value = d
+            if (ersterStart && angemeldet) listeWaehlen = true
+            if (e != null) {
+                entwurfStart = if (e.neu) null else d.einsaetze.firstOrNull { it.id == e.einsatz.id }
+                // Ein laufender Einsatz ist kein vergessener Entwurf: er wartet im Hintergrund.
+                entwurfWiederhergestellt = !e.laufend
+                editorSichtbar = !e.laufend || editorGewuenscht
+            }
+            editorGewuenscht = false
+            geladen = true
+            schnellaktionWartet?.let {
+                schnellaktionWartet = null
+                schnellaktion(it)
+            }
+            if (sicherungAn) sicherungAnstossen()
+        }
+    }
 }
 
 private const val P_UPDATE = "update_gefunden"
@@ -1171,7 +1774,17 @@ private const val P_DARSTELLUNG = "darstellung"
 private val GELOESCHTE_EINSTELLUNGEN = listOf(
     P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
     UpdateSchluessel.STILL, UpdateSchluessel.STILL_ZEIT, UpdateSchluessel.STILL_FEHLER,
-)
+) + Schalter.ALLE
+
+/** Schnellaktionen (App-Symbol gedrückt halten, Widget, iPhone-Home-Bildschirm). */
+const val SCHNELL_START = "start"
+const val SCHNELL_DIENST = "dienst"
+const val SCHNELL_BEARBEITEN = "bearbeiten:"
+
+/** So lange nach einer Änderung wird mit der automatischen Sicherung gewartet. */
+private const val SICHERUNG_WARTEN_MS = 3_000L
+
+private fun alarmAppsAus(text: String): Set<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
 /** Automatische Update-Suche höchstens so oft (und nach einem Ladefehler erst so spät wieder). */
 private const val PRUEF_ABSTAND_MS = 60 * 60 * 1000L

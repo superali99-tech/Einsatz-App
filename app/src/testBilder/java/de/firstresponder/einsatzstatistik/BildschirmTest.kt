@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Dienst
+import de.firstresponder.einsatzstatistik.data.GpsStand
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.data.Konto
@@ -38,9 +40,11 @@ import de.firstresponder.einsatzstatistik.data.Speicher
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
 import de.firstresponder.einsatzstatistik.plattform.Plattform
+import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
 import de.firstresponder.einsatzstatistik.ui.Bereich
+import de.firstresponder.einsatzstatistik.ui.DiensteSeite
 import de.firstresponder.einsatzstatistik.ui.EinsaetzeScreen
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzEditor
@@ -103,7 +107,7 @@ class BildschirmTest {
     private val beispielKonto = Konto(
         "Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", 0L,
         rechtsstand = Rechtliches.STAND,
-        zugestimmt = 1_796_923_800_000L,
+        zugestimmt = 1_797_010_200_000L,
     )
 
     /** Konto aus Version 1.2.0: registriert, aber noch ohne Zustimmung. */
@@ -124,9 +128,9 @@ class BildschirmTest {
     private fun vm(): AppViewModel = AppViewModel(TestPlattform(Files.createTempDirectory("einsatz").toFile()))
 
     /** ViewModel mit den Beispieldaten (und optional einem Entwurf), fertig geladen. */
-    private fun geladenesVm(entwurf: Entwurf? = null): AppViewModel {
+    private fun geladenesVm(entwurf: Entwurf? = null, d: AppDaten = daten): AppViewModel {
         val ordner = Files.createTempDirectory("einsatz").toFile()
-        Speicher(ordner.toOkioPath()).speichern(daten)
+        Speicher(ordner.toOkioPath()).speichern(d)
         entwurf?.let { Speicher(ordner.toOkioPath()).entwurfSpeichern(it) }
         val vm = AppViewModel(TestPlattform(ordner))
         val bis = System.currentTimeMillis() + 10_000
@@ -150,16 +154,16 @@ class BildschirmTest {
     }
 
     private val beispielUpdate = VerfuegbaresUpdate(
-        version = "1.5.0",
-        titel = "Version 1.5.0",
+        version = "1.6.0",
+        titel = "Version 1.6.0",
         hinweise = "• Neue Statistik nach Wochentagen\n• Schnellere Suche in der Einsatzliste\n• Kleine Verbesserungen",
         seite = "https://github.com/beispiel/app/tree/HEAD/updates",
-        download = "https://raw.githubusercontent.com/beispiel/app/HEAD/updates/Einsatz-App-1.5.0.apk",
+        download = "https://raw.githubusercontent.com/beispiel/app/HEAD/updates/Einsatz-App-1.6.0.apk",
         sha256 = "ab".repeat(32),
         groesse = 2_000_000L,
     )
 
-    /** Version 1.5.0 wurde eben gefunden (also nicht gleich wieder im Internet nachsehen). */
+    /** Version 1.6.0 wurde eben gefunden (also nicht gleich wieder im Internet nachsehen). */
     private fun updateGefunden() {
         TestEinstellungen.werte["update_gefunden"] = Aktualisierung.alsJson(beispielUpdate)
         TestEinstellungen.werte["update_geprueft"] = System.currentTimeMillis()
@@ -290,14 +294,14 @@ class BildschirmTest {
     fun mehr() {
         updateGefunden()
         val vm = vm()
-        seiten("mehr", 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
+        seiten("mehr", 9) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
     }
 
     @Test
     fun updateWirdGeladen() {
         updateGefunden()
         val vm = vm()
-        check(vm.update?.version == "1.5.0" && vm.updateDirekt)
+        check(vm.update?.version == "1.6.0" && vm.updateDirekt)
         vm.aktualisieren()
         check(vm.updateLaedt && vm.updateFortschritt == 0.42f)
         paparazzi.snapshot("mehr_update_laedt") {
@@ -362,6 +366,12 @@ class BildschirmTest {
         vm.zustimmen()
         check(!vm.zustimmungNoetig && vm.konto?.rechtsstand == Rechtliches.STAND && (vm.konto?.zugestimmt ?: 0L) > 0L)
         paparazzi.snapshot("zustimmung_erledigt") { Rahmen { EinsatzApp(vm) } }
+
+        // Wer einer älteren Fassung zugestimmt hat, liest, dass die Texte ergänzt sind.
+        angemeldet(konto = beispielKonto.copy(rechtsstand = "2026-12-10"))
+        val ergaenzt = geladenesVm()
+        check(ergaenzt.zustimmungNoetig && ergaenzt.zustimmungErneut)
+        paparazzi.snapshot("zustimmung_ergaenzt") { Rahmen { EinsatzApp(ergaenzt) } }
     }
 
     @Test
@@ -415,6 +425,61 @@ class BildschirmTest {
         check(vm.editorSichtbar)
         paparazzi.snapshot("editor_laufend") { Rahmen { EinsatzEditor(vm, daten, vm.entwurf!!, SnackbarHostState()) } }
         seiten("editor_laufend_hell", 2, dunkel = false) { EinsatzEditor(vm, daten, vm.entwurf!!, SnackbarHostState()) }
+    }
+
+    /** Beispieldaten mit Bereitschaftsdiensten: jeden dritten Abend 18–6 Uhr, dazu ein laufender Dienst. */
+    private fun mitDiensten(): AppDaten {
+        val heute = LocalDate.now()
+        val fahrzeug = daten.einsaetze.last().eigenesFahrzeug
+        val namen = daten.besatzung.map { it.name }
+        val vorbei = (1..45).map { i ->
+            val tag = heute.minusDays(i * 3L)
+            Dienst(
+                beginn = "${tag}T18:00",
+                ende = "${tag.plusDays(1)}T06:00",
+                fahrzeug = fahrzeug,
+                besatzung = listOf(namen[i % namen.size], namen[(i + 3) % namen.size]),
+            )
+        }
+        val beginn = java.time.LocalDateTime.now().minusHours(3).withSecond(0).withNano(0)
+        val laeuft = Dienst(
+            beginn = beginn.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")),
+            fahrzeug = fahrzeug,
+            besatzung = namen.take(2),
+        )
+        return daten.copy(dienste = (vorbei + laeuft).sortedBy { it.beginn })
+    }
+
+    @Test
+    fun dienste() {
+        val d = mitDiensten()
+        val vm = geladenesVm(d = d)
+        seiten("dienste", 3) { DiensteSeite(vm, d, SnackbarHostState()) {} }
+        paparazzi.snapshot("dienste_hell") { Rahmen(dunkel = false) { DiensteSeite(vm, d, SnackbarHostState()) {} } }
+        seiten("statistik_dienste", 3) { Geruest(Bereich.STATISTIK) { StatistikScreen(d, startBereich = 0, onBericht = {}, onDienste = {}) } }
+        paparazzi.snapshot("einsaetze_dienst") { Rahmen { EinsatzApp(vm) } }
+    }
+
+    @Test
+    fun editorMitNotizUndGps() {
+        val e = laufenderEinsatz().let {
+            it.copy(
+                status4 = LocalTime.now().minusMinutes(9).format(DateTimeFormatter.ofPattern("HH:mm")),
+                notiz = "Zweiter RTW nachgefordert, Übergabe an den Notarzt.",
+            )
+        }
+        val gps = GpsStand(meter = 6240.0, ort = "Musterdorf", adresse = "Hauptstraße 12", fertig = true)
+        val vm = geladenesVm(Entwurf(e, neu = true, laufend = true, gps = gps))
+        seiten("editor_gps", 4) { EinsatzEditor(vm, daten, vm.entwurf!!, SnackbarHostState()) }
+    }
+
+    @Test
+    fun sperre() {
+        TestEinstellungen.werte[Schalter.SPERRE] = true
+        val vm = geladenesVm()
+        check(vm.gesperrt)
+        paparazzi.snapshot("sperre") { Rahmen { EinsatzApp(vm) } }
+        paparazzi.snapshot("sperre_hell") { Rahmen(dunkel = false) { EinsatzApp(vm) } }
     }
 
     @Test
@@ -522,6 +587,13 @@ private class TestPlattform(ordner: File) : Plattform {
         awaitCancellation()
     }
     override suspend fun updateInstallieren(update: VerfuegbaresUpdate, still: Boolean) = Unit
+
+    // Handy-Funktionen wie auf einem Android-Handy (die Karten unter „Mehr“ erscheinen).
+    override val gpsMoeglich: Boolean = true
+    override val alarmKopplungMoeglich: Boolean = true
+    override val widgetMoeglich: Boolean = true
+    override val kalenderMoeglich: Boolean = true
+    override val sicherungStandardOrt: String = "Download › Einsatz-App"
 }
 
 /** Stand des Updates im Test: schon geladen? Fehlt die Erlaubnis „Apps installieren“? */

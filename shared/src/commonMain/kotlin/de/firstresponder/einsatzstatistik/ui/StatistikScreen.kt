@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Groups
@@ -25,14 +26,19 @@ import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -54,6 +60,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.logik.Auswertung
+import de.firstresponder.einsatzstatistik.logik.Bestwert
+import de.firstresponder.einsatzstatistik.logik.DienstAuswertung
+import de.firstresponder.einsatzstatistik.logik.bestwerte
+import de.firstresponder.einsatzstatistik.logik.dauerText
+import de.firstresponder.einsatzstatistik.logik.dienstAuswertung
+import de.firstresponder.einsatzstatistik.logik.stundenText
 import de.firstresponder.einsatzstatistik.logik.MONATE
 import de.firstresponder.einsatzstatistik.logik.MONATE_KURZ
 import de.firstresponder.einsatzstatistik.logik.Statistik
@@ -76,7 +88,14 @@ private val BEREICHE = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
+fun StatistikScreen(
+    daten: AppDaten,
+    startBereich: Int = 0,
+    /** PDF-Bericht erstellen (Knopf oben rechts). */
+    onBericht: (() -> Unit)? = null,
+    /** „Dienste & Stunden“ öffnen. */
+    onDienste: (() -> Unit)? = null,
+) {
     var gewaehltesJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     var bereich by rememberSaveable { mutableIntStateOf(startBereich) }
     val jahre = remember(daten.einsaetze) { daten.einsaetze.mapNotNull { it.jahr() }.distinct().sortedDescending() }
@@ -88,6 +107,8 @@ fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
     val heute = heutigesDatum()
     val vergleich = remember(daten.einsaetze, heute) { Statistik.zeitvergleich(daten.einsaetze, heute) }
     val zeitraum = if (jahr == null) "alle Jahre" else "Jahr $jahr"
+    val best = remember(gefiltert) { bestwerte(gefiltert) }
+    val dienste = remember(daten.dienste, daten.einsaetze, jahr) { dienstAuswertung(daten, jahr) }
 
     Scaffold(
         topBar = {
@@ -100,6 +121,13 @@ fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                },
+                actions = {
+                    if (onBericht != null && daten.einsaetze.isNotEmpty()) {
+                        IconButton(onClick = onBericht) {
+                            Icon(Icons.Filled.PictureAsPdf, contentDescription = "Bericht als PDF")
+                        }
                     }
                 },
             )
@@ -151,7 +179,7 @@ fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
                     }
                 }
                 when (b) {
-                    0 -> uebersicht(a, zeitraum)
+                    0 -> uebersicht(a, zeitraum, best, dienste, jahr, onDienste)
                     1 -> zeit(a)
                     2 -> monateUndJahre(vergleich, heute)
                     3 -> einsatzarten(a)
@@ -183,7 +211,7 @@ private fun HinweisKarte(text: String) {
 }
 
 @Composable
-private fun KennzahlRaster(werte: List<Triple<String, String, String?>>) {
+internal fun KennzahlRaster(werte: List<Triple<String, String, String?>>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         werte.chunked(2).forEach { paar ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,7 +229,14 @@ private fun anteilsTabelle(zeilen: List<Zeile>): List<List<String>> =
 
 // ============================================================================ Übersicht
 
-private fun LazyListScope.uebersicht(a: Auswertung, zeitraum: String) {
+private fun LazyListScope.uebersicht(
+    a: Auswertung,
+    zeitraum: String,
+    best: List<Bestwert>,
+    dienste: DienstAuswertung,
+    jahr: Int?,
+    onDienste: (() -> Unit)?,
+) {
     item {
         AbschnittKarte("Kennzahlen", icon = Icons.Filled.BarChart) {
             HeroZahl("Einsätze gesamt", a.anzahl.toString(), zeitraum)
@@ -230,6 +265,64 @@ private fun LazyListScope.uebersicht(a: Auswertung, zeitraum: String) {
                 ),
                 gewichte = listOf(1.2f, 1.3f),
             )
+        }
+    }
+    if (best.isNotEmpty()) {
+        item {
+            AbschnittKarte("Bestwerte", icon = Icons.Filled.EmojiEvents, untertitel = "Rekorde · $zeitraum") {
+                Column {
+                    best.forEachIndexed { i, b ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(b.titel, style = MaterialTheme.typography.bodyLarge)
+                                Text(b.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                b.wert,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LocalBerechnetFarbe.current,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    item {
+        AbschnittKarte(
+            "Dienste & Stunden",
+            icon = Icons.Filled.WorkHistory,
+            untertitel = zeitraum,
+            aktion = onDienste?.let { { TextButton(onClick = it) { Text("Öffnen") } } },
+        ) {
+            if (dienste.anzahl == 0) {
+                Text(
+                    "Noch keine Dienste in diesem Zeitraum. Unter „Dienste & Stunden“ lässt sich ein Dienst " +
+                        "beginnen oder nachtragen – dann zählt die App die Stunden und die Einsätze im Dienst.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                KennzahlRaster(
+                    listOf(
+                        Triple("Dienststunden", stundenText(dienste.minuten), "${dienste.anzahl} ${if (dienste.anzahl == 1) "Dienst" else "Dienste"}"),
+                        Triple("Ø Dauer", dauerText(dienste.mittelMin), null),
+                        Triple("Einsätze im Dienst", dienste.einsaetzeImDienst.toString(), "außerhalb: ${dienste.einsaetzeAusserhalb}"),
+                        Triple("Je 24 h Dienst", dienste.einsaetzeJe24h?.let { zahlDeutsch(it, 1) } ?: "–", "Einsätze"),
+                    ),
+                )
+                if (jahr != null && dienste.minutenJeMonat.any { it > 0 }) {
+                    SaeulenDiagramm(
+                        reihen = listOf(dienste.minutenJeMonat.map { ((it + 30) / 60).toInt() }),
+                        reihenFarben = listOf(LocalDiagrammFarben.current.reihen[0]),
+                        xBeschriftung = { MONATE_KURZ[it] },
+                        detail = { i -> "${MONATE[i]}: ${stundenText(dienste.minutenJeMonat[i])} Stunden" },
+                    )
+                }
+            }
         }
     }
     item {

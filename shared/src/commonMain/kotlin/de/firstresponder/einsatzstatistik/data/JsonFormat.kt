@@ -25,6 +25,7 @@ object JsonFormat {
         put("version", VERSION)
         putJsonArray("einsaetze") { d.einsaetze.forEach { add(einsatzJson(it)) } }
         stammdatenJson(d).forEach { (name, wert) -> put(name, wert) }
+        putJsonArray("dienste") { d.dienste.forEach { add(dienstJson(it)) } }
     }.toString()
 
     /** Listen, Besatzung und Stichwörter (ohne Einsätze) – auch für Einladungen. */
@@ -60,7 +61,8 @@ object JsonFormat {
         val einsaetze = (o.liste("einsaetze") ?: throw IllegalArgumentException("Einsätze fehlen"))
             .map { einsatzAus(it as? JsonObject ?: throw IllegalArgumentException("Ungültiger Einsatz")) }
         val s = stammdatenLesen(o)
-        return s.copy(einsaetze = einsaetze)
+        val dienste = o.liste("dienste").objekte().map { dienstAus(it) }.filter { it.beginn.isNotBlank() }
+        return s.copy(einsaetze = einsaetze, dienste = dienste)
     }
 
     /** Liest Listen, Besatzung und Stichwörter aus einem Objekt (Backup oder Einladung). */
@@ -118,6 +120,7 @@ object JsonFormat {
         put("krankenhaus", e.krankenhaus)
         put("rth", e.rth)
         put("stichwort", e.stichwort)
+        if (e.notiz.isNotEmpty()) put("notiz", e.notiz)
         put("erstellt", e.erstellt)
         put("geaendert", e.geaendert)
     }
@@ -149,6 +152,29 @@ object JsonFormat {
         krankenhaus = o.text("krankenhaus"),
         rth = o.text("rth"),
         stichwort = o.text("stichwort"),
+        notiz = o.text("notiz"),
+        erstellt = o.zahlLong("erstellt", jetztMillis()),
+        geaendert = o.zahlLong("geaendert", jetztMillis()),
+    )
+
+    fun dienstJson(d: Dienst): JsonObject = buildJsonObject {
+        put("id", d.id)
+        put("beginn", d.beginn)
+        put("ende", d.ende)
+        put("fahrzeug", d.fahrzeug)
+        putJsonArray("besatzung") { d.besatzung.forEach { add(it) } }
+        if (d.notiz.isNotEmpty()) put("notiz", d.notiz)
+        put("erstellt", d.erstellt)
+        put("geaendert", d.geaendert)
+    }
+
+    fun dienstAus(o: JsonObject): Dienst = Dienst(
+        id = o.text("id").ifBlank { neueId() },
+        beginn = o.text("beginn"),
+        ende = o.text("ende"),
+        fahrzeug = o.text("fahrzeug"),
+        besatzung = o.liste("besatzung").texte().filter { it.isNotBlank() },
+        notiz = o.text("notiz"),
         erstellt = o.zahlLong("erstellt", jetztMillis()),
         geaendert = o.zahlLong("geaendert", jetztMillis()),
     )

@@ -61,7 +61,64 @@
 		</dict>
 	</dict>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Mit Face ID entsperrst du die Einsatz-App, wenn die App-Sperre eingeschaltet ist.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Mit „GPS: Kilometer &amp; Ort“ misst die App die Anfahrt von Status 3 bis Status 4 und schlägt Ort und Adresse vor. Gespeichert werden nur die Kilometer und der Ortsname, kein Standortverlauf.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Die Einsatz-App trägt deine Einsätze als Termine in den gewählten Kalender ein und hält sie aktuell.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Die Einsatz-App trägt deine Einsätze als Termine in den gewählten Kalender ein und hält sie aktuell.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>de.firstresponder.einsatzstatistik.start</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Neuer Einsatz</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Alarm jetzt</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>de.firstresponder.einsatzstatistik.status3</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Status 3</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Ausrücken jetzt</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>car.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>de.firstresponder.einsatzstatistik.status4</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Status 4</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Ankunft jetzt</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>mappin.and.ellipse</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>de.firstresponder.einsatzstatistik.ende</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Einsatzende</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Ende jetzt</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>flag.checkered</string>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

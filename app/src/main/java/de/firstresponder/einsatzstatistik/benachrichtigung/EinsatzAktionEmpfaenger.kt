@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.Intent
 import de.firstresponder.einsatzstatistik.AndroidPlattform
 import de.firstresponder.einsatzstatistik.Entwuerfe
+import de.firstresponder.einsatzstatistik.SCHNELL_START
+import de.firstresponder.einsatzstatistik.Schnellstart
 import de.firstresponder.einsatzstatistik.logik.EinsatzAktion
 import de.firstresponder.einsatzstatistik.logik.aktionAnwenden
 import de.firstresponder.einsatzstatistik.logik.jetztZeit
+import kotlin.concurrent.thread
 
 /**
  * Knöpfe der Einsatz-Benachrichtigung (Status 3, Status 4, Einsatzende): setzt die Uhrzeit
@@ -15,7 +18,21 @@ import de.firstresponder.einsatzstatistik.logik.jetztZeit
  */
 class EinsatzAktionEmpfaenger : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val aktion = EinsatzAktion.aus(intent.getStringExtra(EinsatzBenachrichtigung.EXTRA_AKTION)) ?: return
+        val schluessel = intent.getStringExtra(EinsatzBenachrichtigung.EXTRA_AKTION)
+        if (schluessel == SCHNELL_START) {
+            // „Einsatz starten“ im Widget: laufender Einsatz ab jetzt, ohne die App zu öffnen.
+            val plattform = AndroidPlattform(context)
+            val ausstehend = goAsync()
+            thread(name = "einsatz-start") {
+                try {
+                    Schnellstart.starten(plattform)
+                } finally {
+                    Entwuerfe.ablage(plattform).nachDemSchreiben { ausstehend.finish() }
+                }
+            }
+            return
+        }
+        val aktion = EinsatzAktion.aus(schluessel) ?: return
         val ablage = Entwuerfe.ablage(AndroidPlattform(context))
         val ausstehend = goAsync()
         try {

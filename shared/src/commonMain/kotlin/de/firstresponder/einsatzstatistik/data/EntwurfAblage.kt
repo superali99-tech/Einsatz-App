@@ -47,6 +47,16 @@ class EntwurfAblage(
         }
     }
 
+    /** Setzt [neu] nur, wenn gerade kein Entwurf offen ist (Widget, Alarm-App). True, wenn gesetzt. */
+    fun setzenWennLeer(neu: Entwurf): Boolean = sperre.mit {
+        if (laden() != null) {
+            false
+        } else {
+            setzen(neu)
+            true
+        }
+    }
+
     /** Ändert den vorhandenen Entwurf; gibt es keinen, passiert nichts. */
     fun aendern(f: (Entwurf) -> Entwurf) = sperre.mit {
         val z = laden()

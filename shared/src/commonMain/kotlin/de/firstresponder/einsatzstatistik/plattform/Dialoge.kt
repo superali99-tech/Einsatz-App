@@ -56,3 +56,45 @@ expect fun ZurueckTaste(aktiv: Boolean = true, aktion: () -> Unit)
 
 /** Kann die App eine eigene Installationsdatei mitsenden? (nur Android) */
 expect val KANN_APP_MITSENDEN: Boolean
+
+/** App-Sperre: Bestätigung mit Fingerabdruck, Face ID oder der Bildschirmsperre des Handys. */
+interface Entsperren {
+    /** Ist auf dem Handy eine Bildschirmsperre (PIN, Muster, Fingerabdruck, Face ID) eingerichtet? */
+    val moeglich: Boolean
+
+    /** Womit entsperrt wird, z. B. „Face ID“ oder „Fingerabdruck oder Displaysperre“. */
+    val art: String
+
+    /** Fragt nach der Bestätigung; [ergebnis] meldet Erfolg oder (bei Misserfolg) einen Hinweis. */
+    fun starten(ergebnis: (ok: Boolean, hinweis: String?) -> Unit)
+}
+
+@Composable
+expect fun rememberEntsperren(): Entsperren
+
+/** Eine Erlaubnis des Handys (Standort, Kalender). */
+interface Erlaubnis {
+    /** Aktueller Stand; wird beim Zurückkehren in die App aufgefrischt. */
+    val erteilt: Boolean
+
+    /** Fragt nach der Erlaubnis (oder öffnet die Einstellungen, wenn das Handy nicht mehr fragt). */
+    fun anfragen(ergebnis: (Boolean) -> Unit)
+
+    /** Öffnet die Einstellungen der App. */
+    fun einstellungenOeffnen()
+}
+
+/** Standort „beim Verwenden der App“ (für die GPS-Messung der Anfahrt). */
+@Composable
+expect fun rememberStandortErlaubnis(): Erlaubnis
+
+/** Zugriff auf den Kalender (Einsätze eintragen). */
+@Composable
+expect fun rememberKalenderErlaubnis(): Erlaubnis
+
+/**
+ * Eigene Datei für die automatische Sicherung wählen (z. B. in Google Drive). [gewaehlt] bekommt die
+ * Kennung der Datei und ihren Namen. Null, wenn das Gerät das nicht kann (iPhone: fester Ordner).
+ */
+@Composable
+expect fun rememberSicherungsDateiWaehlen(gewaehlt: (ziel: String, name: String) -> Unit): (() -> Unit)?

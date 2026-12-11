@@ -35,6 +35,8 @@ data class Einsatz(
     val krankenhaus: String = "",
     val rth: String = "",
     val stichwort: String = "",
+    /** Freie Notiz zu Besonderheiten – ausdrücklich ohne Patientennamen. */
+    val notiz: String = "",
     val erstellt: Long = jetztMillis(),
     val geaendert: Long = jetztMillis(),
 ) {
@@ -53,7 +55,42 @@ data class Einsatz(
  * [laufend]: der Einsatz findet gerade statt – dann gibt es eine Benachrichtigung
  * mit Datum, Uhrzeit und Fahrzeug, und der Entwurf darf im Hintergrund weiterlaufen.
  */
-data class Entwurf(val einsatz: Einsatz, val neu: Boolean, val laufend: Boolean = false)
+data class Entwurf(
+    val einsatz: Einsatz,
+    val neu: Boolean,
+    val laufend: Boolean = false,
+    /** GPS-Messung der Anfahrt (nur mit eingeschaltetem „GPS: Kilometer & Ort“). */
+    val gps: GpsStand? = null,
+)
+
+/**
+ * Stand der GPS-Messung eines laufenden Einsatzes: gemessene Meter ab Status 3; bei Status 4
+ * die Ortsnamen des Handys als Vorschlag ([ort], [adresse]) und [fertig] = true.
+ */
+data class GpsStand(
+    val meter: Double = 0.0,
+    val ort: String = "",
+    val adresse: String = "",
+    val fertig: Boolean = false,
+)
+
+/**
+ * Ein Bereitschaftsdienst. [beginn] und [ende] sind Ortszeit im Format "2026-12-05T18:00";
+ * ein leeres [ende] heißt: der Dienst läuft gerade. [besatzung] und [fahrzeug] werden bei
+ * neuen Einsätzen während des Dienstes vorausgefüllt.
+ */
+data class Dienst(
+    val id: String = neueId(),
+    val beginn: String,
+    val ende: String = "",
+    val fahrzeug: String = "",
+    val besatzung: List<String> = emptyList(),
+    val notiz: String = "",
+    val erstellt: Long = jetztMillis(),
+    val geaendert: Long = jetztMillis(),
+) {
+    val laeuft: Boolean get() = ende.isBlank()
+}
 
 /** Reiter "Besatzung": Name und Qualifikation. */
 data class Person(val name: String, val qualifikation: String = "")
@@ -129,8 +166,13 @@ data class AppDaten(
     val listen: Map<ListenTyp, List<String>> = ListenTyp.entries.associateWith { emptyList() },
     val besatzung: List<Person> = emptyList(),
     val stichworte: List<Stichwort> = emptyList(),
+    /** Bereitschaftsdienste (persönlich – werden nicht mit Einladungen geteilt). */
+    val dienste: List<Dienst> = emptyList(),
 ) {
     fun liste(typ: ListenTyp): List<String> = listen[typ].orEmpty()
+
+    /** Der Dienst, der gerade läuft (höchstens einer). */
+    val laufenderDienst: Dienst? get() = dienste.lastOrNull { it.laeuft }
 
     fun mitListe(typ: ListenTyp, werte: List<String>): AppDaten =
         copy(listen = listen.toMutableMap().apply { put(typ, werte) })

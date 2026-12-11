@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kleines Symbol für die Statusleiste: Stern des Lebens, einfarbig. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="62"
+    android:viewportHeight="62">
+    <group
+        android:translateX="-23"
+        android:translateY="-23">
+        <path
+            android:fillColor="#FF8FE6FF"
+            android:pathData="M61.60,28.00 L46.40,28.00 L46.40,80.00 L61.60,80.00 ZM80.32,47.58 L72.72,34.42 L27.68,60.42 L35.28,73.58 ZM72.72,73.58 L80.32,60.42 L35.28,34.42 L27.68,47.58 Z" />
+    </group>
+</vector>

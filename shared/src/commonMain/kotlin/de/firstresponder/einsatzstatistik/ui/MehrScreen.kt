@@ -90,6 +90,8 @@ fun MehrScreen(
     val backupStarten = rememberSpeichernUnter("application/json") { vm.backupSpeichern(it) }
     val importStarten = rememberDateiOeffnen { vm.dateiPruefen(it) }
     val heute = heutigesDatum().alsIso()
+    var berichtOffen by rememberSaveable { mutableStateOf(false) }
+    BerichtWahl(vm, daten, berichtOffen) { berichtOffen = false }
 
     Scaffold(
         topBar = {
@@ -99,7 +101,7 @@ fun MehrScreen(
                         Column {
                             Text("Mehr", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Profil, Kollegen, Sichern, Einstellungen, Datenschutz",
+                                "Profil, Sichern, Bericht, Einstellungen, Datenschutz",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -150,11 +152,29 @@ fun MehrScreen(
                 ) { backupStarten("Einsatz-App-Backup_$heute.json") }
             }
 
+            SicherungKarte(vm)
+
+            AuswertungKarte(vm, onBericht = { berichtOffen = true })
+
             BereichsTitel("Einstellungen")
 
             UpdateKarte(vm)
 
             BenachrichtigungKarte(vm.system)
+
+            ErfassenKarte(vm)
+
+            BereichsTitel("Handy-Funktionen")
+
+            SchnellstartKarte(vm)
+
+            AlarmKarte(vm)
+
+            GpsKarte(vm)
+
+            KalenderKarte(vm, daten)
+
+            SperreKarte(vm)
 
             AbschnittKarte("Darstellung") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -243,9 +263,10 @@ fun MehrScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Alle Einsatzdaten bleiben ausschließlich auf diesem Gerät, auch dein Konto – es gibt keinen " +
-                                "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für Updates genutzt " +
-                                "(automatische Updates abschaltbar). Regelmäßig ein Backup speichern, damit beim Handywechsel " +
+                            "Alle Einsatzdaten bleiben auf diesem Gerät, auch dein Konto – es gibt keinen " +
+                                "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für Updates (automatische " +
+                                "Updates abschaltbar) und, wenn GPS an ist, für den Ortsnamen genutzt. Regelmäßig ein Backup " +
+                                "speichern oder die automatische Sicherung einschalten, damit beim Handywechsel " +
                                 "nichts verloren geht.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

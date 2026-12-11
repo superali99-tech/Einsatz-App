@@ -231,7 +231,8 @@ private fun LizenzText(titel: String, text: String) {
 fun RechtlichesKarte(vm: AppViewModel) {
     AbschnittKarte("Datenschutz & Rechtliches", icon = Icons.Filled.VerifiedUser) {
         Text(
-            "Alles bleibt auf deinem Handy. Keine Werbung, kein Tracking, kein Server – Internet nur für Updates.",
+            "Alles bleibt auf deinem Handy. Keine Werbung, kein Tracking, kein Server – Internet nur für Updates " +
+                "und, wenn GPS an ist, für den Ortsnamen.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Aktion(Icons.Filled.PrivacyTip, "Datenschutzerklärung", "Was die App speichert und was sie nie tut", aktiv = true) {
@@ -287,7 +288,7 @@ fun ZustimmungZeile(zugestimmt: Boolean, onAendern: (Boolean) -> Unit, onLesen: 
 
 /** Nach dem Update auf eine Version mit neuen Texten: einmal lesen und zustimmen. */
 @Composable
-fun ZustimmungDialog(onLesen: (RechtsSeite) -> Unit, onZustimmen: () -> Unit) {
+fun ZustimmungDialog(erneut: Boolean, onLesen: (RechtsSeite) -> Unit, onZustimmen: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -295,10 +296,17 @@ fun ZustimmungDialog(onLesen: (RechtsSeite) -> Unit, onZustimmen: () -> Unit) {
         title = { Text("Datenschutz & Nutzungsbedingungen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Die App hat jetzt eine Datenschutzerklärung und Nutzungsbedingungen. Kurz gesagt:")
+                Text(
+                    if (erneut) {
+                        "Datenschutzerklärung und Nutzungsbedingungen sind für die neuen Funktionen ergänzt. Kurz gesagt:"
+                    } else {
+                        "Die App hat eine Datenschutzerklärung und Nutzungsbedingungen. Kurz gesagt:"
+                    },
+                )
                 Punkt("Alles bleibt auf deinem Handy – die App lädt nichts hoch.")
-                Punkt("Internet nur für Updates, ohne deine Daten.")
+                Punkt("Internet nur für Updates – und, wenn GPS an ist, für den Ortsnamen.")
                 Punkt("Keine Werbung, kein Tracking.")
+                Punkt("GPS, Kalender, App-Sperre und Sicherung bleiben aus, bis du sie einschaltest.")
                 Punkt("Keine Patientennamen oder genauen Adressen eintragen.")
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

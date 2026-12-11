@@ -1,12 +1,19 @@
 package de.firstresponder.einsatzstatistik.plattform
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -204,3 +211,192 @@ actual fun rememberBenachrichtigungsErlaubnis(): BenachrichtigungsErlaubnis {
 actual fun ZurueckTaste(aktiv: Boolean, aktion: () -> Unit) {
     BackHandler(enabled = aktiv, onBack = aktion)
 }
+
+// ------------------------------------------------------------------ App-Sperre
+
+private fun Context.aktivitaet(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+private fun bildschirmsperreDa(ctx: Context): Boolean =
+    runCatching { ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true }.getOrDefault(false)
+
+@Composable
+actual fun rememberEntsperren(): Entsperren {
+    val ctx = LocalContext.current
+    val rueckmeldung = remember { arrayOfNulls<(Boolean, String?) -> Unit>(1) }
+    val starter = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val f = rueckmeldung[0]
+        rueckmeldung[0] = null
+        f?.invoke(r.resultCode == Activity.RESULT_OK, if (r.resultCode == Activity.RESULT_OK) null else "Nicht bestätigt")
+    }
+    return remember(ctx, starter) {
+        object : Entsperren {
+            override val moeglich: Boolean get() = bildschirmsperreDa(ctx)
+
+            override val art: String
+                get() = if (ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) {
+                    "Fingerabdruck oder Displaysperre"
+                } else {
+                    "Displaysperre (PIN, Muster oder Passwort)"
+                }
+
+            override fun starten(ergebnis: (Boolean, String?) -> Unit) {
+                if (!bildschirmsperreDa(ctx)) {
+                    ergebnis(false, "Auf diesem Handy ist keine Displaysperre eingerichtet.")
+                    return
+                }
+                try {
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        biometrieStarten(ctx, ergebnis)
+                    } else {
+                        val km = ctx.getSystemService(KeyguardManager::class.java)
+                        @Suppress("DEPRECATION")
+                        val intent = km?.createConfirmDeviceCredentialIntent("Einsatz-App entsperren", "Bitte mit der Displaysperre bestätigen")
+                        if (intent == null) {
+                            ergebnis(true, null)
+                        } else {
+                            rueckmeldung[0] = ergebnis
+                            starter.launch(intent)
+                        }
+                    }
+                } catch (ex: Exception) {
+                    ergebnis(false, ex.message ?: "Entsperren nicht möglich")
+                }
+            }
+        }
+    }
+}
+
+@androidx.annotation.RequiresApi(29)
+private fun biometrieStarten(ctx: Context, ergebnis: (Boolean, String?) -> Unit) {
+    val b = BiometricPrompt.Builder(ctx)
+        .setTitle("Einsatz-App entsperren")
+        .setSubtitle("Mit Fingerabdruck, Gesicht oder Displaysperre")
+    if (Build.VERSION.SDK_INT >= 30) {
+        b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+    } else {
+        @Suppress("DEPRECATION")
+        b.setDeviceCredentialAllowed(true)
+    }
+    var gemeldet = false
+    fun melden(ok: Boolean, hinweis: String?) {
+        if (gemeldet) return
+        gemeldet = true
+        ergebnis(ok, hinweis)
+    }
+    b.build().authenticate(
+        CancellationSignal(),
+        ctx.mainExecutor,
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = melden(true, null)
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) =
+                melden(false, errString?.toString())
+        },
+    )
+}
+
+// ------------------------------------------------------------------ Erlaubnisse (Standort, Kalender)
+
+private fun appEinstellungenOeffnen(ctx: Context) {
+    runCatching {
+        ctx.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+private fun hat(ctx: Context, recht: String): Boolean =
+    ContextCompat.checkSelfPermission(ctx, recht) == PackageManager.PERMISSION_GRANTED
+
+/** Genauer Standort erteilt? (Nur „ungefähr“ reicht für die Kilometer nicht.) */
+fun standortErlaubt(ctx: Context): Boolean = hat(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+
+fun kalenderErlaubt(ctx: Context): Boolean =
+    hat(ctx, Manifest.permission.READ_CALENDAR) && hat(ctx, Manifest.permission.WRITE_CALENDAR)
+
+@Composable
+private fun rememberErlaubnis(rechte: Array<String>, pruefen: (Context) -> Boolean): Erlaubnis {
+    val ctx = LocalContext.current
+    val zustand = remember { mutableStateOf(pruefen(ctx)) }
+    val rueckmeldung = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
+    LifecycleResumeEffect(Unit) {
+        zustand.value = pruefen(ctx)
+        onPauseOrDispose { }
+    }
+    val starter = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        val ok = pruefen(ctx)
+        zustand.value = ok
+        val r = rueckmeldung[0]
+        rueckmeldung[0] = null
+        if (!ok) {
+            // Hat das Handy gar nicht mehr gefragt („Nicht mehr fragen“)? Dann helfen nur die Einstellungen.
+            val akt = ctx.aktivitaet()
+            val fragtNochmal = akt != null && rechte.any { akt.shouldShowRequestPermissionRationale(it) }
+            if (!fragtNochmal) appEinstellungenOeffnen(ctx)
+        }
+        r?.invoke(ok)
+    }
+    return remember(ctx, starter) {
+        object : Erlaubnis {
+            override val erteilt: Boolean get() = zustand.value
+
+            override fun anfragen(ergebnis: (Boolean) -> Unit) {
+                if (pruefen(ctx)) {
+                    zustand.value = true
+                    ergebnis(true)
+                    return
+                }
+                rueckmeldung[0] = ergebnis
+                starter.launch(rechte)
+            }
+
+            override fun einstellungenOeffnen() = appEinstellungenOeffnen(ctx)
+        }
+    }
+}
+
+@Composable
+actual fun rememberStandortErlaubnis(): Erlaubnis = rememberErlaubnis(
+    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+    ::standortErlaubt,
+)
+
+@Composable
+actual fun rememberKalenderErlaubnis(): Erlaubnis = rememberErlaubnis(
+    arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+    ::kalenderErlaubt,
+)
+
+// ------------------------------------------------------------------ Datei für die automatische Sicherung
+
+@Composable
+actual fun rememberSicherungsDateiWaehlen(gewaehlt: (ziel: String, name: String) -> Unit): (() -> Unit)? {
+    val ctx = LocalContext.current.applicationContext
+    val aktuell by rememberUpdatedState(gewaehlt)
+    val starter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            aktuell(uri.toString(), dateiName(ctx, uri) ?: "gewählte Datei")
+        }
+    }
+    return remember(starter) { { starter.launch("Einsatz-App-Sicherung.json") } }
+}
+
+private fun dateiName(ctx: Context, uri: Uri): String? = runCatching {
+    ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    }
+}.getOrNull()

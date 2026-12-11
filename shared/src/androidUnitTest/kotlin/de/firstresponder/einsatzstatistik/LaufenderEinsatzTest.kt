@@ -102,6 +102,7 @@ class LaufenderEinsatzTest {
                 "Mittwoch, 09.12.2026",
                 "Von 12:18 bis 13:07 (49 min)",
                 "Fahrzeug: RTW 1",
+                "Es fehlen noch: Einsatzart, Ort und Transport",
                 "Noch nicht gespeichert – antippen zum Abschließen",
             ),
             m.zeilen,

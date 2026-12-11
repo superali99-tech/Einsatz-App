@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget „Einsatz“: Titel mit mitlaufender Uhr, zwei Zeilen Text und die passenden Knöpfe. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_wurzel"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_hintergrund"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_stern" />
+
+        <TextView
+            android:id="@+id/widget_titel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Kein Einsatz läuft"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <Chronometer
+            android:id="@+id/widget_uhr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="#FF8FE6FF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:text="Ein Tipp bei Alarm: Datum, Alarmzeit, Fahrzeug und Besatzung stehen sofort drin."
+        android:textColor="#B3FFFFFF"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/widget_start"
+            style="@style/WidgetKnopf.Haupt"
+            android:text="Einsatz starten" />
+
+        <Button
+            android:id="@+id/widget_s3"
+            style="@style/WidgetKnopf"
+            android:text="Status 3"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/widget_s4"
+            style="@style/WidgetKnopf"
+            android:text="Status 4"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/widget_ende"
+            style="@style/WidgetKnopf"
+            android:text="Ende"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/widget_oeffnen"
+            style="@style/WidgetKnopf.Haupt"
+            android:text="Fertig erfassen"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

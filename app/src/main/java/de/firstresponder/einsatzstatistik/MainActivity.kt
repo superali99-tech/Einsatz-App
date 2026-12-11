@@ -16,9 +16,12 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
+import de.firstresponder.einsatzstatistik.handy.Erinnerung
 import de.firstresponder.einsatzstatistik.plattform.uriEingabe
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
+
+private const val SCHNELL_PRAEFIX = "de.firstresponder.einsatzstatistik.SCHNELL_"
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels {
@@ -44,6 +47,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             ausBenachrichtigung(intent)
+            schnellaktionAusIntent(intent)
             dateiAusIntent(intent)
             vm.neuigkeitenPruefen()
         }
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ausBenachrichtigung(intent)
+        schnellaktionAusIntent(intent)
         dateiAusIntent(intent)
     }
 
@@ -103,6 +108,23 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EinsatzBenachrichtigung.EXTRA_EDITOR, false) == true) {
             vm.editorOeffnen()
             intent.removeExtra(EinsatzBenachrichtigung.EXTRA_EDITOR)
+        }
+    }
+
+    /**
+     * App-Symbol gedrückt halten → „Neuer Einsatz“, „Status 3“, … (Aktion …SCHNELL_START usw.)
+     * oder Antippen einer Erinnerung an fehlende Angaben (Einsatz zum Bearbeiten öffnen).
+     */
+    private fun schnellaktionAusIntent(intent: Intent?) {
+        val aktion = intent?.action
+        if (aktion != null && aktion.startsWith(SCHNELL_PRAEFIX)) {
+            vm.schnellaktion(aktion.removePrefix(SCHNELL_PRAEFIX).lowercase())
+            intent.action = null
+        }
+        val einsatz = intent?.getStringExtra(Erinnerung.EXTRA_EINSATZ)
+        if (einsatz != null) {
+            vm.schnellaktion(SCHNELL_BEARBEITEN + einsatz)
+            intent.removeExtra(Erinnerung.EXTRA_EINSATZ)
         }
     }
 

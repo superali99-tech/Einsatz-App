@@ -6,11 +6,13 @@ import de.firstresponder.einsatzstatistik.logik.EinsatzMeldung
 import de.firstresponder.einsatzstatistik.logik.aktionAnwenden
 import de.firstresponder.einsatzstatistik.logik.einsatzMeldung
 import de.firstresponder.einsatzstatistik.logik.jetztZeit
+import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.plattform.Sperre
 import de.firstresponder.einsatzstatistik.plattform.aufHauptthread
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationAction
+import platform.UserNotifications.UNNotificationActionOptionForeground
 import platform.UserNotifications.UNNotificationActionOptionNone
 import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationCategoryOptionNone
@@ -30,6 +32,10 @@ import platform.darwin.NSObject
  */
 object IosBenachrichtigung {
     private const val KENNUNG = "laufender-einsatz"
+
+    /** Erinnerungen an fehlende Angaben: Kennung „erinnerung-<Einsatz-ID>“. */
+    const val ERINNERUNG = "erinnerung-"
+    const val ERINNERUNG_EINSATZ = "einsatz"
     private val sperre = Sperre()
     private var zuletzt: EinsatzMeldung? = null
 
@@ -45,15 +51,20 @@ object IosBenachrichtigung {
     private fun kategorie(aktionen: List<EinsatzAktion>): String =
         "einsatz-" + aktionen.joinToString("-") { it.schluessel }.ifEmpty { "ohne" }
 
-    /** Beim Start: Knöpfe anmelden und auf Antippen reagieren. */
+    /**
+     * Beim Start (und nach Änderung der Einstellungen): Knöpfe anmelden und auf Antippen reagieren.
+     * Mit „GPS: Kilometer & Ort“ öffnet „Status 3“ die App – nur dann darf iOS die Messung starten.
+     */
     fun einrichten() {
         val zentrale = UNUserNotificationCenter.currentNotificationCenter()
         zentrale.delegate = empfaenger
+        val gps = IosApp.plattform.einstellungen.wahr(Schalter.GPS, false)
         val kategorien = KOMBINATIONEN.map { aktionen ->
             UNNotificationCategory.categoryWithIdentifier(
                 kategorie(aktionen),
                 actions = aktionen.map {
-                    UNNotificationAction.actionWithIdentifier(it.schluessel, title = it.titel, options = UNNotificationActionOptionNone)
+                    val option = if (gps && it == EinsatzAktion.STATUS3) UNNotificationActionOptionForeground else UNNotificationActionOptionNone
+                    UNNotificationAction.actionWithIdentifier(it.schluessel, title = it.titel, options = option)
                 },
                 intentIdentifiers = emptyList<String>(),
                 options = UNNotificationCategoryOptionNone,
@@ -115,7 +126,15 @@ object IosBenachrichtigung {
         ) {
             val kennung = didReceiveNotificationResponse.actionIdentifier
             val aktion = EinsatzAktion.aus(kennung)
+            val anfrage = didReceiveNotificationResponse.notification.request.identifier
             when {
+                anfrage.startsWith(ERINNERUNG) -> {
+                    // Erinnerung an fehlende Angaben: den Einsatz zum Bearbeiten öffnen.
+                    if (kennung == UNNotificationDefaultActionIdentifier) {
+                        IosApp.vm.schnellaktion(SCHNELL_BEARBEITEN + anfrage.removePrefix(ERINNERUNG))
+                    }
+                    withCompletionHandler()
+                }
                 aktion != null -> aktionAusfuehren(aktion, withCompletionHandler)
                 kennung == UNNotificationDefaultActionIdentifier -> {
                     // Antippen öffnet das Einsatz-Formular.

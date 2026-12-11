@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik.logik
 
+import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -45,6 +47,13 @@ fun einsatzMeldung(entwurf: Entwurf?, zone: TimeZone = TimeZone.currentSystemDef
     val tagKurz = datum?.let { "${WOCHENTAGE_KURZ[it.wochentagNummer - 1]} ${datumDeutsch(e.datum)}" }
     val fahrzeugZeile = "Fahrzeug: " + (fahrzeug ?: "noch nicht gewählt")
 
+    val gps = entwurf.gps
+    val gpsZeile = when {
+        gps == null || e.status3.isBlank() -> null
+        gps.fertig -> null
+        else -> "GPS misst die Anfahrt: ${zahlDeutsch(gps.meter / 1000.0, 1)} km"
+    }
+
     if (e.ende.isBlank()) {
         val seit = alarm?.let { "Seit ${it.alsText()}" }
         return EinsatzMeldung(
@@ -55,6 +64,7 @@ fun einsatzMeldung(entwurf: Entwurf?, zone: TimeZone = TimeZone.currentSystemDef
                 tag,
                 "Alarm ${strich(e.alarmzeit)} · Status 3 ${strich(e.status3)} · Status 4 ${strich(e.status4)}",
                 fahrzeugZeile,
+                gpsZeile,
             ),
             oeffentlicherTitel = "Einsatz läuft",
             oeffentlicherText = listOfNotNull(seit, fahrzeug).joinToString(" · ").ifEmpty { "Zum Anzeigen entsperren" },
@@ -73,6 +83,7 @@ fun einsatzMeldung(entwurf: Entwurf?, zone: TimeZone = TimeZone.currentSystemDef
 
     val dauer = e.gesamtMin()
     val spanne = "${strich(e.alarmzeit)}–${e.ende.trim()}"
+    val fehlt = e.fehlendeAngaben()
     return EinsatzMeldung(
         beendet = true,
         titel = "Einsatz beendet" + (dauer?.let { " · $it min" } ?: ""),
@@ -81,6 +92,7 @@ fun einsatzMeldung(entwurf: Entwurf?, zone: TimeZone = TimeZone.currentSystemDef
             tag,
             "Von ${strich(e.alarmzeit)} bis ${e.ende.trim()}" + (dauer?.let { " ($it min)" } ?: ""),
             fahrzeugZeile,
+            if (fehlt.isEmpty()) null else "Es fehlen noch: ${aufzaehlung(fehlt)}",
             "Noch nicht gespeichert – antippen zum Abschließen",
         ),
         oeffentlicherTitel = "Einsatz beendet",
@@ -106,4 +118,29 @@ fun aktionAnwenden(entwurf: Entwurf, aktion: EinsatzAktion, jetzt: LocalTime): E
         EinsatzAktion.ENDE -> if (e.ende.isBlank()) e.copy(ende = t) else e
     }
     return if (neu == e) entwurf else entwurf.copy(einsatz = neu)
+}
+
+/**
+ * Neuer Einsatz, der gerade beginnt („Einsatz starten“ im Widget, in den Schnellaktionen oder durch
+ * die Alarm-App): Datum und Alarmzeit jetzt, nächste Einsatznummer, Fahrzeug und – mit „Besatzung
+ * merken“ – die Besatzung. Aus dem Alarmtext Erkanntes wird übernommen.
+ */
+fun einsatzJetzt(
+    daten: AppDaten,
+    besatzungMerken: Boolean,
+    jetzt: LocalDateTime = jetztLokal(),
+    erkannt: AlarmErkennung? = null,
+): Einsatz {
+    val v = vorbelegung(daten, besatzungMerken, jetzt)
+    val nummer = erkannt?.nummer?.takeIf { n -> daten.einsaetze.none { it.nummer.trim() == n } }
+    var e = Einsatz(
+        nummer = nummer ?: naechsteEinsatznummer(daten.einsaetze),
+        datum = jetzt.date.alsIso(),
+        alarmzeit = LocalTime(jetzt.hour, jetzt.minute).alsText(),
+        eigenesFahrzeug = v.fahrzeug,
+        alarmierung = erkannt?.alarmierung.orEmpty(),
+        stichwort = erkannt?.stichwort.orEmpty(),
+    )
+    v.personen.forEachIndexed { i, p -> e = e.mitPerson(i, p) }
+    return e
 }

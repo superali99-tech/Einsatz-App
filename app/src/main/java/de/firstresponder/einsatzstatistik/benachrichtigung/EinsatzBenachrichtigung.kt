@@ -30,7 +30,7 @@ object EinsatzBenachrichtigung {
     const val KANAL = "laufender_einsatz"
     const val EXTRA_EDITOR = "de.firstresponder.einsatzstatistik.EDITOR_OEFFNEN"
     const val EXTRA_AKTION = "de.firstresponder.einsatzstatistik.AKTION"
-    private const val ID = 1001
+    const val ID = 1001
     private val UNBEKANNT = Any()
 
     /** Zuletzt gesendeter Inhalt – Unverändertes wird nicht erneut gesendet. */
@@ -57,17 +57,36 @@ object EinsatzBenachrichtigung {
                 gesendet.set(UNBEKANNT) // nach dem Erlauben erneut senden
                 return
             }
-            nm.createNotificationChannel(
-                NotificationChannelCompat.Builder(KANAL, NotificationManagerCompat.IMPORTANCE_LOW)
-                    .setName("Laufender Einsatz")
-                    .setDescription("Datum, Uhrzeit, Fahrzeug und Dauer des Einsatzes, der gerade läuft")
-                    .setShowBadge(false)
-                    .build(),
-            )
+            kanalAnlegen(ctx)
             nm.notify(ID, bauen(ctx, meldung))
         } catch (_: Exception) {
             gesendet.set(UNBEKANNT)
         }
+    }
+
+    private fun kanalAnlegen(ctx: Context) {
+        NotificationManagerCompat.from(ctx).createNotificationChannel(
+            NotificationChannelCompat.Builder(KANAL, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName("Laufender Einsatz")
+                .setDescription("Datum, Uhrzeit, Fahrzeug und Dauer des Einsatzes, der gerade läuft")
+                .setShowBadge(false)
+                .build(),
+        )
+    }
+
+    /** Benachrichtigung für den GPS-Dienst (dieselbe wie sonst, damit es nur eine gibt). */
+    fun fuerDienst(ctx: Context, entwurf: Entwurf?): Notification {
+        kanalAnlegen(ctx)
+        val m = einsatzMeldung(entwurf)
+        if (m != null) {
+            gesendet.set(m)
+            return bauen(ctx, m)
+        }
+        return NotificationCompat.Builder(ctx, KANAL)
+            .setSmallIcon(R.drawable.ic_stat_einsatz)
+            .setContentTitle("GPS-Messung")
+            .setSilent(true)
+            .build()
     }
 
     private fun bauen(ctx: Context, m: EinsatzMeldung): Notification {

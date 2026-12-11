@@ -48,10 +48,13 @@ object Vorgaben {
         "KTW Salem | Funkkennung offen",
     )
 
+    // Ergänzt aus der korrigierten Excel-Vorlage.
     val KRANKENHAEUSER: List<String> = listOf(
+        "KH Reinbek St. Adolf Stift",
     )
 
     val ORTE: List<String> = listOf(
+        "Büchen / Pötrau",
     )
 
     val ALARMIERUNGSARTEN: List<String> = listOf(

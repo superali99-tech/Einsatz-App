@@ -1,6 +1,7 @@
 package de.firstresponder.einsatzstatistik.excel
 
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
@@ -27,6 +28,9 @@ import de.firstresponder.einsatzstatistik.logik.wochenart
 import de.firstresponder.einsatzstatistik.logik.wochentag
 import de.firstresponder.einsatzstatistik.logik.zahlAusText
 import de.firstresponder.einsatzstatistik.logik.zeitAus
+import de.firstresponder.einsatzstatistik.logik.zeitpunktAus
+import de.firstresponder.einsatzstatistik.logik.dauerMin
+import de.firstresponder.einsatzstatistik.logik.umfasst
 import de.firstresponder.einsatzstatistik.logik.alsDeutsch
 import de.firstresponder.einsatzstatistik.logik.alsIso
 import de.firstresponder.einsatzstatistik.logik.alsText
@@ -46,7 +50,7 @@ val EINSATZ_SPALTEN = listOf(
     "Ort", "Adresse optional", "Kilometer", "Person 1", "Person 2", "Person 3", "Person 4", "Transport",
     "Krankenhaus", "Ausrücken min", "Anfahrt min", "Gesamt min", "Jahr", "Monat", "ISO Jahr", "KW",
     "Wochentag", "Alarmstunde", "Wochenart", "Qualifikation 1", "Qualifikation 2", "Qualifikation 3",
-    "Qualifikation 4", "RTH / ITH", "Einsatzstichwort",
+    "Qualifikation 4", "RTH / ITH", "Einsatzstichwort", "Notiz",
 )
 
 private val EXCEL_NULL: LocalDate = LocalDate(1899, 12, 30)
@@ -62,7 +66,7 @@ object ExcelExport {
                 besatzungBlatt(daten, auswertung),
                 stammdatenBlatt(daten),
                 stichwortBlatt(daten),
-            ),
+            ) + listOfNotNull(dienstBlatt(daten)),
         )
     }
 
@@ -101,12 +105,12 @@ object ExcelExport {
                 t(e.wochenart().orEmpty()),
                 t(e.qualifikation(0, quali)), t(e.qualifikation(1, quali)), t(e.qualifikation(2, quali)),
                 t(e.qualifikation(3, quali)),
-                t(e.rth), t(e.stichwort),
+                t(e.rth), t(e.stichwort), t(e.notiz),
             )
         }
         val breiten = EINSATZ_SPALTEN.map { maxOf(12.0, it.length + 4.0) }.toMutableList().apply {
             this[6] = 18.0; this[11] = 22.0; this[12] = 26.0; this[13] = 26.0; this[14] = 18.0; this[15] = 24.0
-            this[22] = 22.0; this[37] = 34.0; this[38] = 30.0
+            this[22] = 22.0; this[37] = 34.0; this[38] = 30.0; this[39] = 40.0
         }
         return Xlsx.Blatt("Einsätze", zeilen, breiten)
     }
@@ -124,6 +128,22 @@ object ExcelExport {
         val zeilen = mutableListOf<List<Zelle>>(kopf(listOf("Name", "Qualifikation", "Gemeinsame Einsätze")))
         daten.besatzung.forEach { zeilen += listOf(t(it.name), t(it.qualifikation), n(gemeinsam[it.name] ?: 0)) }
         return Xlsx.Blatt("Besatzung", zeilen, listOf(28.0, 22.0, 20.0))
+    }
+
+    /** Reiter "Dienste" – nur, wenn Dienste eingetragen sind. */
+    private fun dienstBlatt(daten: AppDaten): Xlsx.Blatt? {
+        if (daten.dienste.isEmpty()) return null
+        val zeilen = mutableListOf<List<Zelle>>(kopf(DIENST_SPALTEN))
+        daten.dienste.sortedBy { it.beginn }.forEach { d ->
+            val einsaetze = daten.einsaetze.count { e -> e.nummer.isNotBlank() && d.umfasst(e) }
+            zeilen += listOf(
+                datum(d.beginn.take(10)), zeit(d.beginn.drop(11)),
+                datum(d.ende.take(10)), zeit(d.ende.drop(11)),
+                n(if (d.laeuft) null else d.dauerMin()?.let { it / 60.0 }, Stil.DEZIMAL),
+                n(einsaetze), t(d.fahrzeug), t(d.besatzung.joinToString(", ")), t(d.notiz),
+            )
+        }
+        return Xlsx.Blatt("Dienste", zeilen, listOf(14.0, 12.0, 14.0, 12.0, 12.0, 18.0, 26.0, 40.0, 40.0))
     }
 
     private fun stichwortBlatt(daten: AppDaten): Xlsx.Blatt {
@@ -178,15 +198,23 @@ object ExcelExport {
 }
 
 /** Ergebnis eines Excel-Imports, bevor es übernommen wird. */
+/** Spalten des Reiters "Dienste" (Export und Import). */
+val DIENST_SPALTEN = listOf(
+    "Beginn Datum", "Beginn Uhrzeit", "Ende Datum", "Ende Uhrzeit", "Stunden", "Einsätze im Dienst",
+    "Fahrzeug", "Besatzung", "Notiz",
+)
+
 data class ImportPaket(
     val einsaetze: List<Einsatz>,
     val listen: Map<ListenTyp, List<String>>,
     val besatzung: List<Person>,
     val stichworte: List<Stichwort>,
     val ohneNummer: Int,
+    val dienste: List<Dienst> = emptyList(),
 ) {
     val leer: Boolean
-        get() = einsaetze.isEmpty() && listen.values.all { it.isEmpty() } && besatzung.isEmpty() && stichworte.isEmpty()
+        get() = einsaetze.isEmpty() && listen.values.all { it.isEmpty() } && besatzung.isEmpty() &&
+            stichworte.isEmpty() && dienste.isEmpty()
 }
 
 /**
@@ -204,6 +232,7 @@ object ExcelImport {
             besatzung = besatzungLesen(blaetter),
             stichworte = stichworteLesen(blaetter),
             ohneNummer = ohneNummer,
+            dienste = diensteLesen(blaetter),
         )
     }
 
@@ -297,6 +326,7 @@ object ExcelImport {
             "krankenhaus" to spalte("Krankenhaus"),
             "rth" to spalte("RTH / ITH", "RTH", "Luftrettung"),
             "stichwort" to spalte("Einsatzstichwort", "Stichwort"),
+            "notiz" to spalte("Notiz", "Bemerkung", "Bemerkungen", "Notizen"),
         )
         val eingabeSpalten = c.values.filterNotNull()
         val start = jetztMillis()
@@ -337,6 +367,7 @@ object ExcelImport {
                 krankenhaus = text(w("krankenhaus")),
                 rth = text(w("rth")),
                 stichwort = text(w("stichwort")),
+                notiz = text(w("notiz")),
                 erstellt = start + liste.size,
                 geaendert = start + liste.size,
             )
@@ -369,6 +400,32 @@ object ExcelImport {
             val name = text(blatt.wert(r, nameSpalte))
             if (name.isEmpty()) null else Person(name, qualiSpalte?.let { text(blatt.wert(r, it)) }.orEmpty())
         }.distinctBy { it.name }
+    }
+
+    /** Reiter "Dienste" aus einem App-Export (Beginn und Ende als Datum + Uhrzeit). */
+    private fun diensteLesen(blaetter: List<Xlsx.GelesenesBlatt>): List<Dienst> {
+        val (blatt, kopf, spalten) = blattMit(blaetter, "Dienste", listOf("Beginn Datum", "Beginn Uhrzeit"))
+            ?: return emptyList()
+        fun s(name: String): Int? = spalten[norm(name)]
+        val start = jetztMillis()
+        return (kopf + 1..blatt.letzteZeile).mapNotNull { r ->
+            fun w(name: String): Xlsx.Wert? = s(name)?.let { blatt.wert(r, it) }
+            val beginnDatum = datum(w("Beginn Datum"))
+            val beginnZeit = zeit(w("Beginn Uhrzeit"))
+            val beginn = zeitpunktAus("${beginnDatum}T$beginnZeit") ?: return@mapNotNull null
+            val endeDatum = datum(w("Ende Datum"))
+            val endeZeit = zeit(w("Ende Uhrzeit"))
+            val ende = zeitpunktAus("${endeDatum}T$endeZeit")
+            Dienst(
+                beginn = "${beginnDatum}T$beginnZeit",
+                ende = if (ende != null) "${endeDatum}T$endeZeit" else "",
+                fahrzeug = text(w("Fahrzeug")),
+                besatzung = text(w("Besatzung")).split(',').map { it.trim() }.filter { it.isNotEmpty() },
+                notiz = text(w("Notiz")),
+                erstellt = start + r,
+                geaendert = start + r,
+            ).takeIf { beginn.year > 1900 }
+        }.distinctBy { it.beginn }
     }
 
     private fun stichworteLesen(blaetter: List<Xlsx.GelesenesBlatt>): List<Stichwort> {

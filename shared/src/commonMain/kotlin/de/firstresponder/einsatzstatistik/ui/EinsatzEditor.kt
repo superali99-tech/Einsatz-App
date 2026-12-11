@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Groups
@@ -56,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +73,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
 import de.firstresponder.einsatzstatistik.plattform.rememberBenachrichtigungsErlaubnis
+import de.firstresponder.einsatzstatistik.plattform.rememberStandortErlaubnis
+import de.firstresponder.einsatzstatistik.logik.fehlendeAngaben
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Auswahl
 import de.firstresponder.einsatzstatistik.data.Einsatz
@@ -123,6 +127,11 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
     var datumOffen by remember { mutableStateOf(false) }
     var qualiFuer by remember { mutableStateOf<String?>(null) }
     var kmText by remember(e.id) { mutableStateOf(e.kilometer?.let { zahlEingabe(it) } ?: "") }
+    // Kilometer können auch von außen kommen (GPS-Messung) – dann das Feld nachziehen.
+    LaunchedEffect(e.kilometer) {
+        if (zahlAusText(kmText) != e.kilometer) kmText = e.kilometer?.let { zahlEingabe(it) } ?: ""
+    }
+    val standort = rememberStandortErlaubnis()
     var verwerfenNeuFragen by remember { mutableStateOf(false) }
 
     // ------------------------------------------------------------ Benachrichtigung erlauben
@@ -273,6 +282,9 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                     }
                 }
             }
+            // Was noch fehlt – bei gespeicherten Einsätzen (z. B. nach einer Erinnerung) und nach dem Einsatzende.
+            val fehlt = remember(e) { e.fehlendeAngaben() }
+            if (fehlt.isNotEmpty() && (!vm.entwurfIstNeu || e.ende.isNotBlank())) FehltHinweis(fehlt)
 
             // ------------------------------------------------------------ Einsatz
             AbschnittKarte("Einsatz", icon = Icons.Filled.Badge) {
@@ -436,6 +448,14 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                GpsHinweis(
+                    e = e,
+                    gps = vm.entwurfGps,
+                    misstGerade = vm.gpsAn && vm.entwurfIstNeu && vm.entwurfLaeuft,
+                    erlaubnisFehlt = !standort.erteilt,
+                    onErlauben = { standort.anfragen { } },
+                    onUebernehmen = vm::gpsUebernehmen,
+                )
             }
 
             // ------------------------------------------------------------ Besatzung
@@ -461,6 +481,11 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                     trailing = leerenKnopf(e.krankenhaus) { mit { it.copy(krankenhaus = "") } },
                     onClick = { listenAuswahl(ListenTyp.KLINIKEN, "Krankenhaus", e.krankenhaus) { x, w -> x.copy(krankenhaus = w) } },
                 )
+            }
+
+            // ------------------------------------------------------------ Notiz
+            AbschnittKarte("Notiz", icon = Icons.Filled.EditNote, untertitel = "Erscheint auch in der Suche und im Excel-Export") {
+                NotizFeld(e.notiz) { v -> mit { it.copy(notiz = v) } }
             }
 
             // ------------------------------------------------------------ Berechnete Felder

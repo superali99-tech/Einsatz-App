@@ -20,13 +20,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +64,10 @@ import de.firstresponder.einsatzstatistik.logik.datumDeutsch
 import de.firstresponder.einsatzstatistik.logik.datumWert
 import de.firstresponder.einsatzstatistik.logik.gesamtMin
 import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.logik.fehlendeAngaben
+import de.firstresponder.einsatzstatistik.logik.heute
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -75,7 +82,10 @@ fun EinsaetzeScreen(
     einsatzBeendet: Boolean = false,
     /** Hinweise über der Liste (laufender Einsatz, Update). */
     kopf: @Composable () -> Unit = {},
+    /** Öffnet „Dienste & Stunden“ (Knopf oben rechts). */
+    onDienste: (() -> Unit)? = null,
 ) {
+    val heute = heute()
     var sucheAktiv by rememberSaveable { mutableStateOf(false) }
     var suche by rememberSaveable { mutableStateOf("") }
     val sortiert = remember(daten.einsaetze) { daten.einsaetze.sortedByDescending { it.sortierSchluessel() } }
@@ -101,6 +111,11 @@ fun EinsaetzeScreen(
                     }
                 },
                 actions = {
+                    if (onDienste != null) {
+                        IconButton(onClick = onDienste) {
+                            Icon(Icons.Filled.WorkHistory, contentDescription = "Dienste & Stunden")
+                        }
+                    }
                     IconButton(onClick = {
                         sucheAktiv = !sucheAktiv
                         if (!sucheAktiv) suche = ""
@@ -147,7 +162,7 @@ fun EinsaetzeScreen(
                     value = suche,
                     onValueChange = { suche = it },
                     singleLine = true,
-                    placeholder = { Text("Nummer, Stichwort, Ort, Fahrzeug …") },
+                    placeholder = { Text("Nummer, Stichwort, Ort, Notiz …") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -193,7 +208,7 @@ fun EinsaetzeScreen(
                             }
                         }
                         items(liste, key = { it.id }) { e ->
-                            EinsatzKarte(e, Modifier.animateItem()) { onOeffnen(e.id) }
+                            EinsatzKarte(e, heute, Modifier.animateItem()) { onOeffnen(e.id) }
                         }
                     }
                 }
@@ -204,7 +219,7 @@ fun EinsaetzeScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EinsatzKarte(e: Einsatz, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun EinsatzKarte(e: Einsatz, heute: LocalDate, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -257,24 +272,49 @@ private fun EinsatzKarte(e: Einsatz, modifier: Modifier = Modifier, onClick: () 
             val hatOrt = e.ort.isNotBlank()
             val hatTransport = e.transport == "Ja"
             val hatRth = e.rth.isNotBlank()
-            if (hatOrt || hatTransport || hatRth) {
+            val hatNotiz = e.notiz.isNotBlank()
+            // Unvollständig nur bei Einsätzen der letzten 30 Tage markieren (ältere Importe nicht).
+            val unvollstaendig = remember(e, heute) {
+                val tage = e.datumWert()?.daysUntil(heute)
+                tage != null && tage in 0..30 && e.fehlendeAngaben().isNotEmpty()
+            }
+            if (hatOrt || hatTransport || hatRth || hatNotiz || unvollstaendig) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (hatOrt) Merkmal(Icons.Filled.Place, e.ort, Modifier.weight(1f, fill = false))
                     if (hatTransport) Merkmal(Icons.Filled.LocalHospital, e.krankenhaus.ifBlank { "Transport" }, Modifier.weight(1f, fill = false))
                     if (hatRth) Merkmal(Icons.Filled.Flight, e.rth.substringBefore("|").trim(), Modifier.weight(1f, fill = false))
+                    if (hatNotiz) Merkmal(Icons.Filled.EditNote, "", beschreibung = "Mit Notiz")
+                    if (unvollstaendig) Merkmal(Icons.Filled.PendingActions, "Unvollständig", hervorheben = true)
                 }
             }
         }
     }
 }
 
+/** Kleines Kennzeichen auf der Karte; ohne [text] nur das Symbol (dann mit [beschreibung] für Vorlesen). */
 @Composable
-private fun Merkmal(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(8.dp), modifier = modifier) {
+private fun Merkmal(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    hervorheben: Boolean = false,
+    beschreibung: String? = null,
+) {
+    val farbe = if (hervorheben) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    val vorne = if (hervorheben) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary
+    Surface(color = farbe, shape = RoundedCornerShape(8.dp), modifier = modifier) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(4.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(icon, contentDescription = beschreibung, modifier = Modifier.size(14.dp), tint = vorne)
+            if (text.isNotEmpty()) {
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (hervorheben) vorne else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -282,7 +322,7 @@ private fun Merkmal(icon: ImageVector, text: String, modifier: Modifier = Modifi
 private fun Einsatz.passtZu(s: String): Boolean {
     val felder = listOf(
         nummer, datumDeutsch(datum), stichwort, alarmierung, einsatzart, ort, adresse, krankenhaus, rth,
-        eigenesFahrzeug, uebergabeFahrzeug, weiteresFahrzeug, person1, person2, person3, person4,
+        eigenesFahrzeug, uebergabeFahrzeug, weiteresFahrzeug, person1, person2, person3, person4, notiz,
     )
     return felder.any { it.contains(s, ignoreCase = true) }
 }

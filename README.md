@@ -2,7 +2,8 @@
 
 App für **Android und iPhone**, die die Excel-Arbeitsmappe **„FIRST RESPONDER / EINSATZSTATISTIK“** ersetzt:
 Einsätze erfassen, Stammdaten pflegen und alle Auswertungen automatisch sehen – direkt auf dem Handy.
-Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um nach neuen Versionen zu suchen.
+Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um nach neuen Versionen zu suchen
+(und, wenn „GPS: Kilometer & Ort“ eingeschaltet ist, damit das Handy den Ortsnamen findet).
 
 ![Vorschau der App](docs/vorschau.png)
 
@@ -32,8 +33,11 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Automatisch berechnet wie in Excel: Wochentag, Kalenderwoche (ISO), Alarmstunde,
   Ausrück- und Anfahrtszeit, Gesamtdauer (auch über Mitternacht), Qualifikationen der Besatzung
 - Angefangene Einsätze gehen nicht verloren, auch wenn die App geschlossen wird
-- Das Fahrzeug vom letzten Einsatz ist bei neuen Einsätzen schon ausgewählt
-- Suche und Monatsübersicht
+- Das Fahrzeug vom letzten Einsatz ist bei neuen Einsätzen schon ausgewählt; mit **„Besatzung merken“**
+  auch die Besatzung (aus dem laufenden Dienst oder vom letzten Einsatz der letzten 12 Stunden)
+- **Notiz zum Einsatz** (ohne Patientennamen) – durchsuchbar und im Excel-Export
+- Hinweis „Noch offen“ im Formular und „Unvollständig“ in der Liste, wenn wichtige Angaben fehlen
+- Suche (auch in Notizen) und Monatsübersicht
 
 **Laufender Einsatz mit Benachrichtigung**
 - Bei einem neuen Einsatz bei der Alarmzeit auf „Jetzt“ tippen (oder den Schalter „Laufender Einsatz“
@@ -43,13 +47,37 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Nach dem Einsatzende steht dort „von … bis …“ mit Dauer, bis der Einsatz gespeichert ist
 - Der laufende Einsatz wartet im Hintergrund, während die App weiter benutzt wird
 - Auf dem Sperrbildschirm erscheint kein Einsatzstichwort
-- Die App kann Alarmierungen nicht selbst empfangen – der Einsatz beginnt mit dem Antippen
+- Der Einsatz beginnt mit dem Antippen – oder auf Android automatisch über **„Alarm-App koppeln“** (siehe unten)
 
 **Statistik** (wie die Auswertungsblätter, wahlweise für alle Jahre oder ein Jahr)
 - Übersicht mit Kennzahlen · Zeit (Wochentage, Alarmstunden, Tag × Stunde) · Monate & Jahre
   (Monats-, Jahres- und Kalenderwochenvergleich) · Einsatzarten · Orte & Fahrzeuge · Besatzung ·
   Krankenhäuser · Luftrettung · Stichwörter
 - Jedes Diagramm auch als Tabelle
+- **Bestwerte:** schnellstes Ausrücken, schnellste Anfahrt, längster Einsatz, weiteste Anfahrt, meiste
+  Einsätze an einem Tag und in einem Monat, längste Serie
+- **Bericht als PDF** für einen Monat oder ein Jahr (Kennzahlen, Diagramme, Ranglisten, Bestwerte, Dienste,
+  Einsatzliste – ohne Adressen, Notizen und Patientendaten), zum Speichern oder Teilen
+
+**Dienste & Stunden**
+- Bereitschaftsdienste beginnen und beenden (auch über Nacht) oder nachtragen, mit Fahrzeug, Besatzung und Notiz
+- Stunden je Monat und Jahr, Einsätze im Dienst und je 24 Stunden Dienst; läuft ein Dienst, kommen
+  Fahrzeug und Besatzung automatisch in neue Einsätze
+
+**Handy-Funktionen** (unter *Mehr*, alle abschaltbar)
+- **Schnellstart:** App-Symbol gedrückt halten → „Neuer Einsatz“, „Status 3“, „Status 4“, „Einsatzende“;
+  auf Android zusätzlich ein **Widget** für den Startbildschirm
+- **GPS: Kilometer & Ort:** misst die Anfahrt von Status 3 bis Status 4, trägt Kilometer und den passenden
+  Ort aus der eigenen Liste ein und schlägt die Straße vor (ohne Standortverlauf)
+- **App-Sperre** mit Fingerabdruck, Face ID oder Geräte-PIN
+- **Alarm-App koppeln (Android):** Mit dem Benachrichtigungszugriff startet eine Meldung von z. B.
+  DIVERA 24/7 oder Alamos sofort einen laufenden Einsatz mit Alarmzeit; Alarmierung, Stichwort und
+  Einsatznummer werden übernommen, wenn sie in den eigenen Listen stehen. Ab Android 13 muss für den
+  Zugriff evtl. in den App-Infos „Eingeschränkte Einstellungen zulassen“ gewählt werden
+- **Automatische Sicherung** nach jeder Änderung (Android: *Download/Einsatz-App* oder eine eigene Datei,
+  z. B. in einer Cloud; iPhone: Dateien-App) plus eine Fassung je Monat
+- **Kalender-Eintrag:** Einsätze als Termine im gewählten Kalender (ohne Patientendaten, Adresse und Notiz)
+- **Erinnerung bei Lücken:** Mitteilung etwa eine Stunde nach dem Speichern, wenn Angaben fehlen (nachts erst morgens)
 
 **Stammdaten**
 - Besatzung mit Qualifikation, eigene Fahrzeuge (DRK), hauptamtliche Fahrzeuge (HLR), Krankenhäuser,
@@ -59,7 +87,8 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 **Mehr**
 - **Excel-Export** (.xlsx mit Einsätzen, Statistik, Besatzung, Stammdaten und Stichwortkatalog)
 - **Excel-Import** der bisherigen Arbeitsmappe – vorhandene Einsätze werden nicht doppelt übernommen
-  (auch Backups und Einladungen werden über „Excel, Backup oder Einladung öffnen“ geöffnet)
+  (gleicher Tag mit gleicher Nummer oder gleicher Alarmzeit); auch Backups und Einladungen werden über
+  „Excel, Backup oder Einladung öffnen“ geöffnet
 - **Backup** in eine Datei und Wiederherstellen (z. B. für einen Handywechsel)
 - **Automatische Updates (Android):** Die App sucht beim Öffnen (höchstens einmal pro Stunde) nach einer
   neuen Version, lädt sie im Hintergrund, prüft sie (gleiche App, neuer, gleicher Schlüssel, Prüfsumme)
@@ -85,7 +114,15 @@ bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercont
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
 Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens
 einmal pro Stunde beim Öffnen) lassen sich unter *Mehr → Einstellungen → Updates* abschalten.
-Keine Patientennamen eintragen.
+Keine Patientennamen eintragen – auch nicht in die Notiz.
+
+Die Handy-Funktionen sind aus, bis man sie einschaltet (außer „Besatzung merken“ und „Erinnerung bei
+Lücken“, die nur auf dem Handy arbeiten). Mit „GPS: Kilometer & Ort“ fragt das Handy bei Status 4 einmal
+den Ortsdienst des Systems (Android meist Google, iPhone Apple) nach dem Ortsnamen; gespeichert werden nur
+Kilometer und Ortsvorschlag, kein Standortverlauf. Kalendertermine enthalten keine Patientendaten, Adresse
+oder Notiz, werden aber mit dem Konto des Kalenders abgeglichen. Die Alarm-App-Kopplung wertet nur
+Meldungen der gewählten Alarm-App aus und speichert keinen Alarmtext. Die automatische Sicherung ist eine
+unverschlüsselte Datei.
 Android kann die App-Daten in die verschlüsselte Geräte-Sicherung übernehmen, wenn diese auf dem Handy
 eingeschaltet ist.
 
@@ -97,7 +134,7 @@ mit Name und Anschrift ergänzen.
 
 ## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.4.0.apk` aufs Handy laden (z. B. aus dem Ordner
+1. Die Datei `Einsatz-App-1.5.0.apk` aufs Handy laden (z. B. aus dem Ordner
    [`updates`](updates/), per Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
@@ -115,7 +152,7 @@ Versionen bis 1.3.1 suchen nur unter den GitHub-Releases; dort einmal 1.4.0 von 
 
 ## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
 
-Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.4.0.ipa` (im Ordner [`updates`](updates/)
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.5.0.ipa` (im Ordner [`updates`](updates/)
 oder als Artefakt des iOS-Workflows). Ohne kostenpflichtiges
 Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
 
@@ -146,7 +183,7 @@ Die App liest `updates/neueste.json` im Standard-Zweig dieses GitHub-Projekts
 `app/build.gradle.kts`). Daneben liegen die App-Dateien. Gibt es den Ordner nicht, fragt sie wie früher
 nach `releases/latest`. Das Projekt muss dafür öffentlich bleiben.
 
-1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.4.1`;
+1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.5.1`;
    dieselben Werte in `iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) und in
    `shared/…/data/Neuigkeiten.kt` oben eintragen, was neu ist (das erscheint in der App als „Neuerungen“).
 2. `./gradlew assembleRelease` mit **demselben Schlüssel** bauen (sonst lehnt die App das Update ab).
@@ -197,7 +234,10 @@ prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Stati
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
 laufenden Einsatzes, das Lesen von `neueste.json` und der GitHub-Antwort bei der Update-Suche, den
 Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln und Einladungen,
-Vollständigkeit der Rechtstexte für Android und iPhone.
+Vollständigkeit der Rechtstexte für Android und iPhone, Dienste und Stunden, Bestwerte, GPS-Strecke und
+Ortsvorschlag, das Erkennen von Alarmtexten, Kalendertermine, Erinnerungen, App-Sperre, automatische
+Sicherung, den Import ohne Doppelte und den PDF-Bericht (gültiger Aufbau, keine Adressen oder Notizen).
+Mit `BERICHT_PDF=/pfad/bericht.pdf` wird ein Beispielbericht zum Ansehen gespeichert.
 Die eigenen Bausteine für ZIP, Deflate, XML, Zahlen und Kalenderwochen werden mit den Ergebnissen der
 Java-Bibliotheken verglichen.
 Mit `EINSATZ_VORLAGE=/pfad/zur/Arbeitsmappe.xlsx` wird zusätzlich der Import einer echten Arbeitsmappe
@@ -215,13 +255,14 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 |---|---|
 | `shared/src/commonMain/` | Gemeinsamer Code für Android und iPhone (Kotlin Multiplatform) |
 | `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung, Rechtstexte |
-| `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz |
+| `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz, Dienste, Bestwerte, GPS-Strecke, Alarmtext |
+| `  bericht/` | PDF-Bericht ohne Zusatzbibliothek (eigener PDF-Schreiber) |
 | `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |
 | `  update/` | Suche nach neuen Versionen (`updates/neueste.json`, sonst GitHub-Releases) |
 | `  ui/` | Oberfläche mit Compose Multiplatform (Anmeldung, Einsätze, Editor, Statistik, Stammdaten, Mehr) |
 | `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen, Update laden und installieren |
-| `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen |
-| `app/` | Android-App: Start, Benachrichtigung mit Knöpfen, Hinweis nach dem Update |
+| `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen, Standort, Kalender, Face ID |
+| `app/` | Android-App: Start, Benachrichtigung mit Knöpfen, Hinweis nach dem Update; `handy/`: Widget, GPS-Messung, Alarm-App, Sicherung, Kalender, Erinnerung |
 | `updates/` | Veröffentlichte Versionen und `neueste.json` – hier holt sich die App ihre Updates |
 | `werkzeuge/` | `update_veroeffentlichen.py`: neue Version in `updates/` eintragen |
 | `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |

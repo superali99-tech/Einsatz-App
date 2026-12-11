@@ -1,12 +1,21 @@
 package de.firstresponder.einsatzstatistik
 
 import android.content.Context
+import android.content.pm.PackageManager
 import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
 import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.handy.AlarmLauscher
+import de.firstresponder.einsatzstatistik.handy.EinsatzWidget
+import de.firstresponder.einsatzstatistik.handy.Erinnerung
+import de.firstresponder.einsatzstatistik.handy.GpsDienst
+import de.firstresponder.einsatzstatistik.handy.Kalender
+import de.firstresponder.einsatzstatistik.handy.Sicherung
+import de.firstresponder.einsatzstatistik.plattform.AlarmApp
 import de.firstresponder.einsatzstatistik.plattform.AndroidEinstellungen
 import de.firstresponder.einsatzstatistik.plattform.EINSTELLUNGEN_DATEI
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
+import de.firstresponder.einsatzstatistik.plattform.KalenderInfo
 import de.firstresponder.einsatzstatistik.plattform.Plattform
 import de.firstresponder.einsatzstatistik.plattform.apkBereit
 import de.firstresponder.einsatzstatistik.plattform.apkInstallationOeffnen
@@ -43,8 +52,47 @@ class AndroidPlattform(ctx: Context) : Plattform {
             info.firstInstallTime != info.lastUpdateTime
         }.getOrDefault(false)
 
-    override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) =
+    override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) {
         EinsatzBenachrichtigung.aktualisieren(app, entwurf, erzwingen)
+        EinsatzWidget.aktualisieren(app, entwurf)
+        GpsDienst.abgleichen(app, entwurf)
+    }
+
+    // ------------------------------------------------------------------ Handy-Funktionen (ab 1.5.0)
+
+    override val gpsMoeglich: Boolean
+        get() = app.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
+
+    override val alarmKopplungMoeglich: Boolean = true
+    override val alarmZugriffErlaubt: Boolean get() = AlarmLauscher.zugriffErlaubt(app)
+    override fun alarmZugriffOeffnen() = AlarmLauscher.einstellungenOeffnen(app)
+    override fun alarmKandidaten(): List<AlarmApp> = AlarmLauscher.kandidaten(app)
+
+    override val widgetMoeglich: Boolean = true
+    override fun widgetAnheften(): Boolean = EinsatzWidget.anheften(app)
+
+    override val sicherungStandardOrt: String get() = Sicherung.standardOrt
+    override suspend fun sicherungSchreiben(inhalt: ByteArray, name: String, monatsName: String) =
+        Sicherung.schreiben(app, inhalt, name, monatsName)
+
+    override val kalenderMoeglich: Boolean = true
+    override suspend fun kalenderListe(): List<KalenderInfo> = Kalender.liste(app)
+    override suspend fun kalenderEintragen(
+        kalenderId: String,
+        bisherige: String?,
+        titel: String,
+        ort: String,
+        beschreibung: String,
+        beginnMillis: Long,
+        endeMillis: Long,
+    ): String? = Kalender.eintragen(app, kalenderId, bisherige, titel, ort, beschreibung, beginnMillis, endeMillis)
+
+    override suspend fun kalenderEntfernen(eintrag: String) = Kalender.entfernen(app, eintrag)
+
+    override fun erinnerungPlanen(einsatzId: String, titel: String, text: String, nachMinuten: Int) =
+        Erinnerung.planen(app, einsatzId, nachMinuten)
+
+    override fun erinnerungEntfernen(einsatzId: String) = Erinnerung.entfernen(app, einsatzId)
 
     override val kannUpdateInstallieren: Boolean = true
 

@@ -9,8 +9,8 @@ options:
   developmentLanguage: de
 settings:
   base:
-    MARKETING_VERSION: "1.4.0"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "1.5.0"
+    CURRENT_PROJECT_VERSION: "7"
 targets:
   EinsatzApp:
     type: application
@@ -70,6 +70,12 @@ targets:
           - "UserNotifications"
           - "-framework"
           - "UniformTypeIdentifiers"
+          - "-framework"
+          - "LocalAuthentication"
+          - "-framework"
+          - "CoreLocation"
+          - "-framework"
+          - "EventKit"
 schemes:
   EinsatzApp:
     build:

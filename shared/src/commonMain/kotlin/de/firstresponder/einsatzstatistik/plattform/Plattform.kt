@@ -97,6 +97,109 @@ interface Plattform {
     suspend fun updateInstallieren(update: VerfuegbaresUpdate, still: Boolean) {
         throw UnsupportedOperationException("Auf diesem Gerät bitte die Download-Seite benutzen.")
     }
+
+    // ------------------------------------------------------------------ Handy-Funktionen (ab 1.5.0)
+
+    /** Kann das Handy die Anfahrt per GPS messen? */
+    val gpsMoeglich: Boolean get() = false
+
+    /** Kann die App die Benachrichtigungen einer Alarm-App mitlesen? (nur Android) */
+    val alarmKopplungMoeglich: Boolean get() = false
+
+    /** Hat die App den Benachrichtigungszugriff? Wird bei jedem Aufruf neu ermittelt. */
+    val alarmZugriffErlaubt: Boolean get() = false
+
+    /** Öffnet die Einstellung „Benachrichtigungszugriff“ für diese App. */
+    fun alarmZugriffOeffnen() {}
+
+    /** Apps, die zuletzt Benachrichtigungen geschickt haben (Auswahl der Alarm-App). */
+    fun alarmKandidaten(): List<AlarmApp> = emptyList()
+
+    /** Gibt es ein Widget für den Startbildschirm? (nur Android) */
+    val widgetMoeglich: Boolean get() = false
+
+    /** Bittet das Handy, das Widget auf den Startbildschirm zu legen. False, wenn das nicht geht. */
+    fun widgetAnheften(): Boolean = false
+
+    /** Wo die automatische Sicherung standardmäßig landet (für die Anzeige). */
+    val sicherungStandardOrt: String get() = ""
+
+    /**
+     * Schreibt die Sicherung: die aktuelle Datei [name] und eine Monatsfassung [monatsName]
+     * (z. B. „Einsatz-App-Sicherung-2026-12.json“). Wirft bei Fehlern.
+     */
+    suspend fun sicherungSchreiben(inhalt: ByteArray, name: String, monatsName: String) {
+        throw UnsupportedOperationException("Automatische Sicherung ist auf diesem Gerät nicht möglich.")
+    }
+
+    /** Kann die App Einsätze in den Kalender des Handys eintragen? */
+    val kalenderMoeglich: Boolean get() = false
+
+    /** Kalender, in die geschrieben werden darf (nach der Erlaubnis). */
+    suspend fun kalenderListe(): List<KalenderInfo> = emptyList()
+
+    /**
+     * Trägt einen Termin ein oder ändert ihn. [bisherige] ist die Kennung eines früheren Eintrags
+     * desselben Einsatzes (dann wird er geändert statt doppelt angelegt). Liefert die Kennung.
+     */
+    suspend fun kalenderEintragen(
+        kalenderId: String,
+        bisherige: String?,
+        titel: String,
+        ort: String,
+        beschreibung: String,
+        beginnMillis: Long,
+        endeMillis: Long,
+    ): String? = null
+
+    suspend fun kalenderEntfernen(eintrag: String) {}
+
+    /** Erinnert nach [nachMinuten] an fehlende Angaben eines gespeicherten Einsatzes. */
+    fun erinnerungPlanen(einsatzId: String, titel: String, text: String, nachMinuten: Int) {}
+
+    fun erinnerungEntfernen(einsatzId: String) {}
+
+    /** Eine der [Schalter]-Einstellungen hat sich geändert (z. B. Knöpfe der Benachrichtigung anpassen). */
+    fun einstellungenGeaendert() {}
 }
 
 class HttpAntwort(val status: Int, val text: String)
+
+/** Eine App, die Benachrichtigungen schickt und als Alarm-App gewählt werden kann. */
+data class AlarmApp(val paket: String, val name: String, val zuletzt: Long = 0L)
+
+/** Ein Kalender des Handys, in den Einsätze eingetragen werden können. */
+data class KalenderInfo(val id: String, val name: String, val konto: String = "")
+
+/**
+ * Schlüssel der Einstellungen für die Handy-Funktionen (ab 1.5.0). Sie stehen in denselben
+ * Einstellungen wie alles andere, damit auch Widget, Alarm-Kopplung und GPS-Messung sie lesen können.
+ */
+object Schalter {
+    const val BESATZUNG_MERKEN = "besatzung_merken"
+    const val ERINNERUNG = "erinnerung_luecken"
+    const val SPERRE = "sperre_an"
+    const val SPERRE_MINUTEN = "sperre_minuten"
+    const val GPS = "gps_an"
+    const val ALARM = "alarm_an"
+    const val ALARM_APPS = "alarm_apps"
+    const val ALARM_WOERTER = "alarm_woerter"
+    const val ALARM_KANDIDATEN = "alarm_kandidaten"
+    const val ALARM_ZULETZT = "alarm_zuletzt"
+    const val SICHERUNG = "sicherung_an"
+    const val SICHERUNG_ZIEL = "sicherung_ziel"
+    const val SICHERUNG_ZIEL_NAME = "sicherung_ziel_name"
+    const val SICHERUNG_ZULETZT = "sicherung_zuletzt"
+    const val SICHERUNG_FEHLER = "sicherung_fehler"
+    const val KALENDER = "kalender_an"
+    const val KALENDER_ID = "kalender_id"
+    const val KALENDER_NAME = "kalender_name"
+    const val KALENDER_EINTRAEGE = "kalender_eintraege"
+
+    /** Was „Konto und alle Daten löschen“ zurücksetzt. */
+    val ALLE = listOf(
+        BESATZUNG_MERKEN, ERINNERUNG, SPERRE, SPERRE_MINUTEN, GPS, ALARM, ALARM_APPS, ALARM_WOERTER,
+        ALARM_KANDIDATEN, ALARM_ZULETZT, SICHERUNG, SICHERUNG_ZIEL, SICHERUNG_ZIEL_NAME, SICHERUNG_ZULETZT,
+        SICHERUNG_FEHLER, KALENDER, KALENDER_ID, KALENDER_NAME, KALENDER_EINTRAEGE,
+    )
+}

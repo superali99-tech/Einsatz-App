@@ -3,6 +3,8 @@ package de.firstresponder.einsatzstatistik
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.window.ComposeUIViewController
+import de.firstresponder.einsatzstatistik.data.ListenTyp
+import de.firstresponder.einsatzstatistik.plattform.STANDORT
 import de.firstresponder.einsatzstatistik.plattform.urlEingabe
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
@@ -27,6 +29,22 @@ object IosApp {
 /** Aus Swift beim Start aufrufen (vor dem Ende von didFinishLaunching). */
 fun appStart() {
     IosBenachrichtigung.einrichten()
+    // GPS-Messung: Änderungen am laufenden Einsatz und die Ortsliste kommen aus der App.
+    STANDORT.entwurfAendern = { f -> Entwuerfe.ablage(IosApp.plattform).aendern(f) }
+    STANDORT.orte = { IosApp.vm.daten.value.liste(ListenTyp.ORTE) }
+}
+
+/**
+ * Schnellaktion vom Home-Bildschirm (App-Symbol gedrückt halten), z. B.
+ * „de.firstresponder.einsatzstatistik.start“ oder „….status3“.
+ */
+fun schnellaktion(typ: String) {
+    IosApp.vm.schnellaktion(typ.substringAfterLast('.'))
+}
+
+/** Die App geht in den Hintergrund (wie onStop auf Android). */
+fun imHintergrund() {
+    IosApp.vm.appVerlassen()
 }
 
 /** Datei (Einladung, Backup, Excel), die mit der App geöffnet wurde. */

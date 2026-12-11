@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.ImportVorschau
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
@@ -98,6 +99,8 @@ fun EinsatzApp(vm: AppViewModel) {
     val rechtsSeite = vm.rechtsSeite
     val letzteRechtsSeite = remember { arrayOfNulls<RechtsSeite>(1) }
     if (rechtsSeite != null) letzteRechtsSeite[0] = rechtsSeite
+    // App-Sperre: deckt alles ab (nicht beim Ladebildschirm).
+    val gesperrt = vm.gesperrt && phase != Phase.LADEN
 
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -105,7 +108,7 @@ fun EinsatzApp(vm: AppViewModel) {
             // Ladebildschirm, Anmeldung und App: ruhig überblenden, ohne Zoomen oder Federn.
             transitionSpec = { seitenWechsel() },
             label = "Phase",
-            modifier = if (rechtsSeite != null) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (rechtsSeite != null || gesperrt) Modifier.clearAndSetSemantics { } else Modifier,
         ) { p ->
             when (p) {
                 Phase.LADEN -> LadeBildschirm()
@@ -125,12 +128,15 @@ fun EinsatzApp(vm: AppViewModel) {
                 RechtsSeiteAnzeige(s, vm.system, vm.projekt, onZurueck = vm::rechtsSeiteSchliessen)
             }
         }
+
+        if (gesperrt) SperrBildschirm(vm)
     }
     ZurueckTaste(aktiv = rechtsSeite != null) { vm.rechtsSeiteSchliessen() }
+    if (gesperrt) return
 
     // Nach dem Update auf eine Version mit neuen Texten einmal zustimmen (erst nach „Was ist neu“).
     if (phase == Phase.APP && vm.zustimmungNoetig && rechtsSeite == null && !vm.neuigkeitenZeigen) {
-        ZustimmungDialog(onLesen = vm::rechtsSeiteOeffnen, onZustimmen = vm::zustimmen)
+        ZustimmungDialog(erneut = vm.zustimmungErneut, onLesen = vm::rechtsSeiteOeffnen, onZustimmen = vm::zustimmen)
     }
 
     if (phase == Phase.APP || phase == Phase.LISTE) {
@@ -172,6 +178,7 @@ private fun HauptBereich(
 
     val entwurf = vm.entwurf
     val editorZeigen = entwurf != null && vm.editorSichtbar
+    val diensteZeigen = vm.dienstSeiteOffen
     // Während das Formular hinausgleitet, ist der Entwurf schon weg – dann den letzten Stand zeigen.
     val letzterEntwurf = remember { arrayOfNulls<Einsatz>(1) }
     if (entwurf != null) letzterEntwurf[0] = entwurf
@@ -181,7 +188,7 @@ private fun HauptBereich(
             bereich = bereich,
             onBereich = onBereich,
             mehrPunkt = vm.update != null,
-            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (editorZeigen || diensteZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) { b ->
             when (b) {
                 Bereich.EINSAETZE -> EinsaetzeScreen(
@@ -191,12 +198,26 @@ private fun HauptBereich(
                     snackbar = snackbar,
                     laeuftEinsatz = entwurf != null && !vm.editorSichtbar,
                     einsatzBeendet = entwurf != null && entwurf.ende.isNotBlank(),
-                    kopf = { EinsaetzeKopf(vm) },
+                    kopf = { EinsaetzeKopf(vm, daten) },
+                    onDienste = vm::dienstSeiteOeffnen,
                 )
-                Bereich.STATISTIK -> StatistikScreen(daten)
+                Bereich.STATISTIK -> {
+                    var berichtOffen by rememberSaveable { mutableStateOf(false) }
+                    StatistikScreen(daten, onBericht = { berichtOffen = true }, onDienste = vm::dienstSeiteOeffnen)
+                    BerichtWahl(vm, daten, berichtOffen) { berichtOffen = false }
+                }
                 Bereich.STAMMDATEN -> StammdatenScreen(vm, daten, snackbar)
                 Bereich.MEHR -> MehrScreen(vm, daten, snackbar)
             }
+        }
+        // Dienste & Stunden: eigene Seite über den Bereichen (der Einsatz-Editor liegt darüber).
+        AnimatedVisibility(
+            visible = diensteZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            DiensteSeite(vm, daten, snackbar, onZurueck = vm::dienstSeiteSchliessen)
         }
         // Einsatz-Editor: wie jede Seite ruhig ein- und ausblenden.
         AnimatedVisibility(
@@ -212,6 +233,8 @@ private fun HauptBereich(
     if (editorZeigen && vm.entwurfWiederhergestellt) {
         WiederhergestelltHinweis(vm)
     }
+    // Gesperrt: keine Dialoge über dem Sperrbildschirm.
+    if (vm.gesperrt) return
 
     val update = vm.update
     if (update != null && vm.updateDialogOffen) {
@@ -239,23 +262,36 @@ private fun HauptBereich(
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
 }
 
-/** Laufender Einsatz und Update-Hinweis über der Einsatzliste. */
+/** Laufender Einsatz, laufender Dienst und Update-Hinweis über der Einsatzliste. */
 @Composable
-private fun EinsaetzeKopf(vm: AppViewModel) {
+private fun EinsaetzeKopf(vm: AppViewModel, daten: AppDaten) {
     val e = vm.entwurf
     val geparkt = e != null && !vm.editorSichtbar
     val u = vm.update
     val bannerZeigen = u != null && vm.updateAusgeblendet != u.version
+    val dienst = daten.laufenderDienst
     val merkerEinsatz = remember { arrayOfNulls<Einsatz>(1) }
     val merkerUpdate = remember { arrayOfNulls<VerfuegbaresUpdate>(1) }
+    val merkerDienst = remember { arrayOfNulls<Dienst>(1) }
     if (e != null) merkerEinsatz[0] = e
     if (u != null) merkerUpdate[0] = u
+    if (dienst != null) merkerDienst[0] = dienst
     // Ohne Nachfedern: die Liste darunter rutscht nur einmal ruhig nach unten.
     val rein = expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(200))
     val raus = shrinkVertically(tween(220)) + fadeOut(tween(160))
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AnimatedVisibility(visible = geparkt, enter = rein, exit = raus) {
             merkerEinsatz[0]?.let { LaufenderEinsatzKarte(it, onFortsetzen = vm::neuerEinsatz, modifier = Modifier.padding(top = 4.dp)) }
+        }
+        AnimatedVisibility(visible = dienst != null, enter = rein, exit = raus) {
+            merkerDienst[0]?.let {
+                DienstLaeuftKarte(
+                    it,
+                    onBeenden = vm::dienstBeenden,
+                    onOeffnen = vm::dienstSeiteOeffnen,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
         AnimatedVisibility(visible = bannerZeigen, enter = rein, exit = raus) {
             merkerUpdate[0]?.let {
@@ -358,7 +394,7 @@ private fun ImportDialog(vorschau: ImportVorschau, aktuell: AppDaten, onOk: () -
         is ImportVorschau.Excel -> {
             val p = vorschau.paket
             val neues = vorschau.neueEinsaetze.isNotEmpty() || vorschau.neueListenEintraege > 0 ||
-                vorschau.neuePersonen > 0 || vorschau.neueStichworte > 0
+                vorschau.neuePersonen > 0 || vorschau.neueStichworte > 0 || vorschau.neueDienste.isNotEmpty()
             AlertDialog(
                 onDismissRequest = onAbbrechen,
                 title = { Text("Excel-Datei übernehmen?") },
@@ -366,7 +402,11 @@ private fun ImportDialog(vorschau: ImportVorschau, aktuell: AppDaten, onOk: () -
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ZahlZeile(vorschau.neueEinsaetze.size, "neue Einsätze", "neuer Einsatz", hervorheben = true)
                         if (vorschau.doppelte > 0) {
-                            ZahlZeile(vorschau.doppelte, "Einsätze schon vorhanden (gleiche Nummer und Datum) – werden übersprungen", "Einsatz schon vorhanden – wird übersprungen")
+                            ZahlZeile(
+                                vorschau.doppelte,
+                                "Einsätze schon vorhanden (gleicher Tag mit gleicher Nummer oder Alarmzeit) – werden übersprungen",
+                                "Einsatz schon vorhanden (gleicher Tag mit gleicher Nummer oder Alarmzeit) – wird übersprungen",
+                            )
                         }
                         if (p.ohneNummer > 0) {
                             ZahlZeile(p.ohneNummer, "Zeilen ohne Einsatznummer – werden übersprungen", "Zeile ohne Einsatznummer – wird übersprungen")
@@ -374,6 +414,7 @@ private fun ImportDialog(vorschau: ImportVorschau, aktuell: AppDaten, onOk: () -
                         if (vorschau.neueListenEintraege > 0) ZahlZeile(vorschau.neueListenEintraege, "neue Stammdaten-Einträge", "neuer Stammdaten-Eintrag")
                         if (vorschau.neuePersonen > 0) ZahlZeile(vorschau.neuePersonen, "neue Personen in der Besatzung", "neue Person in der Besatzung")
                         if (vorschau.neueStichworte > 0) ZahlZeile(vorschau.neueStichworte, "neue Stichwörter", "neues Stichwort")
+                        if (vorschau.neueDienste.isNotEmpty()) ZahlZeile(vorschau.neueDienste.size, "neue Dienste", "neuer Dienst")
                         Text(
                             if (neues) "Vorhandene Daten bleiben erhalten, es wird nur ergänzt."
                             else "Die Datei enthält nichts, was nicht schon in der App ist.",

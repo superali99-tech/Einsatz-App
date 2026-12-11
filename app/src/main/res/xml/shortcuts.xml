@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schnellaktionen: App-Symbol gedrückt halten → Neuer Einsatz, Status 3, Status 4, Einsatzende. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_start"
+        android:shortcutId="start"
+        android:shortcutLongLabel="@string/kurz_start_lang"
+        android:shortcutShortLabel="@string/kurz_start">
+        <intent
+            android:action="de.firstresponder.einsatzstatistik.SCHNELL_START"
+            android:targetClass="de.firstresponder.einsatzstatistik.MainActivity"
+            android:targetPackage="de.firstresponder.einsatzstatistik" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_status3"
+        android:shortcutId="status3"
+        android:shortcutLongLabel="@string/kurz_status3_lang"
+        android:shortcutShortLabel="@string/kurz_status3">
+        <intent
+            android:action="de.firstresponder.einsatzstatistik.SCHNELL_STATUS3"
+            android:targetClass="de.firstresponder.einsatzstatistik.MainActivity"
+            android:targetPackage="de.firstresponder.einsatzstatistik" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_status4"
+        android:shortcutId="status4"
+        android:shortcutLongLabel="@string/kurz_status4_lang"
+        android:shortcutShortLabel="@string/kurz_status4">
+        <intent
+            android:action="de.firstresponder.einsatzstatistik.SCHNELL_STATUS4"
+            android:targetClass="de.firstresponder.einsatzstatistik.MainActivity"
+            android:targetPackage="de.firstresponder.einsatzstatistik" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_ende"
+        android:shortcutId="ende"
+        android:shortcutLongLabel="@string/kurz_ende_lang"
+        android:shortcutShortLabel="@string/kurz_ende">
+        <intent
+            android:action="de.firstresponder.einsatzstatistik.SCHNELL_ENDE"
+            android:targetClass="de.firstresponder.einsatzstatistik.MainActivity"
+            android:targetPackage="de.firstresponder.einsatzstatistik" />
+    </shortcut>
+</shortcuts>

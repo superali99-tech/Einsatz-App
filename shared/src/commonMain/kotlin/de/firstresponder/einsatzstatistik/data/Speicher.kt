@@ -51,6 +51,14 @@ class Speicher(private val ordner: Path, private val fs: FileSystem = DATEISYSTE
                 einsatz = JsonFormat.einsatzAus(o.objekt("einsatz") ?: return null),
                 neu = o.wahr("neu", true),
                 laufend = o.wahr("laufend", false),
+                gps = o.objekt("gps")?.let { g ->
+                    GpsStand(
+                        meter = g.zahlDouble("meter") ?: 0.0,
+                        ort = g.text("ort"),
+                        adresse = g.text("adresse"),
+                        fertig = g.wahr("fertig", false),
+                    )
+                },
             )
         } catch (_: Exception) {
             null
@@ -62,6 +70,17 @@ class Speicher(private val ordner: Path, private val fs: FileSystem = DATEISYSTE
             put("einsatz", JsonFormat.einsatzJson(entwurf.einsatz))
             put("neu", entwurf.neu)
             put("laufend", entwurf.laufend)
+            entwurf.gps?.let { g ->
+                put(
+                    "gps",
+                    buildJsonObject {
+                        put("meter", g.meter)
+                        put("ort", g.ort)
+                        put("adresse", g.adresse)
+                        put("fertig", g.fertig)
+                    },
+                )
+            }
         }
         schreibeAtomar(entwurfDatei, o.toString(), null)
     }

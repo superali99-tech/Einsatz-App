@@ -9,6 +9,26 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Ab Android 12: eigene Updates ohne weitere Nachfrage installieren, wenn man die App verlässt -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- GPS: Kilometer der Anfahrt (Status 3 bis 4) und Ortsvorschlag – nur wenn eingeschaltet -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Kalender-Eintrag für Einsätze – nur wenn eingeschaltet -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- App-Sperre mit Fingerabdruck oder Gesicht -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- Namen der Apps für die Auswahl „Alarm-App koppeln“ -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -29,6 +49,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- App-Symbol gedrückt halten: Neuer Einsatz, Status 3, Status 4, Einsatzende -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- Einladung von Kollegen, Backup oder Excel-Datei mit der App öffnen -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -50,6 +74,41 @@
         <!-- Knöpfe der Einsatz-Benachrichtigung (Status 3, Status 4, Einsatzende) -->
         <receiver
             android:name=".benachrichtigung.EinsatzAktionEmpfaenger"
+            android:exported="false" />
+
+        <!-- Widget „Einsatz“ für den Startbildschirm -->
+        <receiver
+            android:name=".handy.EinsatzWidget"
+            android:exported="false"
+            android:label="Einsatz">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_einsatz_info" />
+        </receiver>
+
+        <!-- GPS-Messung der Anfahrt (läuft nur zwischen Status 3 und Status 4) -->
+        <service
+            android:name=".handy.GpsDienst"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- Alarm-App koppeln: liest nur mit ausdrücklicher Erlaubnis die gewählte Alarm-App mit -->
+        <service
+            android:name=".handy.AlarmLauscher"
+            android:exported="true"
+            android:label="@string/alarm_lauscher"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Erinnerung bei Lücken -->
+        <receiver
+            android:name=".handy.ErinnerungEmpfaenger"
             android:exported="false" />
 
         <!-- Nach einem automatischen Update: kurzer Hinweis „Einsatz-App aktualisiert“ -->

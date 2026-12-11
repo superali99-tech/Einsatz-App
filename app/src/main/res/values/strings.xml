@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Einsatz-App</string>
+    <string name="widget_beschreibung">Einsatz mit einem Tipp starten, dann Status 3, Status 4 und Ende setzen</string>
+    <string name="kurz_start">Neuer Einsatz</string>
+    <string name="kurz_start_lang">Neuer Einsatz – Alarm jetzt</string>
+    <string name="kurz_status3">Status 3</string>
+    <string name="kurz_status3_lang">Status 3 – Ausrücken jetzt</string>
+    <string name="kurz_status4">Status 4</string>
+    <string name="kurz_status4_lang">Status 4 – Ankunft jetzt</string>
+    <string name="kurz_ende">Einsatzende</string>
+    <string name="kurz_ende_lang">Einsatzende – jetzt</string>
+    <string name="alarm_lauscher">Einsatz-App: Alarm erkennen</string>
 </resources>

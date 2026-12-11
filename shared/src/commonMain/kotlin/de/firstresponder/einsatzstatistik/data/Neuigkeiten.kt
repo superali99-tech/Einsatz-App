@@ -5,6 +5,25 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.5.0",
+        listOf(
+            "Schnellstart: App-Symbol gedrückt halten für „Neuer Einsatz“, „Status 3“, „Status 4“ oder " +
+                "„Einsatzende“. Auf Android gibt es dazu ein Widget für den Startbildschirm.",
+            "GPS: Kilometer & Ort – das Handy misst die Anfahrt von Status 3 bis Status 4 und trägt Kilometer " +
+                "und Ort ein.",
+            "App-Sperre mit Fingerabdruck oder Face ID.",
+            "Android: Alarm-App koppeln – ein Alarm von DIVERA 24/7 oder Alamos legt sofort einen Einsatz mit " +
+                "Alarmzeit und Stichwort an.",
+            "Dienste & Stunden: Bereitschaftsdienste eintragen und Stunden je Monat und Jahr sehen. Fahrzeug " +
+                "und Besatzung kommen automatisch in neue Einsätze.",
+            "Bericht als PDF für einen Monat oder ein Jahr, automatische Sicherung und Einsätze im Kalender.",
+            "Notiz zum Einsatz, Erinnerung bei fehlenden Angaben und Bestwerte in der Statistik.",
+            "Excel-Import: Einsätze, die schon da sind, werden übersprungen.",
+            "Die neuen Handy-Funktionen schaltest du unter „Mehr“ ein. Die Datenschutzerklärung ist dazu ergänzt – bitte einmal " +
+                "bestätigen.",
+        ),
+    ),
+    Neuigkeit(
         "1.4.0",
         listOf(
             "Android: Neue Versionen kommen jetzt von selbst. Die App lädt sie automatisch und installiert " +

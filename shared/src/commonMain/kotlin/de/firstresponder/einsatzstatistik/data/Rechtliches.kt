@@ -13,7 +13,7 @@ data class Bibliothek(val name: String, val urheber: String, val lizenz: String,
  * Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen der App.
  *
  * Die Texte beschreiben, was die App wirklich tut: Alles bleibt auf dem Gerät, ins Internet geht
- * sie nur für Updates (GitHub). [system] ist „android“ oder „ios“, [projekt] das GitHub-Projekt
+ * sie selbst nur für Updates (GitHub); mit GPS fragt das Handy seinen Kartendienst nach dem Ortsnamen. [system] ist „android“ oder „ios“, [projekt] das GitHub-Projekt
  * („besitzer/projekt“).
  */
 object Rechtliches {
@@ -22,7 +22,7 @@ object Rechtliches {
      * Stand der Fassung, der zugestimmt wurde. Nur bei wesentlichen Änderungen erhöhen – dann fragt
      * die App nach einem Update erneut nach der Zustimmung.
      */
-    const val STAND = "2026-12-10"
+    const val STAND = "2026-12-11"
 
     /** Datum der aktuellen Texte (auch kleine Ergänzungen ohne neue Zustimmung). */
     const val STAND_TEXT = "11. Dezember 2026"
@@ -40,9 +40,13 @@ object Rechtliches {
             titel = "Datenschutzerklärung",
             kurzGesagt = listOf(
                 "Alles, was du einträgst, bleibt auf deinem Handy. Es gibt keinen Server und kein Online-Konto.",
-                "Ins Internet geht die App nur für Updates (GitHub) – ohne Einsatz- oder Kontodaten.",
+                "Ins Internet geht die App selbst nur für Updates (GitHub) – ohne Einsatz- oder Kontodaten. Ist GPS an, " +
+                    "fragt das Handy außerdem seinen Kartendienst nach dem Ortsnamen.",
                 "Keine Werbung, kein Tracking, keine Analyse, keine Weitergabe von Daten.",
-                "Daten verlassen das Handy nur, wenn du selbst etwas teilst, exportierst oder sicherst.",
+                "GPS, Kalender, " + (if (ios) "" else "Alarm-App, ") + "App-Sperre und automatische Sicherung sind aus, " +
+                    "bis du sie einschaltest.",
+                "Daten verlassen das Handy nur, wenn du selbst etwas teilst, exportierst, sicherst oder in einen " +
+                    "Kalender einträgst.",
             ),
             abschnitte = listOf(
                 RechtsAbschnitt(
@@ -61,14 +65,16 @@ object Rechtliches {
                     listOf(
                         "• Dein Konto: Vorname, Nachname, E-Mail-Adresse, Telefonnummer und Zeitpunkt der " +
                             "Registrierung. Sie dienen nur der Anmeldung auf diesem Handy, der Begrüßung und als " +
-                            "Absender in Einladungen. Der Bestätigungscode wird in der App angezeigt – es wird keine " +
-                            "SMS und keine E-Mail verschickt.",
+                            "Absender in Einladungen und Berichten. Der Bestätigungscode wird in der App angezeigt – " +
+                            "es wird keine SMS und keine E-Mail verschickt.",
                         "• Deine Einsätze: Einsatznummer, Datum und Uhrzeiten, Alarmierung, Einsatzart, " +
                             "Sonderrechte, Geschlecht und Altersgruppe des Patienten, Fahrzeuge, Einsatzort und " +
-                            "Adresse, Kilometer, Besatzung, Transport, Krankenhaus, RTH und Stichwort.",
+                            "Adresse, Kilometer, Besatzung, Transport, Krankenhaus, RTH, Stichwort und deine Notiz.",
+                        "• Deine Dienste: Beginn und Ende, Fahrzeug, Besatzung und Notiz.",
                         "• Deine Stammdaten: Fahrzeuge, Orte, Krankenhäuser, Stichwörter sowie Namen und " +
                             "Qualifikation der Besatzung.",
-                        "• Einstellungen, z. B. Darstellung, Update-Suche und deine Zustimmung zu diesen Texten.",
+                        "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen und deine Zustimmung " +
+                            "zu diesen Texten.",
                         "Zweck ist allein deine persönliche Einsatzdokumentation und -statistik. Die Daten liegen im " +
                             "geschützten Speicher der App, auf den andere Apps nicht zugreifen können. Sie bleiben, " +
                             "bis du sie löschst: einzelne Einsätze, „Konto und alle Daten löschen“ oder die App " +
@@ -81,22 +87,23 @@ object Rechtliches {
                         "Angaben wie Einsatzart, Geschlecht und Altersgruppe sind Gesundheitsdaten, sobald sich " +
                             "erkennen lässt, um wen es geht. Trage deshalb keine Namen, Geburtsdaten, Telefonnummern " +
                             "oder genauen Adressen von Patienten ein – beim Einsatzort reichen Ort und Straße ohne " +
-                            "Hausnummer. Die Schweigepflicht und die Vorgaben deiner Organisation gelten auch in der App.",
+                            "Hausnummer. Das gilt auch für die Notiz: Sie erscheint in der Suche und im Excel-Export. " +
+                            "Die Schweigepflicht und die Vorgaben deiner Organisation gelten auch in der App.",
                     ),
                 ),
                 RechtsAbschnitt(
                     "4. Daten deiner Kollegen",
                     listOf(
                         "Namen in der Besatzung sind Daten anderer Menschen. Trage sie nur ein und gib sie mit " +
-                            "Einladungen nur weiter, wenn deine Kollegen damit einverstanden sind.",
+                            "Einladungen oder Berichten nur weiter, wenn deine Kollegen damit einverstanden sind.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "5. Internet: nur für Updates",
+                    "5. Internet: Updates und Ortsnamen",
                     buildList {
                         add(
-                            "Die App funktioniert komplett ohne Internet. Nur für Updates verbindet sie sich mit " +
-                                "GitHub (GitHub, Inc., USA, ein Unternehmen von Microsoft):",
+                            "Die App funktioniert komplett ohne Internet. Selbst verbindet sie sich nur für Updates " +
+                                "mit GitHub (GitHub, Inc., USA, ein Unternehmen von Microsoft):",
                         )
                         add(
                             "• Update-Suche: beim Öffnen der App höchstens einmal pro Stunde und wenn du „Nach Updates " +
@@ -128,25 +135,119 @@ object Rechtliches {
                                 "automatischen Updates ausschaltest.",
                         )
                         add(
+                            "• Ortsnamen: Nur wenn du „GPS: Kilometer & Ort“ einschaltest, fragt das Handy bei " +
+                                "Status 4 einmal nach dem Ortsnamen zu deinem Standort. Das erledigt der Ortsdienst des " +
+                                (if (ios) "iPhones, also Apple." else "Systems, auf den meisten Android-Handys Google (Google Play-Dienste).") +
+                                " Übertragen werden nur die Koordinaten dieses einen Punktes, keine Einsatz- oder " +
+                                "Kontodaten. Es gelten die Datenschutzregeln von " + (if (ios) "Apple." else "Google bzw. des Herstellers deines Handys."),
+                        )
+                        add(
                             "Tippst du auf einen Link (z. B. bei den Quellen), öffnet sich die Seite im Browser. " +
                                 "Dort gelten die Datenschutzregeln der jeweiligen Website.",
                         )
                     },
                 ),
                 RechtsAbschnitt(
-                    "6. Teilen, Export und Backup – nur wenn du es willst",
+                    "6. Handy-Funktionen",
+                    buildList {
+                        add("Diese Funktionen schaltest du unter „Mehr“ ein und aus:")
+                        add(
+                            "• GPS: Kilometer & Ort (aus, bis du es einschaltest): Bei einem laufenden Einsatz misst " +
+                                "das Handy die Strecke von „Status 3“ bis „Status 4“" +
+                                (if (ios) "" else " – sichtbar an der Benachrichtigung des Einsatzes") +
+                                ". Gespeichert wird nur das Ergebnis: die Kilometer und ein Vorschlag für Ort und " +
+                                "Straße, kein Standortverlauf. Kilometer und – wenn er in deiner Ortsliste steht – " +
+                                "den Ort trägt die App in leere Felder ein; die Straße erst, wenn du sie antippst.",
+                        )
+                        if (!ios) {
+                            add(
+                                "• Alarm-App koppeln (aus, bis du es einschaltest): Mit dem „Benachrichtigungszugriff“, " +
+                                    "den du selbst in den Android-Einstellungen erteilst, liest die App die " +
+                                    "Benachrichtigungen der Alarm-App, die du auswählst (z. B. DIVERA 24/7 oder Alamos). " +
+                                    "Technisch gibt Android damit Zugriff auf alle Benachrichtigungen; die App wertet " +
+                                    "aber nur die der gewählten Alarm-App aus und nur, solange die Kopplung eingeschaltet " +
+                                    "ist. Aus dem Alarm übernimmt sie Alarmzeit sowie – wenn sie in deinen Listen stehen – " +
+                                    "Alarmierung, Stichwort und Einsatznummer. Der Alarmtext selbst wird nicht " +
+                                    "gespeichert. Für die Auswahl merkt sich die App die Namen der Apps, die zuletzt " +
+                                    "Benachrichtigungen geschickt haben, nie deren Inhalt. Den Zugriff kannst du " +
+                                    "jederzeit in den Android-Einstellungen wieder entziehen.",
+                            )
+                        }
+                        add(
+                            "• Kalender-Eintrag (aus, bis du es einschaltest): Die App trägt Einsätze als Termine in " +
+                                "den Kalender ein, den du auswählst – mit Stichwort oder Einsatzart, Ort, Uhrzeiten, " +
+                                "Einsatznummer, Fahrzeug und Alarmierung. Patientenangaben, Adresse, Notiz und " +
+                                "Besatzung kommen nicht in den Kalender. Gehört der Kalender zu einem Konto (z. B. " +
+                                "Google, iCloud oder Exchange), gleicht das Handy die Termine mit diesem Anbieter ab; " +
+                                "dort gelten dessen Datenschutzregeln. Lesen muss die App den Kalender nur, um dir die " +
+                                "Kalender zur Auswahl zu zeigen und ihre eigenen Termine zu ändern.",
+                        )
+                        add(
+                            "• App-Sperre (aus, bis du es einschaltest): " +
+                                (if (ios) "Face ID, Touch ID" else "Fingerabdruck, Gesichtserkennung") +
+                                " oder die Geräte-PIN prüft das Betriebssystem. Die App erfährt nur, ob die " +
+                                "Bestätigung geklappt hat – biometrische Daten bekommt sie nie zu sehen.",
+                        )
+                        add(
+                            "• Automatische Sicherung (aus, bis du es einschaltest): Nach Änderungen speichert die " +
+                                "App eine Sicherungsdatei mit allen Einsätzen (mit Notizen), Diensten und Stammdaten – " +
+                                "ohne dein Konto – " +
+                                (
+                                    if (ios) {
+                                        "in der Dateien-App unter „Auf meinem iPhone › Einsatz-App › Sicherung“"
+                                    } else {
+                                        "im Ordner „Download/Einsatz-App“ oder in einer Datei, die du auswählst (z. B. bei " +
+                                            "einem Cloud-Speicher)"
+                                    }
+                                    ) +
+                                ", dazu eine Fassung je Monat. Die Datei ist nicht verschlüsselt: " +
+                                (
+                                    if (ios) {
+                                        "Wer Zugriff auf dein Handy oder deine Sicherungen hat, kann sie lesen."
+                                    } else {
+                                        "Apps mit Zugriff auf deine Downloads, der gewählte Cloud-Anbieter und jeder mit " +
+                                            "Zugriff auf dein Handy können sie lesen."
+                                    }
+                                    ),
+                        )
+                        add(
+                            "• Erinnerung bei Lücken (an, abschaltbar): Fehlen bei einem gespeicherten Einsatz noch " +
+                                "Angaben, erinnert dich das Handy nach etwa einer Stunde (nachts erst am Morgen) mit " +
+                                "einer Mitteilung: Einsatznummer, Datum und welche Angaben fehlen.",
+                        )
+                        add(
+                            "• Besatzung merken (an, abschaltbar): Bei einem neuen Einsatz trägt die App die " +
+                                "Besatzung des laufenden Dienstes oder des letzten Einsatzes (bis 12 Stunden zurück) vor.",
+                        )
+                        add(
+                            if (ios) {
+                                "• Schnellstart: Die Kurzbefehle am App-Symbol starten einen Einsatz oder setzen " +
+                                    "Status 3, Status 4 und Einsatzende. Sie zeigen keine Daten."
+                            } else {
+                                "• Schnellstart: Kurzbefehle am App-Symbol und das Widget starten einen Einsatz und " +
+                                    "setzen die Status. Während eines Einsatzes zeigt das Widget auf dem Startbildschirm " +
+                                    "Alarmzeit, Status und Fahrzeug – wie die Benachrichtigung."
+                            },
+                        )
+                    },
+                ),
+                RechtsAbschnitt(
+                    "7. Teilen, Export, Bericht und Backup – nur wenn du es willst",
                     listOf(
                         "• Einladung: dein Name als Absender und deine Stammdaten (Fahrzeuge, Orte, Krankenhäuser, " +
-                            "Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze." +
+                            "Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze oder Dienste." +
                             if (ios) "" else " Auf Wunsch wird die App-Datei mitgeschickt.",
-                        "• Excel-Export und Backup: alle Einsätze und Stammdaten (ohne dein Konto).",
+                        "• Excel-Export und Backup: alle Einsätze (mit Notizen), Dienste und Stammdaten (ohne dein Konto).",
+                        "• Bericht als PDF: dein Name, Kennzahlen, Diagramme, Ranglisten (auch der Besatzung), " +
+                            "Bestwerte, Dienststunden und die Liste der Einsätze mit Nummer, Datum, Uhrzeit, " +
+                            "Alarmierung, Einsatzart, Ort und Stichwort – ohne Adressen, Notizen und Patientenangaben.",
                         "Wohin die Datei geht (z. B. Messenger, E-Mail, Cloud), entscheidest du. Dort gelten die " +
                             "Bedingungen des jeweiligen Dienstes. Bewahre Backups sicher auf – sie enthalten deine " +
                             "Einsätze.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "7. Benachrichtigung im Einsatz",
+                    "8. Benachrichtigung im Einsatz",
                     listOf(
                         "Während eines laufenden Einsatzes zeigt die App eine Benachrichtigung mit Datum, Alarmzeit, " +
                             "Fahrzeug und Dauer. Sie entsteht nur auf dem Handy, es gibt keinen Push-Dienst. " +
@@ -159,28 +260,42 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "8. Berechtigungen",
+                    "9. Berechtigungen",
                     if (ios) {
                         listOf(
-                            "• Mitteilungen: für die Benachrichtigung im Einsatz. Das iPhone fragt vorher nach.",
-                            "Die App hat keinen Zugriff auf Standort, Kontakte, Fotos, Kamera oder Mikrofon. Dateien " +
-                                "sieht sie nur, wenn du sie selbst auswählst.",
+                            "• Mitteilungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken. Das " +
+                                "iPhone fragt vorher nach.",
+                            "• Standort: nur für „GPS: Kilometer & Ort“. Gemessen wird nur zwischen Status 3 und " +
+                                "Status 4 eines laufenden Einsatzes; das iPhone zeigt das oben am Bildschirm an.",
+                            "• Kalender: nur für den Kalender-Eintrag.",
+                            "• Face ID: nur für die App-Sperre.",
+                            "Die App hat keinen Zugriff auf Kontakte, Fotos, Kamera oder Mikrofon. Dateien sieht sie " +
+                                "nur, wenn du sie selbst auswählst.",
                         )
                     } else {
                         listOf(
-                            "• Benachrichtigungen: für die Benachrichtigung im Einsatz (ab Android 13 fragt Android vorher).",
+                            "• Benachrichtigungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken " +
+                                "(ab Android 13 fragt Android vorher).",
                             "• Internet: nur für Updates.",
                             "• Apps installieren: damit die App ihre eigenen Updates installieren kann. Android " +
                                 "fragt einmal, ob du das erlaubst. Ab Android 12 installiert die App danach ihre " +
                                 "Updates ohne weitere Nachfrage (Berechtigung „Updates ohne Nachfrage“). Andere Apps " +
                                 "installiert sie damit nicht.",
-                            "Die App hat keinen Zugriff auf Standort, Kontakte, Fotos, Kamera, Mikrofon oder " +
-                                "Telefon. Dateien sieht sie nur, wenn du sie selbst auswählst.",
+                            "• Standort: nur für „GPS: Kilometer & Ort“, nur zwischen Status 3 und Status 4 eines " +
+                                "laufenden Einsatzes und nur mit sichtbarer Benachrichtigung. Zugriff „immer“ fordert " +
+                                "die App nicht an.",
+                            "• Kalender: nur für den Kalender-Eintrag.",
+                            "• Biometrie: nur für die App-Sperre.",
+                            "• Benachrichtigungszugriff: nur für „Alarm-App koppeln“. Den erteilst du selbst in den " +
+                                "Android-Einstellungen.",
+                            "Die App hat keinen Zugriff auf Kontakte, Fotos, Kamera, Mikrofon oder Telefon. Dateien " +
+                                "sieht sie nur, wenn du sie selbst auswählst – und ihre eigene Sicherung im " +
+                                "Download-Ordner.",
                         )
                     },
                 ),
                 RechtsAbschnitt(
-                    "9. Sicherung durch das Handy",
+                    "10. Sicherung durch das Handy",
                     listOf(
                         if (ios) {
                             "Nutzt du iCloud-Backup oder Sicherungen am Computer, sind die Daten der App darin " +
@@ -193,35 +308,36 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "10. Keine Werbung, kein Tracking",
+                    "11. Keine Werbung, kein Tracking",
                     listOf(
                         "Die App enthält keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Absturzberichte " +
                             "und keine Cookies. Daten werden weder verkauft noch weitergegeben.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "11. Deine Rechte",
+                    "12. Deine Rechte",
                     listOf(
                         "Weil alle Daten bei dir liegen, übst du deine Rechte direkt in der App aus:",
-                        "• Auskunft und Berichtigung (Art. 15, 16 DSGVO): Einsätze und Profil ansehen und ändern.",
+                        "• Auskunft und Berichtigung (Art. 15, 16 DSGVO): Einsätze, Dienste und Profil ansehen und ändern.",
                         "• Datenübertragbarkeit (Art. 20 DSGVO): Excel-Export oder Backup unter „Mehr“.",
-                        "• Löschung (Art. 17 DSGVO): einzelne Einsätze löschen oder unter Mehr → Dein Profil " +
-                            "„Konto und alle Daten löschen“ – oder die App deinstallieren.",
-                        "• Widerspruch (Art. 21 DSGVO): die automatischen Updates ausschalten.",
+                        "• Löschung (Art. 17 DSGVO): einzelne Einsätze oder Dienste löschen oder unter Mehr → Dein " +
+                            "Profil „Konto und alle Daten löschen“ – oder die App deinstallieren. Sicherungsdateien " +
+                            "und Kalendertermine löschst du dort, wo sie liegen.",
+                        "• Widerspruch (Art. 21 DSGVO): die automatischen Updates oder die Handy-Funktionen ausschalten.",
                         "Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren " +
                             "(Art. 77 DSGVO), zum Beispiel bei der deines Bundeslandes.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "12. Sicherheit",
+                    "13. Sicherheit",
                     listOf(
-                        "Schütze dein Handy mit einer Displaysperre. Der Code beim Anmelden schützt nur vor " +
-                            "versehentlicher Nutzung – er ersetzt keine Displaysperre, weil er in der App selbst " +
-                            "angezeigt wird.",
+                        "Schütze dein Handy mit einer Displaysperre. Zusätzlich kannst du unter „Mehr“ die App-Sperre " +
+                            "einschalten. Der Code beim Anmelden schützt nur vor versehentlicher Nutzung – er ersetzt " +
+                            "keine Displaysperre, weil er in der App selbst angezeigt wird.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "13. Änderungen",
+                    "14. Änderungen",
                     listOf(
                         "Ändert sich diese Erklärung, weist die App nach einem Update darauf hin. " +
                             "Stand: $STAND_TEXT.",
@@ -258,6 +374,9 @@ object Rechtliches {
                             "Responder. Sie ist kein Alarmierungs- oder Einsatzführungssystem, ersetzt nicht die " +
                             "vorgeschriebene Einsatzdokumentation deiner Organisation und ist kein Medizinprodukt. " +
                             "Sie gibt keine medizinischen Empfehlungen.",
+                        "Die Handy-Funktionen sind Hilfen ohne Gewähr: Die Kopplung mit einer Alarm-App ersetzt " +
+                            "keine Alarmierung und kann einen Alarm auch einmal nicht erkennen; per GPS gemessene " +
+                            "Kilometer und vorgeschlagene Orte können ungenau sein. Prüfe die Angaben vor dem Speichern.",
                     ),
                 ),
                 RechtsAbschnitt(
@@ -277,7 +396,7 @@ object Rechtliches {
                         "• Beachte die Regeln deiner Organisation, z. B. ob private Aufzeichnungen erlaubt sind.",
                         "• Bediene die App nicht, während du ein Fahrzeug fährst.",
                         "• Schütze dein Handy mit einer Displaysperre und sichere deine Daten regelmäßig " +
-                            "(Mehr → Backup speichern).",
+                            "(Mehr → Backup speichern oder automatische Sicherung).",
                     ),
                 ),
                 RechtsAbschnitt(
