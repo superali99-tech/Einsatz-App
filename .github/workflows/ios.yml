@@ -14,9 +14,11 @@ on:
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
+# Ein neuer Lauf wartet, bis der laufende fertig ist: GitHub-Macs sind knapp, ein schon
+# gestarteter Mac-Build soll nicht abgebrochen werden. (Ältere wartende Läufe entfallen.)
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # Schnelle Prüfung unter Linux: gemeinsamer Code, Tests und iPhone-Kotlin-Code.
