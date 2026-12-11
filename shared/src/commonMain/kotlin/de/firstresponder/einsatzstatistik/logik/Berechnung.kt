@@ -105,6 +105,16 @@ fun Einsatz.sortierSchluessel(): String =
     (datum.ifBlank { "0000-00-00" }) + " " + (zeitAus(alarmzeit)?.alsText() ?: "00:00") + " " +
         erstellt.toString().padStart(15, '0')
 
+/**
+ * Nach Datum und Alarmzeit sortiert (stabil). Der Schlüssel wird je Einsatz nur einmal gebildet –
+ * nicht bei jedem Vergleich –, das hält auch Listen mit Tausenden Einsätzen schnell.
+ */
+fun List<Einsatz>.nachZeit(absteigend: Boolean = false): List<Einsatz> {
+    val paare = map { it.sortierSchluessel() to it }
+    val sortiert = if (absteigend) paare.sortedByDescending { it.first } else paare.sortedBy { it.first }
+    return sortiert.map { it.second }
+}
+
 // ---------------------------------------------------------------- Zahlenformat (deutsch)
 
 /** 12.5 → "12,5"; 12.0 → "12" */

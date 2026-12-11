@@ -25,6 +25,9 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Auf Android kann die App (APK) gleich mitgeschickt werden
 - Die Einladungsdatei mit der Einsatz-App öffnen: Vorschau, dann zur eigenen Liste hinzufügen
   (ohne Doppelte) oder die eigenen Listen ersetzen
+- **Einsätze an die Besatzung schicken:** In der Einsatzliste lange drücken, Einsätze auswählen und
+  teilen. Wer mitgefahren ist, öffnet die Datei mit der Einsatz-App und übernimmt sie mit einem Tipp
+  (ohne Doppelte, mit Besatzung und Qualifikation). Adresse und Notiz bleiben beim Absender
 
 **Einsätze**
 - Alle 39 Spalten des Blatts *EinsatzLog* (A–AM) in einem übersichtlichen Formular
@@ -38,6 +41,16 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Notiz zum Einsatz** (ohne Patientennamen) – durchsuchbar und im Excel-Export
 - Hinweis „Noch offen“ im Formular und „Unvollständig“ in der Liste, wenn wichtige Angaben fehlen
 - Suche (auch in Notizen) und Monatsübersicht
+- **Filter** (Zeitraum, Fahrzeug, Einsatzart, Alarmierung, Stichwort, Ort, nur unvollständige oder mit
+  Notiz) und **Sortierung** (neueste, älteste, Einsatznummer, längste) – die Filter stehen als Chips über
+  der Liste und lassen sich einzeln entfernen
+- **Wischen:** nach rechts = als neuen Einsatz kopieren (Datum heute, nächste Nummer, ohne Zeiten),
+  nach links = löschen; **lange drücken** = mehrere auswählen, teilen oder löschen
+- **Papierkorb:** Gelöschte Einsätze lassen sich 30 Tage lang zurückholen, direkt nach dem Löschen auch
+  mit „Rückgängig“
+- **Vorlagen** für Einsätze, die oft gleich sind (z. B. Sanitätsdienst): im Formular unter ⋮ speichern,
+  in der Liste unter ⋮ „Neuer Einsatz aus Vorlage“; verwalten unter *Stammdaten → Vorlagen*
+- In den Auswahllisten stehen die **häufigsten** Fahrzeuge, Orte, Stichwörter usw. oben
 
 **Laufender Einsatz mit Benachrichtigung**
 - Bei einem neuen Einsatz bei der Alarmzeit auf „Jetzt“ tippen (oder den Schalter „Laufender Einsatz“
@@ -48,12 +61,23 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Der laufende Einsatz wartet im Hintergrund, während die App weiter benutzt wird
 - Auf dem Sperrbildschirm erscheint kein Einsatzstichwort
 - Der Einsatz beginnt mit dem Antippen – oder auf Android automatisch über **„Alarm-App koppeln“** (siehe unten)
+- **Einsatz-Cockpit:** großer Bildschirm für den laufenden Einsatz mit Knöpfen für Status 3, Status 4 und
+  Einsatzende, Uhr seit dem Alarm und GPS-Kilometern; der Bildschirm bleibt an, Vertipper lassen sich
+  zurücknehmen
+- **Alarmtext einfügen:** Alarm-SMS oder -Nachricht in der Einsatzliste unter ⋮ einfügen (Android auch über
+  „Teilen“ aus jeder App) – Stichwort, Alarmierung, Einsatznummer und Alarmzeit werden erkannt und ein
+  laufender Einsatz startet. Der Text selbst wird nicht gespeichert
 
 **Statistik** (wie die Auswertungsblätter, wahlweise für alle Jahre oder ein Jahr)
 - Übersicht mit Kennzahlen · Zeit (Wochentage, Alarmstunden, Tag × Stunde) · Monate & Jahre
   (Monats-, Jahres- und Kalenderwochenvergleich) · Einsatzarten · Orte & Fahrzeuge · Besatzung ·
   Krankenhäuser · Luftrettung · Stichwörter
 - Jedes Diagramm auch als Tabelle
+- **Statistik filtern** nach Fahrzeug, Einsatzart, Alarmierung, Stichwort und Ort
+- **Vergleich zum Vorjahr** im gleichen Zeitraum (1. Januar bis heute) mit ↑/↓ und aufsummierter Kurve
+- **Einsatz-Uhr:** 24-Stunden-Uhr, wann die Einsätze kommen – auch nur für bestimmte Wochentage
+- **Jahresrückblick** zum Durchwischen: Einsätze und Stunden, stärkster Monat, Tageszeit, häufigste
+  Stichwörter und Orte, mit wem man am meisten unterwegs war, Bestwerte
 - **Bestwerte:** schnellstes Ausrücken, schnellste Anfahrt, längster Einsatz, weiteste Anfahrt, meiste
   Einsätze an einem Tag und in einem Monat, längste Serie
 - **Bericht als PDF** für einen Monat oder ein Jahr (Kennzahlen, Diagramme, Ranglisten, Bestwerte, Dienste,
@@ -90,6 +114,11 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
   (gleicher Tag mit gleicher Nummer oder gleicher Alarmzeit); auch Backups und Einladungen werden über
   „Excel, Backup oder Einladung öffnen“ geöffnet
 - **Backup** in eine Datei und Wiederherstellen (z. B. für einen Handywechsel)
+- **Backup mit Passwort:** gespeicherte Backups und die automatische Sicherung verschlüsselt
+  (AES-256-CBC mit HMAC-SHA256, Schlüssel per PBKDF2-SHA256 mit 200.000 Runden). Die App merkt sich nur den
+  Schlüssel, nicht das Passwort; eigene Backups gehen auf demselben Handy ohne Passwort auf
+- **Daten-Check:** findet doppelte Einsätze, unlogische Zeiten, falsche Daten, fehlende Angaben,
+  unterschiedliche Schreibweisen und Werte, die in den Stammdaten fehlen – und behebt sie mit einem Tipp
 - **Automatische Updates (Android):** Die App sucht beim Öffnen (höchstens einmal pro Stunde) nach einer
   neuen Version, lädt sie im Hintergrund, prüft sie (gleiche App, neuer, gleicher Schlüssel, Prüfsumme)
   und installiert sie, **sobald man die App verlässt – nie während eines laufenden Einsatzes**. Ab Android 12
@@ -99,7 +128,9 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Einstellungen → Updates:** „Nach Updates suchen“, Stand des Downloads, **„Aktualisieren“** bzw.
   **„Jetzt installieren“** und die Neuerungen. Auf dem iPhone öffnet „Aktualisieren“ die Download-Seite.
   Zusätzlich ein Hinweis über der Einsatzliste und nach einem Update einmal „Was ist neu“
-- Dunkles oder helles Design, Hinweise und Quellen aus der Vorlage
+- **Darstellung:** dunkel, hell oder wie das System, sechs Akzentfarben und drei Schriftgrößen;
+  Hinweise und Quellen aus der Vorlage
+- Schnell auch mit Tausenden Einsätzen: Große Auswertungen rechnen im Hintergrund
 - **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
   (*Mehr → Infos & Rechtliches*); bei der Registrierung wird zugestimmt
 - **Konto und alle Daten löschen** (*Mehr → Dein Profil*)
@@ -108,8 +139,8 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 ## Datenschutz
 
 Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät – es gibt keinen
-Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups
-und Einladungen (Einladungen enthalten keine Einsätze). Internet nutzt die App nur für Updates: Sie liest
+Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups,
+Einladungen (ohne Einsätze) und Einsätze an die Besatzung (ohne Adresse und Notiz). Internet nutzt die App nur für Updates: Sie liest
 bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
 Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens
@@ -121,8 +152,9 @@ Lücken“, die nur auf dem Handy arbeiten). Mit „GPS: Kilometer & Ort“ frag
 den Ortsdienst des Systems (Android meist Google, iPhone Apple) nach dem Ortsnamen; gespeichert werden nur
 Kilometer und Ortsvorschlag, kein Standortverlauf. Kalendertermine enthalten keine Patientendaten, Adresse
 oder Notiz, werden aber mit dem Konto des Kalenders abgeglichen. Die Alarm-App-Kopplung wertet nur
-Meldungen der gewählten Alarm-App aus und speichert keinen Alarmtext. Die automatische Sicherung ist eine
-unverschlüsselte Datei.
+Meldungen der gewählten Alarm-App aus und speichert keinen Alarmtext; dasselbe gilt für „Alarmtext
+einfügen“. Die automatische Sicherung ist nur mit „Backup mit Passwort“ verschlüsselt. Gelöschte Einsätze
+liegen 30 Tage im Papierkorb auf dem Handy (nicht in Backups).
 Android kann die App-Daten in die verschlüsselte Geräte-Sicherung übernehmen, wenn diese auf dem Handy
 eingeschaltet ist.
 
@@ -134,7 +166,7 @@ mit Name und Anschrift ergänzen.
 
 ## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.5.0.apk` aufs Handy laden (z. B. aus dem Ordner
+1. Die Datei `Einsatz-App-1.6.0.apk` aufs Handy laden (z. B. aus dem Ordner
    [`updates`](updates/), per Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
@@ -152,7 +184,7 @@ Versionen bis 1.3.1 suchen nur unter den GitHub-Releases; dort einmal 1.4.0 von 
 
 ## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
 
-Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.5.0.ipa` (im Ordner [`updates`](updates/)
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-….ipa` (neueste Version im Ordner [`updates`](updates/)
 oder als Artefakt des iOS-Workflows). Ohne kostenpflichtiges
 Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
 

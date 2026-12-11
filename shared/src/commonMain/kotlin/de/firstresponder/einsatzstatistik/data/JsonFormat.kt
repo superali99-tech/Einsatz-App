@@ -2,6 +2,7 @@ package de.firstresponder.einsatzstatistik.data
 
 import de.firstresponder.einsatzstatistik.logik.jetztMillis
 import de.firstresponder.einsatzstatistik.logik.neueId
+import de.firstresponder.einsatzstatistik.logik.vorlagenWerte
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -17,7 +18,11 @@ object JsonFormat {
     const val VERSION = 1
     const val KENNUNG = "einsatz-app-backup"
 
-    fun schreiben(d: AppDaten, mitKennung: Boolean = true): String = buildJsonObject {
+    /**
+     * [mitKennung]: Backup (mit Format-Kennung und Zeitpunkt). Der Papierkorb kommt nur in die
+     * Datei im App-Speicher ([mitPapierkorb]), nicht in Backups.
+     */
+    fun schreiben(d: AppDaten, mitKennung: Boolean = true, mitPapierkorb: Boolean = !mitKennung): String = buildJsonObject {
         if (mitKennung) {
             put("format", KENNUNG)
             put("exportiert", jetztMillis())
@@ -26,6 +31,14 @@ object JsonFormat {
         putJsonArray("einsaetze") { d.einsaetze.forEach { add(einsatzJson(it)) } }
         stammdatenJson(d).forEach { (name, wert) -> put(name, wert) }
         putJsonArray("dienste") { d.dienste.forEach { add(dienstJson(it)) } }
+        putJsonArray("vorlagen") { d.vorlagen.forEach { add(vorlageJson(it)) } }
+        if (mitPapierkorb && d.papierkorb.isNotEmpty()) {
+            putJsonArray("papierkorb") {
+                d.papierkorb.forEach { g ->
+                    add(buildJsonObject { put("geloescht", g.geloescht); put("einsatz", einsatzJson(g.einsatz)) })
+                }
+            }
+        }
     }.toString()
 
     /** Listen, Besatzung und Stichwörter (ohne Einsätze) – auch für Einladungen. */
@@ -62,7 +75,25 @@ object JsonFormat {
             .map { einsatzAus(it as? JsonObject ?: throw IllegalArgumentException("Ungültiger Einsatz")) }
         val s = stammdatenLesen(o)
         val dienste = o.liste("dienste").objekte().map { dienstAus(it) }.filter { it.beginn.isNotBlank() }
-        return s.copy(einsaetze = einsaetze, dienste = dienste)
+        val vorlagen = o.liste("vorlagen").objekte().mapNotNull { vorlageAus(it) }
+        val papierkorb = o.liste("papierkorb").objekte().mapNotNull { g ->
+            g.objekt("einsatz")?.let { Geloescht(einsatzAus(it), g.zahlLong("geloescht", jetztMillis())) }
+        }
+        return s.copy(einsaetze = einsaetze, dienste = dienste, vorlagen = vorlagen, papierkorb = papierkorb)
+    }
+
+    fun vorlageJson(v: Vorlage): JsonObject = buildJsonObject {
+        put("id", v.id)
+        put("name", v.name)
+        put("werte", einsatzJson(v.werte))
+    }
+
+    fun vorlageAus(o: JsonObject): Vorlage? {
+        val name = o.text("name").trim()
+        val werte = o.objekt("werte") ?: return null
+        if (name.isEmpty()) return null
+        // Nur die Felder, die eine Vorlage haben darf – auch wenn die Datei mehr enthält.
+        return Vorlage(o.text("id").ifBlank { neueId() }, name, vorlagenWerte(einsatzAus(werte)))
     }
 
     /** Liest Listen, Besatzung und Stichwörter aus einem Objekt (Backup oder Einladung). */

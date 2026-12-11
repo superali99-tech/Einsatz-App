@@ -60,6 +60,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -194,6 +196,8 @@ fun ListenAuswahlDialog(
     onNeu: ((String) -> Unit)? = null,
     sucheFokussieren: Boolean = false,
     leerText: String = "Noch keine Einträge vorhanden.",
+    /** Die meistbenutzten Einträge – stehen oben unter „Häufig“, solange nicht gesucht wird. */
+    haeufig: List<String> = emptyList(),
 ) {
     var suche by rememberSaveable { mutableStateOf("") }
     val fokus = remember { FocusRequester() }
@@ -205,6 +209,10 @@ fun ListenAuswahlDialog(
         else alle.filter { it.contains(s, ignoreCase = true) || zusatz(it)?.contains(s, ignoreCase = true) == true }
     }
     val exakt = optionen.any { it.equals(suche.trim(), ignoreCase = true) }
+    // „Häufig“ lohnt sich erst bei längeren Listen.
+    val oben = remember(optionen, haeufig, suche) {
+        if (suche.isNotBlank() || optionen.size < 7) emptyList() else haeufig.filter { h -> optionen.any { it == h } }.distinct()
+    }
     Dialog(onDismissRequest = onAbbrechen, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -266,22 +274,12 @@ fun ListenAuswahlDialog(
                             )
                         }
                     }
-                    items(gefiltert, key = { it }) { o ->
-                        val aktiv = o == gewaehlt
-                        ListItem(
-                            headlineContent = {
-                                Text(o, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (aktiv) FontWeight.SemiBold else null)
-                            },
-                            supportingContent = zusatz(o)?.takeIf { it.isNotBlank() }?.let { z -> { Text(z) } },
-                            trailingContent = if (aktiv) {
-                                { Icon(Icons.Filled.Check, contentDescription = "Ausgewählt", tint = MaterialTheme.colorScheme.primary) }
-                            } else {
-                                null
-                            },
-                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            modifier = Modifier.clickable { onWahl(o) },
-                        )
+                    if (oben.isNotEmpty()) {
+                        item(key = "__haeufig") { AuswahlUeberschrift("Häufig") }
+                        items(oben, key = { "h|$it" }) { o -> AuswahlEintrag(o, o == gewaehlt, zusatz(o)) { onWahl(o) } }
+                        item(key = "__alle") { AuswahlUeberschrift("Alle") }
                     }
+                    items(gefiltert, key = { it }) { o -> AuswahlEintrag(o, o == gewaehlt, zusatz(o)) { onWahl(o) } }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
@@ -304,6 +302,35 @@ fun ListenAuswahlDialog(
             runCatching { fokus.requestFocus() }
         }
     }
+}
+
+@Composable
+private fun AuswahlUeberschrift(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(start = 24.dp, top = 12.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
+}
+
+@Composable
+private fun AuswahlEintrag(o: String, aktiv: Boolean, zusatz: String?, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = {
+            Text(o, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (aktiv) FontWeight.SemiBold else null)
+        },
+        supportingContent = zusatz?.takeIf { it.isNotBlank() }?.let { z -> { Text(z) } },
+        trailingContent = if (aktiv) {
+            { Icon(Icons.Filled.Check, contentDescription = "Ausgewählt", tint = MaterialTheme.colorScheme.primary) }
+        } else {
+            null
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

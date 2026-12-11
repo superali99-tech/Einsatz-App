@@ -160,6 +160,19 @@ object Auswahl {
     val QUALIFIKATION = listOf("Sanitäter", "Rettungssanitäter", "Notfallsanitäter", "Arzt")
 }
 
+/** Gelöschter Einsatz: bleibt [PAPIERKORB_TAGE] Tage im Papierkorb und lässt sich zurückholen. */
+data class Geloescht(val einsatz: Einsatz, val geloescht: Long)
+
+/** So lange bleiben gelöschte Einsätze im Papierkorb. */
+const val PAPIERKORB_TAGE = 30
+
+/**
+ * Vorlage für häufige Einsätze (z. B. „Sanitätsdienst Sportplatz“). [werte] enthält nur, was eine
+ * Vorlage ausfüllen darf: Alarmierung, Einsatzart, Sonderrechte, Fahrzeuge, Ort, Besatzung,
+ * Transport, Krankenhaus, RTH und Stichwort – nichts zum Patienten, keine Zeiten, Adresse oder Notiz.
+ */
+data class Vorlage(val id: String = neueId(), val name: String, val werte: Einsatz)
+
 /** Gesamter Datenbestand der App. */
 data class AppDaten(
     val einsaetze: List<Einsatz> = emptyList(),
@@ -168,6 +181,9 @@ data class AppDaten(
     val stichworte: List<Stichwort> = emptyList(),
     /** Bereitschaftsdienste (persönlich – werden nicht mit Einladungen geteilt). */
     val dienste: List<Dienst> = emptyList(),
+    val vorlagen: List<Vorlage> = emptyList(),
+    /** Nur in der App-Datei, nicht in Backups. */
+    val papierkorb: List<Geloescht> = emptyList(),
 ) {
     fun liste(typ: ListenTyp): List<String> = listen[typ].orEmpty()
 

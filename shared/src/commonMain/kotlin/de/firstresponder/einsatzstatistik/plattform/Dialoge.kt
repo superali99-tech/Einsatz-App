@@ -98,3 +98,7 @@ expect fun rememberKalenderErlaubnis(): Erlaubnis
  */
 @Composable
 expect fun rememberSicherungsDateiWaehlen(gewaehlt: (ziel: String, name: String) -> Unit): (() -> Unit)?
+
+/** Der Bildschirm bleibt an, solange dieses Element angezeigt wird (Einsatz-Cockpit). */
+@Composable
+expect fun BildschirmWachHalten()

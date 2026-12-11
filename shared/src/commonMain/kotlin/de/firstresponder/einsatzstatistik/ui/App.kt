@@ -37,12 +37,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +65,9 @@ import de.firstresponder.einsatzstatistik.ImportVorschau
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.logik.EinsatzFilter
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
+import de.firstresponder.einsatzstatistik.plattform.rememberTeilen
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.launch
 import de.firstresponder.einsatzstatistik.logik.zeitpunktDeutsch
@@ -81,9 +86,21 @@ fun EinsatzApp(vm: AppViewModel) {
     var bereich by rememberSaveable { mutableStateOf(Bereich.EINSAETZE) }
 
     LaunchedEffect(vm) {
-        vm.meldungen.collect { text ->
-            snackbar.currentSnackbarData?.dismiss()
-            launch { snackbar.showSnackbar(text, withDismissAction = true) }
+        launch {
+            vm.meldungen.collect { text ->
+                snackbar.currentSnackbarData?.dismiss()
+                launch { snackbar.showSnackbar(text, withDismissAction = true) }
+            }
+        }
+        // Meldungen mit Knopf („Einsatz gelöscht · Rückgängig“) bleiben etwas länger stehen.
+        launch {
+            vm.aktionsMeldungen.collect { m ->
+                snackbar.currentSnackbarData?.dismiss()
+                launch {
+                    val ergebnis = snackbar.showSnackbar(m.text, actionLabel = m.knopf, withDismissAction = true, duration = SnackbarDuration.Long)
+                    if (ergebnis == SnackbarResult.ActionPerformed) m.aktion()
+                }
+            }
         }
     }
 
@@ -151,6 +168,9 @@ fun EinsatzApp(vm: AppViewModel) {
                 onAbbrechen = vm::einladungVerwerfen,
             )
         }
+        vm.passwortAbfrage?.let { a ->
+            PasswortAbfrageDialog(a, vm.arbeitet, onOk = vm::passwortEingeben, onAbbrechen = vm::passwortAbbrechen)
+        }
         vm.importVorschau?.let { v ->
             ImportDialog(
                 vorschau = v,
@@ -178,7 +198,17 @@ private fun HauptBereich(
 
     val entwurf = vm.entwurf
     val editorZeigen = entwurf != null && vm.editorSichtbar
+    val cockpitZeigen = editorZeigen && vm.cockpitOffen
     val diensteZeigen = vm.dienstSeiteOffen
+    val papierkorbZeigen = vm.papierkorbOffen
+    val checkZeigen = vm.datenCheckOffen
+    var rueckblickJahr by rememberSaveable { mutableStateOf<Int?>(null) }
+    val rueckblickZeigen = rueckblickJahr != null
+    val letztesRueckblickJahr = remember { IntArray(1) }
+    rueckblickJahr?.let { letztesRueckblickJahr[0] = it }
+    // Was über den Bereichen liegt, verdeckt sie auch für Bildschirmleser.
+    val ueberBereichen = editorZeigen || diensteZeigen || papierkorbZeigen || checkZeigen || rueckblickZeigen
+    val teilen = rememberTeilen { vm.meldung(it) }
     // Während das Formular hinausgleitet, ist der Entwurf schon weg – dann den letzten Stand zeigen.
     val letzterEntwurf = remember { arrayOfNulls<Einsatz>(1) }
     if (entwurf != null) letzterEntwurf[0] = entwurf
@@ -188,7 +218,7 @@ private fun HauptBereich(
             bereich = bereich,
             onBereich = onBereich,
             mehrPunkt = vm.update != null,
-            modifier = if (editorZeigen || diensteZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (ueberBereichen) Modifier.clearAndSetSemantics { } else Modifier,
         ) { b ->
             when (b) {
                 Bereich.EINSAETZE -> EinsaetzeScreen(
@@ -200,10 +230,28 @@ private fun HauptBereich(
                     einsatzBeendet = entwurf != null && entwurf.ende.isNotBlank(),
                     kopf = { EinsaetzeKopf(vm, daten) },
                     onDienste = vm::dienstSeiteOeffnen,
+                    filter = vm.listenFilter,
+                    onFilter = vm::listenFilterSetzen,
+                    sortierung = vm.sortierung,
+                    onSortierung = vm::sortierungSetzen,
+                    onKopieren = vm::einsatzKopieren,
+                    onLoeschen = vm::einsaetzeLoeschen,
+                    onTeilen = { ids -> vm.einsaetzeTeilen(ids)?.let(teilen) },
+                    onAlarmText = { vm.alarmTextOeffnen() },
+                    vorlagen = daten.vorlagen,
+                    onVorlage = vm::neuerEinsatzMitVorlage,
+                    onPapierkorb = vm::papierkorbOeffnen,
                 )
                 Bereich.STATISTIK -> {
                     var berichtOffen by rememberSaveable { mutableStateOf(false) }
-                    StatistikScreen(daten, onBericht = { berichtOffen = true }, onDienste = vm::dienstSeiteOeffnen)
+                    StatistikScreen(
+                        daten,
+                        onBericht = { berichtOffen = true },
+                        onDienste = vm::dienstSeiteOeffnen,
+                        filter = vm.statistikFilter,
+                        onFilter = vm::statistikFilterSetzen,
+                        onRueckblick = { rueckblickJahr = it },
+                    )
                     BerichtWahl(vm, daten, berichtOffen) { berichtOffen = false }
                 }
                 Bereich.STAMMDATEN -> StammdatenScreen(vm, daten, snackbar)
@@ -215,18 +263,73 @@ private fun HauptBereich(
             visible = diensteZeigen,
             enter = seiteRein(),
             exit = seiteRaus(),
-            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (editorZeigen || papierkorbZeigen || checkZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             DiensteSeite(vm, daten, snackbar, onZurueck = vm::dienstSeiteSchliessen)
+        }
+        // Jahresrückblick zum Durchwischen (aus der Statistik).
+        AnimatedVisibility(
+            visible = rueckblickZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            Jahresrueckblick(daten, letztesRueckblickJahr[0], vm.konto?.name, onZurueck = { rueckblickJahr = null })
+        }
+        // Papierkorb und Daten-Check (aus „Mehr“ oder der Einsatzliste).
+        AnimatedVisibility(
+            visible = papierkorbZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen || checkZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            PapierkorbSeite(vm, daten, snackbar, onZurueck = vm::papierkorbSchliessen)
+        }
+        AnimatedVisibility(
+            visible = checkZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            DatenCheckSeite(
+                vm,
+                daten,
+                snackbar,
+                onZurueck = vm::datenCheckSchliessen,
+                onUnvollstaendigeZeigen = {
+                    vm.listenFilterSetzen(EinsatzFilter(nurUnvollstaendig = true))
+                    vm.datenCheckSchliessen()
+                    onBereich(Bereich.EINSAETZE)
+                },
+            )
         }
         // Einsatz-Editor: wie jede Seite ruhig ein- und ausblenden.
         AnimatedVisibility(
             visible = editorZeigen,
             enter = seiteRein(),
             exit = seiteRaus(),
+            modifier = if (cockpitZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             val e = vm.entwurf ?: letzterEntwurf[0]
             if (e != null) EinsatzEditor(vm, daten, e, snackbar)
+        }
+        // Einsatz-Cockpit: große Knöpfe über dem Formular, solange der Einsatz läuft.
+        AnimatedVisibility(
+            visible = cockpitZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+        ) {
+            val e = vm.entwurf ?: letzterEntwurf[0]
+            if (e != null) {
+                ZurueckTaste { vm.cockpitSchliessen() }
+                EinsatzCockpit(
+                    e = e,
+                    gps = vm.entwurfGps,
+                    onAktion = vm::cockpitAktion,
+                    onZuruecknehmen = vm::cockpitZuruecknehmen,
+                    onSchliessen = vm::cockpitSchliessen,
+                )
+            }
         }
     }
 
@@ -260,6 +363,17 @@ private fun HauptBereich(
         NeuigkeitenDialog(vm.versionName, vm::neuigkeitenGesehen, erlauben)
     }
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
+    vm.alarmTextDialog?.let { text ->
+        key(text) {
+            AlarmTextDialog(
+                vorbelegt = text,
+                einsatzOffen = vm.entwurf != null,
+                erkennen = vm::alarmTextErkennen,
+                onUebernehmen = vm::alarmTextUebernehmen,
+                onAbbrechen = vm::alarmTextSchliessen,
+            )
+        }
+    }
 }
 
 /** Laufender Einsatz, laufender Dienst und Update-Hinweis über der Einsatzliste. */
@@ -397,7 +511,15 @@ private fun ImportDialog(vorschau: ImportVorschau, aktuell: AppDaten, onOk: () -
                 vorschau.neuePersonen > 0 || vorschau.neueStichworte > 0 || vorschau.neueDienste.isNotEmpty()
             AlertDialog(
                 onDismissRequest = onAbbrechen,
-                title = { Text("Excel-Datei übernehmen?") },
+                title = {
+                    Text(
+                        when {
+                            vorschau.von == null -> "Excel-Datei übernehmen?"
+                            vorschau.von.isBlank() -> "Einsätze übernehmen?"
+                            else -> "Einsätze von ${vorschau.von} übernehmen?"
+                        },
+                    )
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ZahlZeile(vorschau.neueEinsaetze.size, "neue Einsätze", "neuer Einsatz", hervorheben = true)

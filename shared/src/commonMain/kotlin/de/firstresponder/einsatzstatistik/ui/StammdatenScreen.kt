@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -95,6 +96,10 @@ fun StammdatenScreen(
     var offen by rememberSaveable { mutableStateOf(startSeite) }
     val schluessel = offen
     val typ = schluessel?.let { ListenTyp.ausSchluessel(it) }
+    if (schluessel == "vorlagen") {
+        VorlagenSeite(vm, daten, snackbar) { offen = null }
+        return
+    }
     if (schluessel == "besatzung" || schluessel == "stichworte" || typ != null) {
         ZurueckTaste { offen = null }
         when {
@@ -140,6 +145,12 @@ fun StammdatenScreen(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Eintrag(Icons.Filled.LocalOffer, "Stichwortkatalog", "${daten.stichworte.size} Einsatzstichwörter") { offen = "stichworte" }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Eintrag(
+                    Icons.Filled.Bookmarks,
+                    "Vorlagen",
+                    if (daten.vorlagen.isEmpty()) "Häufige Einsätze mit einem Tipp ausfüllen" else "${daten.vorlagen.size} Vorlagen für häufige Einsätze",
+                ) { offen = "vorlagen" }
             }
             Text(
                 "Neue Orte, Krankenhäuser, Personen und Stichwörter lassen sich auch direkt bei der Auswahl im Einsatz anlegen. " +

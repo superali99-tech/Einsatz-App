@@ -196,10 +196,13 @@ object Schalter {
     const val KALENDER_NAME = "kalender_name"
     const val KALENDER_EINTRAEGE = "kalender_eintraege"
 
+    /** Aus dem Backup-Passwort abgeleiteter Schlüssel (nie das Passwort selbst). */
+    const val BACKUP_SCHLUESSEL = "backup_schluessel"
+
     /** Was „Konto und alle Daten löschen“ zurücksetzt. */
     val ALLE = listOf(
         BESATZUNG_MERKEN, ERINNERUNG, SPERRE, SPERRE_MINUTEN, GPS, ALARM, ALARM_APPS, ALARM_WOERTER,
         ALARM_KANDIDATEN, ALARM_ZULETZT, SICHERUNG, SICHERUNG_ZIEL, SICHERUNG_ZIEL_NAME, SICHERUNG_ZULETZT,
-        SICHERUNG_FEHLER, KALENDER, KALENDER_ID, KALENDER_NAME, KALENDER_EINTRAEGE,
+        SICHERUNG_FEHLER, KALENDER, KALENDER_ID, KALENDER_NAME, KALENDER_EINTRAEGE, BACKUP_SCHLUESSEL,
     )
 }

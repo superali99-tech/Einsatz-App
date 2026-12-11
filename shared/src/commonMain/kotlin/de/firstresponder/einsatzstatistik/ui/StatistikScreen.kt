@@ -2,6 +2,7 @@ package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,11 +14,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Groups
@@ -27,13 +30,17 @@ import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WorkHistory
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -62,7 +69,12 @@ import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.logik.Auswertung
 import de.firstresponder.einsatzstatistik.logik.Bestwert
 import de.firstresponder.einsatzstatistik.logik.DienstAuswertung
+import de.firstresponder.einsatzstatistik.logik.EinsatzFilter
+import de.firstresponder.einsatzstatistik.logik.Vorjahresvergleich
+import de.firstresponder.einsatzstatistik.logik.monatNummer
 import de.firstresponder.einsatzstatistik.logik.bestwerte
+import de.firstresponder.einsatzstatistik.logik.gefiltert
+import de.firstresponder.einsatzstatistik.logik.vorjahresvergleich
 import de.firstresponder.einsatzstatistik.logik.dauerText
 import de.firstresponder.einsatzstatistik.logik.dienstAuswertung
 import de.firstresponder.einsatzstatistik.logik.stundenText
@@ -86,6 +98,15 @@ private val BEREICHE = listOf(
     "Besatzung", "Krankenhäuser", "Luftrettung", "Stichwörter",
 )
 
+/** Alles, was die Statistik anzeigt – auf einmal berechnet (bei vielen Einsätzen im Hintergrund). */
+private class StatistikStand(
+    val a: Auswertung,
+    val best: List<Bestwert>,
+    val dienste: DienstAuswertung,
+    val vergleich: Zeitvergleich,
+    val vorjahr: Vorjahresvergleich,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatistikScreen(
@@ -95,20 +116,32 @@ fun StatistikScreen(
     onBericht: (() -> Unit)? = null,
     /** „Dienste & Stunden“ öffnen. */
     onDienste: (() -> Unit)? = null,
+    /** Filter nach Fahrzeug, Einsatzart, Stichwort … (aus dem ViewModel, bleibt beim Bereichswechsel). */
+    filter: EinsatzFilter = EinsatzFilter(),
+    onFilter: ((EinsatzFilter) -> Unit)? = null,
+    /** Jahresrückblick für das Jahr öffnen. */
+    onRueckblick: ((Int) -> Unit)? = null,
 ) {
     var gewaehltesJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     var bereich by rememberSaveable { mutableIntStateOf(startBereich) }
+    var filterOffen by rememberSaveable { mutableStateOf(false) }
     val jahre = remember(daten.einsaetze) { daten.einsaetze.mapNotNull { it.jahr() }.distinct().sortedDescending() }
     val jahr = gewaehltesJahr?.takeIf { it in jahre }
-    val gefiltert = remember(daten.einsaetze, jahr) {
-        if (jahr == null) daten.einsaetze else daten.einsaetze.filter { it.jahr() == jahr }
-    }
-    val a = remember(gefiltert, daten) { Statistik.auswerten(gefiltert, daten) }
     val heute = heutigesDatum()
-    val vergleich = remember(daten.einsaetze, heute) { Statistik.zeitvergleich(daten.einsaetze, heute) }
+    val stand = rememberBerechnung(listOf(daten, filter, jahr, heute), daten.einsaetze.size > HINTERGRUND_AB) {
+        val basis = daten.einsaetze.gefiltert(filter)
+        val imJahr = if (jahr == null) basis else basis.filter { it.jahr() == jahr }
+        StatistikStand(
+            a = Statistik.auswerten(imJahr, daten),
+            best = bestwerte(imJahr),
+            dienste = dienstAuswertung(daten, jahr),
+            vergleich = Statistik.zeitvergleich(basis, heute),
+            vorjahr = vorjahresvergleich(basis, jahr ?: heute.year, heute),
+        )
+    }
     val zeitraum = if (jahr == null) "alle Jahre" else "Jahr $jahr"
-    val best = remember(gefiltert) { bestwerte(gefiltert) }
-    val dienste = remember(daten.dienste, daten.einsaetze, jahr) { dienstAuswertung(daten, jahr) }
+    // Jahresrückblick: gewähltes Jahr, sonst dieses Jahr (oder das letzte mit Einsätzen).
+    val rueckblickJahr = jahr ?: jahre.firstOrNull()
 
     Scaffold(
         topBar = {
@@ -117,13 +150,23 @@ fun StatistikScreen(
                     Column {
                         Text("Statistik", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Automatisch aus allen Einsätzen · $zeitraum",
+                            if (filter.aktiv) "Gefiltert · $zeitraum" else "Automatisch aus allen Einsätzen · $zeitraum",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
                 actions = {
+                    if (onFilter != null && daten.einsaetze.isNotEmpty()) {
+                        IconButton(onClick = { filterOffen = true }) {
+                            BadgedBox(badge = { if (filter.anzahl > 0) Badge { Text(filter.anzahl.toString()) } }) {
+                                Icon(
+                                    Icons.Filled.FilterList,
+                                    contentDescription = if (filter.anzahl > 0) "Statistik filtern, ${filter.anzahl} gesetzt" else "Statistik filtern",
+                                )
+                            }
+                        }
+                    }
                     if (onBericht != null && daten.einsaetze.isNotEmpty()) {
                         IconButton(onClick = onBericht) {
                             Icon(Icons.Filled.PictureAsPdf, contentDescription = "Bericht als PDF")
@@ -149,6 +192,9 @@ fun StatistikScreen(
                     FilterChip(selected = jahr == j, onClick = { gewaehltesJahr = j }, label = { Text(j.toString()) })
                 }
             }
+            if (onFilter != null && filter.aktiv) {
+                FilterChipsLeiste(filter, heute, onFilter, Modifier.padding(top = 4.dp))
+            }
             PrimaryScrollableTabRow(selectedTabIndex = bereich, edgePadding = 12.dp) {
                 BEREICHE.forEachIndexed { i, titel ->
                     Tab(selected = bereich == i, onClick = { bereich = i }, text = { Text(titel) })
@@ -161,6 +207,12 @@ fun StatistikScreen(
                 label = "Statistikbereich",
                 modifier = Modifier.fillMaxSize().clipToBounds(),
             ) { b ->
+            val s = stand
+            if (s == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                return@AnimatedContent
+            }
+            val a = s.a
             LazyColumn(
                 state = rememberLazyListState(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
@@ -170,18 +222,22 @@ fun StatistikScreen(
                 if (a.anzahl == 0 && b != 2) {
                     item {
                         HinweisKarte(
-                            if (daten.einsaetze.isEmpty()) {
-                                "Noch keine Einsätze erfasst. Die Statistiken füllen sich automatisch, sobald Einsätze gespeichert werden."
-                            } else {
-                                "Für diesen Zeitraum sind keine Einsätze erfasst."
+                            when {
+                                daten.einsaetze.isEmpty() ->
+                                    "Noch keine Einsätze erfasst. Die Statistiken füllen sich automatisch, sobald Einsätze gespeichert werden."
+                                filter.aktiv -> "Kein Einsatz passt zum Filter in diesem Zeitraum."
+                                else -> "Für diesen Zeitraum sind keine Einsätze erfasst."
                             },
                         )
                     }
                 }
                 when (b) {
-                    0 -> uebersicht(a, zeitraum, best, dienste, jahr, onDienste)
+                    0 -> uebersicht(
+                        a, zeitraum, s.best, s.dienste, jahr, onDienste, s.vorjahr,
+                        rueckblick = if (onRueckblick != null && rueckblickJahr != null) ({ onRueckblick(rueckblickJahr) } to rueckblickJahr) else null,
+                    )
                     1 -> zeit(a)
-                    2 -> monateUndJahre(vergleich, heute)
+                    2 -> monateUndJahre(s.vergleich, heute)
                     3 -> einsatzarten(a)
                     4 -> orteUndFahrzeuge(a)
                     5 -> besatzung(a)
@@ -192,6 +248,18 @@ fun StatistikScreen(
             }
             }
         }
+    }
+    if (filterOffen && onFilter != null) {
+        FilterBlatt(
+            einsaetze = daten.einsaetze,
+            filter = filter,
+            heute = heute,
+            onFilter = onFilter,
+            onSchliessen = { filterOffen = false },
+            titel = "Statistik filtern",
+            mitZeitraum = false,
+            mitZustand = false,
+        )
     }
 }
 
@@ -236,7 +304,13 @@ private fun LazyListScope.uebersicht(
     dienste: DienstAuswertung,
     jahr: Int?,
     onDienste: (() -> Unit)?,
+    vorjahr: Vorjahresvergleich,
+    /** Öffnen und Jahr des Jahresrückblicks. */
+    rueckblick: Pair<() -> Unit, Int>?,
 ) {
+    if (rueckblick != null) {
+        item { RueckblickEinstieg(rueckblick.second, rueckblick.first) }
+    }
     item {
         AbschnittKarte("Kennzahlen", icon = Icons.Filled.BarChart) {
             HeroZahl("Einsätze gesamt", a.anzahl.toString(), zeitraum)
@@ -265,6 +339,17 @@ private fun LazyListScope.uebersicht(
                 ),
                 gewichte = listOf(1.2f, 1.3f),
             )
+        }
+    }
+    val ersterWert = vorjahr.werte.first()
+    if ((ersterWert.jetzt ?: 0.0) > 0 || (ersterWert.vorher ?: 0.0) > 0) {
+        item {
+            AbschnittKarte(
+                "Vergleich zum Vorjahr",
+                icon = Icons.AutoMirrored.Filled.CompareArrows,
+                untertitel = vorjahr.stichtag?.let { "Gleicher Zeitraum: 1. Januar bis ${it.day}. ${MONATE[it.monatNummer - 1]}" }
+                    ?: "${vorjahr.jahr} gegen ${vorjahr.jahr - 1}",
+            ) { VorjahrInhalt(vorjahr) }
         }
     }
     if (best.isNotEmpty()) {
@@ -336,6 +421,13 @@ private fun LazyListScope.uebersicht(
 // ============================================================================ Zeitstatistik
 
 private fun LazyListScope.zeit(a: Auswertung) {
+    item {
+        AbschnittKarte(
+            "Einsatz-Uhr",
+            icon = Icons.Filled.Schedule,
+            untertitel = "Alarme je Stunde im Kreis · Wochentage wählbar",
+        ) { EinsatzUhr(a.matrix) }
+    }
     item {
         AbschnittKarte("Wochentage", icon = Icons.Filled.CalendarMonth, untertitel = "Einsätze je Wochentag") {
             SaeulenDiagramm(

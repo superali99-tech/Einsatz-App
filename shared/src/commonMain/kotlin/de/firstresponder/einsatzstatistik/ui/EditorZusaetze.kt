@@ -140,7 +140,7 @@ internal fun GpsHinweis(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (fertig && gps != null) {
+            if (fertig) {
                 if (gps.ort.isNotBlank()) GpsZeile("Ort laut GPS: ${gps.ort}")
                 if (gps.adresse.isNotBlank()) GpsZeile("Adresse laut GPS: ${gps.adresse}")
                 val kmNeu = gpsKilometer(gps.meter)

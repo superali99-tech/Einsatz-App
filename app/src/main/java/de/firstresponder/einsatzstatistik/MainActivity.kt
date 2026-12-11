@@ -23,6 +23,9 @@ import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
 
 private const val SCHNELL_PRAEFIX = "de.firstresponder.einsatzstatistik.SCHNELL_"
 
+/** Längster Alarmtext, der per „Teilen“ übernommen wird (genug für jede Alarmmeldung). */
+private const val ALARMTEXT_HOECHSTENS_ZEICHEN = 4000
+
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels {
         viewModelFactory { initializer { AppViewModel(AndroidPlattform(application)) } }
@@ -48,7 +51,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             ausBenachrichtigung(intent)
             schnellaktionAusIntent(intent)
-            dateiAusIntent(intent)
+            if (!textAusIntent(intent)) dateiAusIntent(intent)
             vm.neuigkeitenPruefen()
         }
         setContent {
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = stil, navigationBarStyle = stil)
                 onDispose { }
             }
-            EinsatzTheme(dunkel = dunkel) {
+            EinsatzTheme(dunkel = dunkel, akzent = vm.akzent, schrift = vm.schrift) {
                 EinsatzApp(vm)
             }
         }
@@ -77,7 +80,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         ausBenachrichtigung(intent)
         schnellaktionAusIntent(intent)
-        dateiAusIntent(intent)
+        if (!textAusIntent(intent)) dateiAusIntent(intent)
     }
 
     /** Hat die App selbst eine andere App geöffnet (Datei wählen, Teilen, Link)? */
@@ -126,6 +129,19 @@ class MainActivity : ComponentActivity() {
             vm.schnellaktion(SCHNELL_BEARBEITEN + einsatz)
             intent.removeExtra(Erinnerung.EXTRA_EINSATZ)
         }
+    }
+
+    /**
+     * Alarmtext, der per „Teilen“ an die App geschickt wurde (z. B. aus der Alarm-App oder einer SMS):
+     * öffnet „Alarmtext einfügen“ mit dem Text. Der Text selbst wird nicht gespeichert.
+     */
+    private fun textAusIntent(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/plain") != true) return false
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) return false
+        vm.alarmTextOeffnen(text.take(ALARMTEXT_HOECHSTENS_ZEICHEN))
+        intent.action = null
+        return true
     }
 
     /** Einladung, Backup oder Excel-Datei, die mit der App geöffnet oder an sie geteilt wurde. */

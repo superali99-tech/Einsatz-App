@@ -37,6 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Edit
@@ -46,10 +48,8 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -345,7 +345,7 @@ private fun Registrieren(vm: AppViewModel, snackbar: SnackbarHostState, vorbeleg
         FehlerText(fehler)
         if (!codeDa) {
             Button(onClick = { senden() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Icon(Icons.Filled.Send, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Code senden")
             }
@@ -414,7 +414,7 @@ private fun Anmelden(vm: AppViewModel, snackbar: SnackbarHostState, vorbelegt: K
         }
         if (!codeDa) {
             Button(onClick = { senden() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Icon(Icons.Filled.Send, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Code senden")
             }
@@ -573,7 +573,7 @@ fun ListeWaehlenScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 StartKarte(
-                    Icons.Filled.NoteAdd,
+                    Icons.AutoMirrored.Filled.NoteAdd,
                     "Eigene, leere Liste",
                     "Du trägst deine Fahrzeuge, Orte, Krankenhäuser und Kollegen selbst ein – ganz alleine.",
                 ) { vm.listeStarten(ListenStart.LEER) }
@@ -897,7 +897,7 @@ fun KollegenKarte(vm: AppViewModel, daten: AppDaten) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Filled.Send, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Einladung senden")
         }

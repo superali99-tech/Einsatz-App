@@ -5,6 +5,34 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.6.0",
+        listOf(
+            "Einsatz-Cockpit: Beim laufenden Einsatz große Knöpfe für Status 3, Status 4 und Einsatzende, " +
+                "dazu die Zeit seit dem Alarm. Der Bildschirm bleibt an.",
+            "Alarmtext einfügen: Alarm-Nachricht kopieren und in der Einsatzliste unter ⋮ einfügen – Stichwort, " +
+                "Alarmierung, Einsatznummer und Alarmzeit werden erkannt. Auf Android geht es auch über „Teilen“.",
+            "Vorlagen für Einsätze, die oft gleich sind (z. B. Sanitätsdienst): im Formular unter ⋮ speichern, " +
+                "in der Liste unter ⋮ „Neuer Einsatz aus Vorlage“.",
+            "In den Auswahllisten stehen deine häufigsten Fahrzeuge, Orte und Stichwörter ganz oben.",
+            "Statistik: Jahresrückblick zum Durchwischen, Einsatz-Uhr (wann am Tag die Einsätze kommen), " +
+                "Vergleich zum Vorjahr im gleichen Zeitraum und ein Filter nach Fahrzeug, Einsatzart, Stichwort, " +
+                "Ort und Alarmierung.",
+            "Papierkorb: Gelöschte Einsätze lassen sich 30 Tage lang zurückholen – direkt nach dem Löschen " +
+                "auch mit „Rückgängig“.",
+            "Backup mit Passwort: Backups werden auf Wunsch verschlüsselt (AES-256).",
+            "Daten-Check unter „Mehr“: findet doppelte Einsätze, unlogische Zeiten, fehlende Angaben und " +
+                "unterschiedliche Schreibweisen und behebt sie mit einem Tipp.",
+            "Einsätze an die Besatzung schicken: Wer mitgefahren ist, übernimmt sie mit einem Tipp. " +
+                "Adresse und Notiz bleiben auf deinem Handy.",
+            "Einsatzliste: Filter und Sortierung, nach rechts wischen zum Kopieren, nach links zum Löschen, " +
+                "lange drücken für mehrere auf einmal.",
+            "Farbe und Schriftgröße wählst du unter „Mehr → Darstellung“. Und alles ist schneller, " +
+                "auch mit Tausenden Einsätzen.",
+            "Die Datenschutzerklärung erklärt jetzt auch Papierkorb, Vorlagen, Backup mit Passwort, Alarmtext " +
+                "und das Teilen von Einsätzen.",
+        ),
+    ),
+    Neuigkeit(
         "1.5.0",
         listOf(
             "Schnellstart: App-Symbol gedrückt halten für „Neuer Einsatz“, „Status 3“, „Status 4“ oder " +

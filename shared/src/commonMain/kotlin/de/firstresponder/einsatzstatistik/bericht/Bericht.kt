@@ -16,7 +16,7 @@ import de.firstresponder.einsatzstatistik.logik.gesamtMin
 import de.firstresponder.einsatzstatistik.logik.jahr
 import de.firstresponder.einsatzstatistik.logik.monat
 import de.firstresponder.einsatzstatistik.logik.prozentDeutsch
-import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.logik.nachZeit
 import de.firstresponder.einsatzstatistik.logik.stundenText
 import de.firstresponder.einsatzstatistik.logik.umfasst
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
@@ -62,7 +62,7 @@ object Bericht {
 
     fun erstellen(daten: AppDaten, zeitraum: BerichtZeitraum, name: String, heute: LocalDate): ByteArray {
         val einsaetze = daten.einsaetze.filter { it.nummer.isNotBlank() && zeitraum.umfasst(it) }
-            .sortedBy { it.sortierSchluessel() }
+            .nachZeit()
         val a = Statistik.auswerten(einsaetze, daten)
         val dok = PdfDokument()
         val l = Layout(dok)

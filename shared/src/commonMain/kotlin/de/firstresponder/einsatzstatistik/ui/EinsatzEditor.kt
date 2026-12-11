@@ -20,6 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import de.firstresponder.einsatzstatistik.logik.haeufigste
+import de.firstresponder.einsatzstatistik.plattform.rememberTeilen
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -112,6 +122,8 @@ private class Auswahlziel(
     val neuText: ((String) -> String)? = null,
     val onNeu: ((String) -> Unit)? = null,
     val sucheFokus: Boolean = false,
+    /** Meistbenutzte Einträge (oben unter „Häufig“). */
+    val haeufig: List<String> = emptyList(),
 )
 
 private class Zeitziel(val titel: String, val wert: String, val setzen: (String) -> Unit)
@@ -133,6 +145,10 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
     }
     val standort = rememberStandortErlaubnis()
     var verwerfenNeuFragen by remember { mutableStateOf(false) }
+    var menueOffen by remember { mutableStateOf(false) }
+    var vorlageSpeichernOffen by remember { mutableStateOf(false) }
+    var vorlageWaehlenOffen by remember { mutableStateOf(false) }
+    val teilen = rememberTeilen { vm.meldung(it) }
 
     // ------------------------------------------------------------ Benachrichtigung erlauben
     val erlaubnis = rememberBenachrichtigungsErlaubnis()
@@ -203,6 +219,7 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                 auswahl = null
             },
             sucheFokus = daten.liste(typ).size > 15,
+            haeufig = haeufigste(daten.einsaetze) { typ.werte(it) },
         )
     }
 
@@ -221,6 +238,7 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                 auswahl = null
                 if (fehler == null) qualiFuer = vorhanden
             },
+            haeufig = haeufigste(daten.einsaetze, n = 6) { it.personen },
         )
     }
 
@@ -258,6 +276,40 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                     TextButton(onClick = { speichern() }) {
                         Text("Speichern", fontWeight = FontWeight.SemiBold)
                     }
+                    Box {
+                        IconButton(onClick = { menueOffen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Weitere Aktionen") }
+                        DropdownMenu(expanded = menueOffen, onDismissRequest = { menueOffen = false }) {
+                            if (vm.entwurfLaeuft && e.ende.isBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("Cockpit (große Knöpfe)") },
+                                    leadingIcon = { Icon(Icons.Filled.Speed, contentDescription = null) },
+                                    onClick = { menueOffen = false; vm.cockpitOeffnen() },
+                                )
+                            }
+                            if (daten.vorlagen.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Vorlage einsetzen …") },
+                                    leadingIcon = { Icon(Icons.Filled.ContentPaste, contentDescription = null) },
+                                    onClick = { menueOffen = false; vorlageWaehlenOffen = true },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Als Vorlage speichern …") },
+                                leadingIcon = { Icon(Icons.Filled.BookmarkAdd, contentDescription = null) },
+                                onClick = { menueOffen = false; vorlageSpeichernOffen = true },
+                            )
+                            if (!vm.entwurfIstNeu) {
+                                DropdownMenuItem(
+                                    text = { Text("An Besatzung senden") },
+                                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                    onClick = {
+                                        menueOffen = false
+                                        vm.einsaetzeTeilen(listOf(e.id))?.let(teilen)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
@@ -281,6 +333,12 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                         Text("Nicht gespeicherter Einsatz wurde wiederhergestellt.", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+            }
+            if (vm.entwurfLaeuft && e.ende.isBlank()) {
+                CockpitKnopf(onClick = vm::cockpitOeffnen)
+            }
+            if (vm.entwurfIstNeu && daten.vorlagen.isNotEmpty()) {
+                VorlagenLeiste(daten.vorlagen, onWahl = vm::vorlageAnwenden)
             }
             // Was noch fehlt – bei gespeicherten Einsätzen (z. B. nach einer Erinnerung) und nach dem Einsatzende.
             val fehlt = remember(e) { e.fehlendeAngaben() }
@@ -333,6 +391,7 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                                 auswahl = null
                             },
                             sucheFokus = true,
+                            haeufig = haeufigste(daten.einsaetze) { listOf(it.stichwort) },
                         )
                     },
                 )
@@ -528,6 +587,27 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
             neuAnlegenText = a.neuText,
             onNeu = a.onNeu,
             sucheFokussieren = a.sucheFokus,
+            haeufig = a.haeufig,
+        )
+    }
+    if (vorlageSpeichernOffen) {
+        TextEingabeDialog(
+            titel = "Als Vorlage speichern",
+            label = "Name der Vorlage, z. B. „Sanitätsdienst Sportplatz“",
+            initial = listOf(e.stichwort, e.ort).filter { it.isNotBlank() }.joinToString(" · "),
+            onOk = { name ->
+                val fehler = vm.vorlageSpeichern(name)
+                if (fehler == null) vorlageSpeichernOffen = false
+                fehler
+            },
+            onAbbrechen = { vorlageSpeichernOffen = false },
+        )
+    }
+    if (vorlageWaehlenOffen) {
+        VorlageWaehlenDialog(
+            vorlagen = daten.vorlagen,
+            onWahl = { id -> vorlageWaehlenOffen = false; vm.vorlageAnwenden(id) },
+            onAbbrechen = { vorlageWaehlenOffen = false },
         )
     }
     zeitZiel?.let { z ->
@@ -578,7 +658,7 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
     if (loeschenFragen) {
         BestaetigenDialog(
             titel = "Einsatz löschen?",
-            text = "Einsatz ${e.nummer} vom ${datumDeutsch(e.datum)} wird endgültig gelöscht.",
+            text = "Einsatz ${e.nummer} vom ${datumDeutsch(e.datum)} kommt in den Papierkorb und lässt sich dort 30 Tage lang zurückholen.",
             bestaetigen = "Löschen",
             gefaehrlich = true,
             onOk = { loeschenFragen = false; vm.einsatzLoeschen(e.id) },

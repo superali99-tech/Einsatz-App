@@ -209,3 +209,11 @@ actual fun rememberBenachrichtigungsErlaubnis(): BenachrichtigungsErlaubnis {
 /** Das iPhone hat keine Zurück-Taste; jede Seite hat ihren eigenen Zurück-Pfeil. */
 @Composable
 actual fun ZurueckTaste(aktiv: Boolean, aktion: () -> Unit) = Unit
+
+@Composable
+actual fun BildschirmWachHalten() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        UIApplication.sharedApplication.idleTimerDisabled = true
+        onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
+    }
+}

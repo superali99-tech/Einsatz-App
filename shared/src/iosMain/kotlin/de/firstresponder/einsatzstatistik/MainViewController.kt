@@ -103,7 +103,7 @@ private class Huelle : UIViewController(nibName = null, bundle = null) {
             dunkel = d
             if (darstellung != vm.darstellung) darstellung = vm.darstellung
         }
-        EinsatzTheme(dunkel = d) {
+        EinsatzTheme(dunkel = d, akzent = vm.akzent, schrift = vm.schrift) {
             EinsatzApp(vm)
         }
     }

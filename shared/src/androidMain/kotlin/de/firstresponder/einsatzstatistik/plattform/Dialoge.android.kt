@@ -400,3 +400,12 @@ private fun dateiName(ctx: Context, uri: Uri): String? = runCatching {
         if (c.moveToFirst()) c.getString(0) else null
     }
 }.getOrNull()
+
+@Composable
+actual fun BildschirmWachHalten() {
+    val ansicht = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(ansicht) {
+        ansicht.keepScreenOn = true
+        onDispose { ansicht.keepScreenOn = false }
+    }
+}

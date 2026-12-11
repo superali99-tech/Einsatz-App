@@ -34,9 +34,14 @@ import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.GpsStand
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.data.Geloescht
 import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.Rechtliches
 import de.firstresponder.einsatzstatistik.data.Speicher
+import de.firstresponder.einsatzstatistik.data.Vorlage
+import de.firstresponder.einsatzstatistik.logik.EinsatzFilter
+import de.firstresponder.einsatzstatistik.logik.Sortierung
+import de.firstresponder.einsatzstatistik.logik.vorlagenWerte
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
 import de.firstresponder.einsatzstatistik.plattform.Plattform
@@ -44,18 +49,23 @@ import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
 import de.firstresponder.einsatzstatistik.ui.Bereich
+import de.firstresponder.einsatzstatistik.ui.DatenCheckSeite
 import de.firstresponder.einsatzstatistik.ui.DiensteSeite
 import de.firstresponder.einsatzstatistik.ui.EinsaetzeScreen
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
+import de.firstresponder.einsatzstatistik.ui.EinsatzCockpit
 import de.firstresponder.einsatzstatistik.ui.EinsatzEditor
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
+import de.firstresponder.einsatzstatistik.ui.Jahresrueckblick
 import de.firstresponder.einsatzstatistik.ui.LadeBildschirm
 import de.firstresponder.einsatzstatistik.ui.ListeWaehlenScreen
 import de.firstresponder.einsatzstatistik.ui.MehrScreen
 import de.firstresponder.einsatzstatistik.ui.NeuigkeitenInhalt
+import de.firstresponder.einsatzstatistik.ui.PapierkorbSeite
 import de.firstresponder.einsatzstatistik.ui.RechtsSeiteAnzeige
 import de.firstresponder.einsatzstatistik.ui.StammdatenScreen
 import de.firstresponder.einsatzstatistik.ui.StatistikScreen
+import de.firstresponder.einsatzstatistik.ui.VorlagenSeite
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.Dispatchers
@@ -294,7 +304,7 @@ class BildschirmTest {
     fun mehr() {
         updateGefunden()
         val vm = vm()
-        seiten("mehr", 9) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
+        seiten("mehr", 11) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
     }
 
     @Test
@@ -399,6 +409,81 @@ class BildschirmTest {
     @Composable
     private fun Geruest(bereich: Bereich, mehrPunkt: Boolean = false, inhalt: @Composable () -> Unit) {
         AppGeruest(bereich = bereich, onBereich = {}, mehrPunkt = mehrPunkt) { inhalt() }
+    }
+
+    // ------------------------------------------------------------------ Neu in 1.6.0
+
+    @Test
+    fun listeMitFilter() {
+        paparazzi.snapshot("v16_liste_filter") {
+            Rahmen {
+                Geruest(Bereich.EINSAETZE) {
+                    EinsaetzeScreen(
+                        daten, {}, {}, SnackbarHostState(),
+                        filter = EinsatzFilter(ort = Beispieldaten.ORTE[0], einsatzart = "Internistisch"),
+                        onFilter = {},
+                        sortierung = Sortierung.DAUER,
+                        onSortierung = {},
+                        onKopieren = {},
+                        onLoeschen = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun statistikNeu() {
+        seiten("v16_statistik", 3) { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = 0, onFilter = {}, onRueckblick = {}) } }
+        seiten("v16_einsatz_uhr", 2) { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = 1, onFilter = {}) } }
+        paparazzi.snapshot("v16_statistik_gefiltert") {
+            Rahmen(dunkel = false) {
+                Geruest(Bereich.STATISTIK) {
+                    StatistikScreen(daten, filter = EinsatzFilter(einsatzart = "Internistisch"), onFilter = {}, onRueckblick = {})
+                }
+            }
+        }
+        paparazzi.snapshot("v16_rueckblick") { Rahmen { Jahresrueckblick(daten, 2026, Beispieldaten.BESATZUNG[0].name) {} } }
+    }
+
+    @Test
+    fun cockpit() {
+        paparazzi.snapshot("v16_cockpit") { Rahmen { EinsatzCockpit(laufenderEinsatz(), GpsStand(meter = 3_400.0), {}, {}, {}) } }
+        paparazzi.snapshot("v16_cockpit_hell") { Rahmen(dunkel = false) { EinsatzCockpit(laufenderEinsatz(), null, {}, {}, {}) } }
+    }
+
+    @Test
+    fun datenPflege() {
+        val tag = 24L * 60 * 60 * 1000
+        val jetzt = System.currentTimeMillis()
+        val letzter = daten.einsaetze.last()
+        val d = daten.copy(
+            einsaetze = daten.einsaetze +
+                letzter.copy(id = "doppelt", stichwort = "") +
+                daten.einsaetze[daten.einsaetze.size - 2].let { it.copy(ort = it.ort.lowercase()) }.copy(id = "klein") +
+                letzter.copy(id = "fremd", nummer = "999", datum = "2026-11-30", ort = "Neudorf"),
+            papierkorb = daten.einsaetze.take(3).mapIndexed { i, e -> Geloescht(e, jetzt - i * 13 * tag) },
+            vorlagen = listOf(
+                Vorlage(
+                    name = "Sanitätsdienst Sportplatz",
+                    werte = vorlagenWerte(
+                        Einsatz(
+                            einsatzart = "Traumatologisch",
+                            ort = Beispieldaten.ORTE[1],
+                            eigenesFahrzeug = letzter.eigenesFahrzeug,
+                            person1 = Beispieldaten.BESATZUNG[0].name,
+                            person2 = Beispieldaten.BESATZUNG[1].name,
+                            stichwort = "Sturz",
+                        ),
+                    ),
+                ),
+                Vorlage(name = "Nachtdienst", werte = vorlagenWerte(Einsatz(eigenesFahrzeug = letzter.eigenesFahrzeug, alarmierung = "ILS"))),
+            ),
+        )
+        val vm = geladenesVm(d = d)
+        paparazzi.snapshot("v16_papierkorb") { Rahmen { PapierkorbSeite(vm, d, SnackbarHostState()) {} } }
+        seiten("v16_daten_check", 2) { DatenCheckSeite(vm, d, SnackbarHostState(), {}, {}) }
+        paparazzi.snapshot("v16_vorlagen") { Rahmen(dunkel = false) { VorlagenSeite(vm, d, SnackbarHostState()) {} } }
     }
 
     @Test

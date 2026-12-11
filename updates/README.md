@@ -1,6 +1,6 @@
 # Einsatz-App – neueste Version
 
-**Android:** [Einsatz-App-1.5.0.apk](Einsatz-App-1.5.0.apk) – Version 1.5.0
+**Android:** [Einsatz-App-1.6.0.apk](Einsatz-App-1.6.0.apk) – Version 1.6.0
 
 Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw file“) und die Datei antippen. Wer die App schon hat, muss nichts tun: Sie aktualisiert sich selbst.
 
@@ -8,16 +8,19 @@ Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw fil
 
 Am Computer herunterladen und mit Sideloadly auf das iPhone bringen (Anleitung im [README](https://github.com/superali99-tech/Einsatz-App#installation-auf-dem-iphone-ohne-apple-entwicklerkonto)).
 
-## Neu in Version 1.5.0
+## Neu in Version 1.6.0
 
-- Schnellstart: App-Symbol gedrückt halten für „Neuer Einsatz“, „Status 3“, „Status 4“ oder „Einsatzende“. Auf Android gibt es dazu ein Widget für den Startbildschirm.
-- GPS: Kilometer & Ort – das Handy misst die Anfahrt von Status 3 bis Status 4 und trägt Kilometer und Ort ein.
-- App-Sperre mit Fingerabdruck oder Face ID.
-- Android: Alarm-App koppeln – ein Alarm von DIVERA 24/7 oder Alamos legt sofort einen Einsatz mit Alarmzeit und Stichwort an.
-- Dienste & Stunden: Bereitschaftsdienste eintragen und Stunden je Monat und Jahr sehen. Fahrzeug und Besatzung kommen automatisch in neue Einsätze.
-- Bericht als PDF für einen Monat oder ein Jahr, automatische Sicherung und Einsätze im Kalender.
-- Notiz zum Einsatz, Erinnerung bei fehlenden Angaben und Bestwerte in der Statistik.
-- Excel-Import: Einsätze, die schon da sind, werden übersprungen.
-- Die neuen Handy-Funktionen schaltest du unter „Mehr“ ein. Die Datenschutzerklärung ist dazu ergänzt – bitte einmal bestätigen.
+- Einsatz-Cockpit: Beim laufenden Einsatz große Knöpfe für Status 3, Status 4 und Einsatzende, dazu die Zeit seit dem Alarm. Der Bildschirm bleibt an.
+- Alarmtext einfügen: Alarm-Nachricht kopieren und in der Einsatzliste unter ⋮ einfügen – Stichwort, Alarmierung, Einsatznummer und Alarmzeit werden erkannt. Auf Android geht es auch über „Teilen“.
+- Vorlagen für Einsätze, die oft gleich sind (z. B. Sanitätsdienst): im Formular unter ⋮ speichern, in der Liste unter ⋮ „Neuer Einsatz aus Vorlage“.
+- In den Auswahllisten stehen deine häufigsten Fahrzeuge, Orte und Stichwörter ganz oben.
+- Statistik: Jahresrückblick zum Durchwischen, Einsatz-Uhr (wann am Tag die Einsätze kommen), Vergleich zum Vorjahr im gleichen Zeitraum und ein Filter nach Fahrzeug, Einsatzart, Stichwort, Ort und Alarmierung.
+- Papierkorb: Gelöschte Einsätze lassen sich 30 Tage lang zurückholen – direkt nach dem Löschen auch mit „Rückgängig“.
+- Backup mit Passwort: Backups werden auf Wunsch verschlüsselt (AES-256).
+- Daten-Check unter „Mehr“: findet doppelte Einsätze, unlogische Zeiten, fehlende Angaben und unterschiedliche Schreibweisen und behebt sie mit einem Tipp.
+- Einsätze an die Besatzung schicken: Wer mitgefahren ist, übernimmt sie mit einem Tipp. Adresse und Notiz bleiben auf deinem Handy.
+- Einsatzliste: Filter und Sortierung, nach rechts wischen zum Kopieren, nach links zum Löschen, lange drücken für mehrere auf einmal.
+- Farbe und Schriftgröße wählst du unter „Mehr → Darstellung“. Und alles ist schneller, auch mit Tausenden Einsätzen.
+- Die Datenschutzerklärung erklärt jetzt auch Papierkorb, Vorlagen, Backup mit Passwort, Alarmtext und das Teilen von Einsätzen.
 
 Die Datei `neueste.json` lesen die Apps bei der Update-Suche. Deine Einsatzdaten bleiben bei jedem Update erhalten.

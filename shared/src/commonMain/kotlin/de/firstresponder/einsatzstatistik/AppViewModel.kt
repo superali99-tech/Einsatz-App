@@ -11,6 +11,7 @@ import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einladung
 import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.EinsatzPaket
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.data.GpsStand
 import de.firstresponder.einsatzstatistik.data.JsonFormat
@@ -28,7 +29,28 @@ import de.firstresponder.einsatzstatistik.data.gleichWie
 import de.firstresponder.einsatzstatistik.excel.ExcelExport
 import de.firstresponder.einsatzstatistik.excel.ExcelImport
 import de.firstresponder.einsatzstatistik.excel.ImportPaket
+import de.firstresponder.einsatzstatistik.logik.AlarmErkennung
 import de.firstresponder.einsatzstatistik.logik.EinsatzAktion
+import de.firstresponder.einsatzstatistik.logik.EinsatzFilter
+import de.firstresponder.einsatzstatistik.logik.Sortierung
+import de.firstresponder.einsatzstatistik.logik.alarmErkennen
+import de.firstresponder.einsatzstatistik.logik.anwenden
+import de.firstresponder.einsatzstatistik.logik.datenPruefen
+import de.firstresponder.einsatzstatistik.logik.datumDeutsch
+import de.firstresponder.einsatzstatistik.logik.doppelteIds
+import de.firstresponder.einsatzstatistik.logik.einsatzSchluessel
+import de.firstresponder.einsatzstatistik.logik.inPapierkorb
+import de.firstresponder.einsatzstatistik.logik.kopieVon
+import de.firstresponder.einsatzstatistik.logik.papierkorbAufraeumen
+import de.firstresponder.einsatzstatistik.logik.plusTage
+import de.firstresponder.einsatzstatistik.logik.schreibweisenAngleichen
+import de.firstresponder.einsatzstatistik.logik.unbekannteAufnehmen
+import de.firstresponder.einsatzstatistik.logik.vorlageAus
+import de.firstresponder.einsatzstatistik.logik.vorlageLeer
+import de.firstresponder.einsatzstatistik.logik.zeitAus
+import de.firstresponder.einsatzstatistik.logik.zurueckholen
+import de.firstresponder.einsatzstatistik.sicherheit.FalschesPasswort
+import de.firstresponder.einsatzstatistik.sicherheit.Verschluesselung
 import de.firstresponder.einsatzstatistik.logik.SICHERUNG_DATEI
 import de.firstresponder.einsatzstatistik.logik.aktionAnwenden
 import de.firstresponder.einsatzstatistik.logik.alsIso
@@ -56,7 +78,7 @@ import de.firstresponder.einsatzstatistik.logik.zuordnungText
 import de.firstresponder.einsatzstatistik.logik.jetztMillis
 import de.firstresponder.einsatzstatistik.logik.jetztZeit
 import de.firstresponder.einsatzstatistik.logik.naechsteEinsatznummer
-import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.logik.nachZeit
 import de.firstresponder.einsatzstatistik.plattform.AlarmApp
 import de.firstresponder.einsatzstatistik.plattform.Ausgabe
 import de.firstresponder.einsatzstatistik.plattform.Eingabe
@@ -65,6 +87,7 @@ import de.firstresponder.einsatzstatistik.plattform.Plattform
 import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.plattform.Sperre
 import de.firstresponder.einsatzstatistik.plattform.TeilDatei
+import de.firstresponder.einsatzstatistik.plattform.Teilen
 import de.firstresponder.einsatzstatistik.plattform.ganzzahl
 import de.firstresponder.einsatzstatistik.plattform.setzen
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
@@ -83,6 +106,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 enum class Darstellung(val schluessel: String, val titel: String) {
     DUNKEL("dunkel", "Dunkel"),
@@ -104,9 +129,44 @@ sealed interface ImportVorschau {
         val neueStichworte: Int,
         /** Dienste aus der Datei, die es hier noch nicht gibt (gleicher Beginn = vorhanden). */
         val neueDienste: List<Dienst> = emptyList(),
+        /** Einsätze von Kollegen statt Excel-Datei: wer sie geschickt hat. */
+        val von: String? = null,
     ) : ImportVorschau
 
     data class Backup(val daten: AppDaten, val zeitpunkt: Long?) : ImportVorschau
+}
+
+/** Meldung mit Knopf, z. B. „Einsatz gelöscht · Rückgängig“. */
+class AktionsMeldung(val text: String, val knopf: String, val aktion: () -> Unit)
+
+/** Eine verschlüsselte Datei wartet auf ihr Passwort. */
+data class PasswortAbfrage(val text: String, val fehler: String? = null)
+
+/** Akzentfarbe der App (nur die Hauptfarbe ändert sich). */
+enum class Akzent(val schluessel: String, val titel: String) {
+    TUERKIS("tuerkis", "Türkis"),
+    ROT("rot", "Rot"),
+    BLAU("blau", "Blau"),
+    GRUEN("gruen", "Grün"),
+    ORANGE("orange", "Orange"),
+    LILA("lila", "Lila"),
+    ;
+
+    companion object {
+        fun aus(s: String): Akzent = entries.firstOrNull { it.schluessel == s } ?: TUERKIS
+    }
+}
+
+/** Schriftgröße in der App, zusätzlich zur Einstellung des Handys. */
+enum class Schriftgroesse(val schluessel: String, val titel: String, val faktor: Float) {
+    NORMAL("normal", "Normal", 1f),
+    GROSS("gross", "Groß", 1.15f),
+    SEHR_GROSS("sehr_gross", "Sehr groß", 1.3f),
+    ;
+
+    companion object {
+        fun aus(s: String): Schriftgroesse = entries.firstOrNull { it.schluessel == s } ?: NORMAL
+    }
 }
 
 /** Womit eine neue Liste beginnt. */
@@ -196,6 +256,15 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     fun meldung(text: String) {
         _meldungen.tryEmit(text)
+    }
+
+    private val _aktionsMeldungen = MutableSharedFlow<AktionsMeldung>(extraBufferCapacity = 4)
+
+    /** Meldungen mit Knopf (z. B. „Rückgängig“) – die Oberfläche zeigt sie etwas länger. */
+    val aktionsMeldungen: SharedFlow<AktionsMeldung> = _aktionsMeldungen
+
+    private fun meldung(text: String, knopf: String, aktion: () -> Unit) {
+        _aktionsMeldungen.tryEmit(AktionsMeldung(text, knopf, aktion))
     }
 
     fun darstellungSetzen(d: Darstellung) {
@@ -362,6 +431,17 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         ladeFehler = null
         stillWarten?.cancel()
         darstellung = Darstellung.DUNKEL
+        akzent = Akzent.TUERKIS
+        schrift = Schriftgroesse.NORMAL
+        sortierung = Sortierung.NEUESTE
+        listenFilter = EinsatzFilter()
+        statistikFilter = EinsatzFilter()
+        backupPasswortAn = false
+        passwortAbfrage = null
+        alarmTextDialog = null
+        cockpitOffen = false
+        papierkorbOffen = false
+        datenCheckOffen = false
         rechtsSeite = null
         meldung("Alle Daten wurden von diesem Handy gelöscht")
     }
@@ -956,18 +1036,63 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     fun entwurfSchliessen() {
         editorSichtbar = false
+        cockpitOffen = false
         entwurfStart = null
         entwurfWiederhergestellt = false
         ablage.setzen(null)
     }
 
-    fun einsatzLoeschen(id: String) {
-        val e = _daten.value.einsaetze.firstOrNull { it.id == id }
-        aendern { d -> d.copy(einsaetze = d.einsaetze.filterNot { it.id == id }) }
-        if (entwurf?.id == id) entwurfSchliessen()
-        plattform.erinnerungEntfernen(id)
-        kalenderEintragEntfernen(id)
-        if (e != null) meldung("Einsatz ${e.nummer} gelöscht")
+    fun einsatzLoeschen(id: String) = einsaetzeLoeschen(setOf(id))
+
+    /** Löschen heißt: in den Papierkorb (30 Tage) – mit „Rückgängig“ gleich in der Meldung. */
+    fun einsaetzeLoeschen(ids: Set<String>) {
+        val weg = _daten.value.einsaetze.filter { it.id in ids }
+        if (weg.isEmpty()) return
+        val jetzt = jetztMillis()
+        aendern { d -> d.inPapierkorb(ids, jetzt).papierkorbAufraeumen(jetzt) }
+        if (entwurf?.id in ids) entwurfSchliessen()
+        weg.forEach {
+            plattform.erinnerungEntfernen(it.id)
+            kalenderEintragEntfernen(it.id)
+        }
+        val text = if (weg.size == 1) "Einsatz ${weg[0].nummer} gelöscht" else "${weg.size} Einsätze gelöscht"
+        meldung(text, "Rückgängig") { zurueckholen(weg.map { it.id }.toSet()) }
+    }
+
+    /** Aus dem Papierkorb zurück – samt Erinnerung und Kalendereintrag. */
+    fun zurueckholen(ids: Set<String>) {
+        val vorher = _daten.value.einsaetze.map { it.id }.toHashSet()
+        aendern { it.zurueckholen(ids) }
+        val zurueck = _daten.value.einsaetze.filter { it.id in ids && it.id !in vorher }
+        zurueck.forEach { nachDemSpeichern(it) }
+        when (zurueck.size) {
+            0 -> Unit
+            1 -> meldung("Einsatz ${zurueck[0].nummer} ist wieder da")
+            else -> meldung("${zurueck.size} Einsätze sind wieder da")
+        }
+    }
+
+    /** Seite „Papierkorb“ offen? */
+    var papierkorbOffen by mutableStateOf(false)
+        private set
+
+    fun papierkorbOeffnen() {
+        aendern { it.papierkorbAufraeumen(jetztMillis()) }
+        papierkorbOffen = true
+    }
+
+    fun papierkorbSchliessen() {
+        papierkorbOffen = false
+    }
+
+    fun endgueltigLoeschen(id: String) {
+        aendern { d -> d.copy(papierkorb = d.papierkorb.filterNot { it.einsatz.id == id }) }
+    }
+
+    fun papierkorbLeeren() {
+        val n = _daten.value.papierkorb.size
+        aendern { it.copy(papierkorb = emptyList()) }
+        if (n > 0) meldung(if (n == 1) "1 Einsatz endgültig gelöscht" else "$n Einsätze endgültig gelöscht")
     }
 
     // ------------------------------------------------------------ Schnellstart (Widget, App-Symbol)
@@ -1021,6 +1146,288 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         entwurfWiederhergestellt = false
         ablage.setzen(Entwurf(e, neu = true, laufend = true))
         editorSichtbar = true
+        cockpitOffen = true
+    }
+
+    // ------------------------------------------------------------ Einsatz-Cockpit
+
+    /** Großer Bildschirm für den laufenden Einsatz: Status-Knöpfe, Uhr seit Alarm, GPS-Kilometer. */
+    var cockpitOffen by mutableStateOf(false)
+        private set
+
+    fun cockpitOeffnen() {
+        if (entwurfLaeuft) cockpitOffen = true
+    }
+
+    fun cockpitSchliessen() {
+        cockpitOffen = false
+    }
+
+    /** Status 3, Status 4 oder Ende mit der aktuellen Uhrzeit. Nach „Ende“ geht es im Formular weiter. */
+    fun cockpitAktion(a: EinsatzAktion) {
+        val z = ablage.zustand ?: return
+        val neu = aktionAnwenden(z, a, jetztZeit())
+        if (neu != z) ablage.setzen(neu)
+        if (a == EinsatzAktion.ENDE) {
+            cockpitOffen = false
+            editorSichtbar = true
+            meldung("Einsatzende ${neu.einsatz.ende} – jetzt noch die übrigen Angaben eintragen")
+        }
+    }
+
+    /** Vertippt: die Zeit wieder leeren (nur solange der Einsatz läuft). */
+    fun cockpitZuruecknehmen(a: EinsatzAktion) {
+        val z = ablage.zustand ?: return
+        if (!z.laufend) return
+        val e = z.einsatz
+        val neu = when (a) {
+            EinsatzAktion.STATUS3 -> e.copy(status3 = "")
+            EinsatzAktion.STATUS4 -> e.copy(status4 = "")
+            EinsatzAktion.ENDE -> e.copy(ende = "")
+        }
+        if (neu != e) ablage.setzen(z.copy(einsatz = neu))
+    }
+
+    // ------------------------------------------------------------ Alarmtext einfügen
+
+    /** Dialog „Alarmtext einfügen“: null = zu, sonst der vorbelegte Text (z. B. aus „Teilen“). */
+    var alarmTextDialog by mutableStateOf<String?>(null)
+        private set
+
+    fun alarmTextOeffnen(text: String = "") {
+        alarmTextDialog = text
+    }
+
+    fun alarmTextSchliessen() {
+        alarmTextDialog = null
+    }
+
+    /** Was im Text erkannt wird – nur Werte aus den eigenen Listen. */
+    fun alarmTextErkennen(text: String): AlarmErkennung {
+        val d = _daten.value
+        return alarmErkennen(text, d.liste(ListenTyp.ALARMIERUNG), d.stichworte.map { it.stichwort })
+    }
+
+    /**
+     * Startet aus dem Alarmtext einen laufenden Einsatz mit Nummer, Stichwort, Alarmierung und – wenn im
+     * Text eine Uhrzeit der letzten drei Stunden steht – dieser Alarmzeit. Ist schon ein Einsatz offen,
+     * werden nur dessen leere Felder ergänzt. Der Text selbst wird nicht gespeichert.
+     */
+    fun alarmTextUebernehmen(text: String) {
+        alarmTextDialog = null
+        val erkannt = alarmTextErkennen(text)
+        val offen = ablage.zustand
+        if (offen != null) {
+            var e = offen.einsatz
+            if (e.alarmierung.isBlank() && erkannt.alarmierung != null) e = e.copy(alarmierung = erkannt.alarmierung)
+            if (e.stichwort.isBlank() && erkannt.stichwort != null) e = e.copy(stichwort = erkannt.stichwort)
+            if (erkannt.nummer != null && offen.neu && _daten.value.einsaetze.none { it.nummer.trim() == erkannt.nummer }) {
+                e = e.copy(nummer = erkannt.nummer)
+            }
+            ablage.setzen(offen.copy(einsatz = e))
+            editorSichtbar = true
+        } else {
+            val jetzt = jetztLokal()
+            var start = jetzt
+            erkannt.zeit?.let { zeitAus(it) }?.let { t ->
+                val vorMin = (jetzt.hour * 60 + jetzt.minute - (t.hour * 60 + t.minute)).mod(1440)
+                if (vorMin <= ALARMTEXT_HOECHSTENS_MIN) {
+                    val tag = if (t.hour * 60 + t.minute > jetzt.hour * 60 + jetzt.minute) jetzt.date.plusTage(-1) else jetzt.date
+                    start = LocalDateTime(tag, LocalTime(t.hour, t.minute))
+                }
+            }
+            val e = einsatzJetzt(_daten.value, besatzungMerken, start, erkannt)
+            entwurfStart = e
+            entwurfWiederhergestellt = false
+            ablage.setzen(Entwurf(e, neu = true, laufend = true))
+            editorSichtbar = true
+            cockpitOffen = true
+        }
+        val teile = listOfNotNull(
+            erkannt.stichwort?.let { "Stichwort $it" },
+            erkannt.alarmierung,
+            erkannt.nummer?.let { "Nr. $it" },
+        )
+        meldung(if (teile.isEmpty()) "Im Text wurde nichts aus deinen Listen erkannt" else "Erkannt: " + teile.joinToString(" · "))
+    }
+
+    // ------------------------------------------------------------ Vorlagen
+
+    /** Speichert den offenen Einsatz als Vorlage. Gleicher Name = Vorlage wird ersetzt. Gibt einen Fehler zurück. */
+    fun vorlageSpeichern(name: String): String? {
+        val e = entwurf ?: return null
+        val n = name.trim()
+        if (n.isEmpty()) return "Bitte einen Namen eingeben"
+        if (vorlageLeer(e)) return "Erst etwas eintragen, das die Vorlage übernehmen kann – z. B. Fahrzeug, Ort oder Stichwort."
+        val alt = _daten.value.vorlagen.firstOrNull { it.name.gleichWie(n) }
+        val v = vorlageAus(e, n).let { if (alt != null) it.copy(id = alt.id) else it }
+        aendern { d -> d.copy(vorlagen = if (alt != null) d.vorlagen.map { if (it.id == alt.id) v else it } else d.vorlagen + v) }
+        meldung(if (alt != null) "Vorlage „$n“ aktualisiert" else "Vorlage „$n“ gespeichert")
+        return null
+    }
+
+    /** Füllt den offenen Einsatz mit der Vorlage. */
+    fun vorlageAnwenden(id: String) {
+        val v = _daten.value.vorlagen.firstOrNull { it.id == id } ?: return
+        val z = ablage.zustand ?: return
+        ablage.setzen(z.copy(einsatz = v.anwenden(z.einsatz)))
+        meldung("Vorlage „${v.name}“ eingesetzt")
+    }
+
+    /** Neuer Einsatz gleich mit Vorlage (aus der Einsatzliste). */
+    fun neuerEinsatzMitVorlage(id: String) {
+        if (ablage.zustand != null) {
+            editorSichtbar = true
+            return
+        }
+        neuerEinsatz()
+        val v = _daten.value.vorlagen.firstOrNull { it.id == id } ?: return
+        val z = ablage.zustand ?: return
+        val e = v.anwenden(z.einsatz)
+        entwurfStart = e
+        ablage.setzen(z.copy(einsatz = e))
+    }
+
+    fun vorlageUmbenennen(id: String, name: String): String? {
+        val n = name.trim()
+        if (n.isEmpty()) return "Bitte einen Namen eingeben"
+        if (_daten.value.vorlagen.any { it.id != id && it.name.gleichWie(n) }) return "Diesen Namen gibt es schon"
+        aendern { d -> d.copy(vorlagen = d.vorlagen.map { if (it.id == id) it.copy(name = n) else it }) }
+        return null
+    }
+
+    fun vorlageLoeschen(id: String) {
+        val v = _daten.value.vorlagen.firstOrNull { it.id == id } ?: return
+        val stelle = _daten.value.vorlagen.indexOf(v)
+        aendern { d -> d.copy(vorlagen = d.vorlagen.filterNot { it.id == id }) }
+        meldung("Vorlage „${v.name}“ gelöscht", "Rückgängig") {
+            aendern { d ->
+                if (d.vorlagen.any { it.id == v.id }) d
+                else d.copy(vorlagen = d.vorlagen.toMutableList().apply { add(stelle.coerceAtMost(size), v) })
+            }
+        }
+    }
+
+    /** Neuer Einsatz mit den Angaben eines vorhandenen (Datum heute, neue Nummer, ohne Zeiten). */
+    fun einsatzKopieren(id: String) {
+        if (ablage.zustand != null) {
+            laufendHinweis = true
+            return
+        }
+        val vorbild = _daten.value.einsaetze.firstOrNull { it.id == id } ?: return
+        val e = kopieVon(vorbild, _daten.value, heute())
+        entwurfStart = e
+        entwurfWiederhergestellt = false
+        ablage.setzen(Entwurf(e, neu = true))
+        editorSichtbar = true
+    }
+
+    // ------------------------------------------------------------ Einsätze an die Besatzung
+
+    /** Teilen-Inhalt für die gewählten Einsätze (ohne Adresse und Notiz). */
+    fun einsaetzeTeilen(ids: Collection<String>): Teilen? {
+        val d = _daten.value
+        val menge = ids.toHashSet()
+        val liste = d.einsaetze.filter { it.id in menge }.nachZeit()
+        if (liste.isEmpty()) return null
+        val inhalt = EinsatzPaket.schreiben(konto?.name.orEmpty(), liste, d)
+        val text = if (liste.size == 1) {
+            val e = liste[0]
+            "Einsatz ${e.nummer.trim()} vom ${datumDeutsch(e.datum)}" + (e.stichwort.trim().ifEmpty { null }?.let { " ($it)" } ?: "") +
+                " – die Datei mit der Einsatz-App öffnen, dann ist er mit einem Tipp übernommen."
+        } else {
+            "${liste.size} Einsätze – die Datei mit der Einsatz-App öffnen, dann sind sie mit einem Tipp übernommen."
+        }
+        return Teilen(
+            betreff = if (liste.size == 1) "Einsatz ${liste[0].nummer.trim()}" else "${liste.size} Einsätze",
+            text = text + " Adresse und Notizen sind nicht dabei.",
+            dateien = listOf(TeilDatei(EinsatzPaket.dateiname(liste), "application/json", inhalt.encodeToByteArray())),
+        )
+    }
+
+    // ------------------------------------------------------------ Liste: Filter und Sortierung
+
+    var listenFilter by mutableStateOf(EinsatzFilter())
+        private set
+    var sortierung by mutableStateOf(Sortierung.aus(prefs.text(P_SORTIERUNG, "")))
+        private set
+
+    fun listenFilterSetzen(f: EinsatzFilter) {
+        listenFilter = f
+    }
+
+    fun sortierungSetzen(s: Sortierung) {
+        sortierung = s
+        prefs.setzen(P_SORTIERUNG to s.name)
+    }
+
+    /** Filter der Statistik (zusätzlich zum gewählten Jahr). */
+    var statistikFilter by mutableStateOf(EinsatzFilter())
+        private set
+
+    fun statistikFilterSetzen(f: EinsatzFilter) {
+        statistikFilter = f
+    }
+
+    // ------------------------------------------------------------ Daten-Check
+
+    var datenCheckOffen by mutableStateOf(false)
+        private set
+
+    fun datenCheckOeffnen() {
+        datenCheckOffen = true
+    }
+
+    fun datenCheckSchliessen() {
+        datenCheckOffen = false
+    }
+
+    /** Doppelte Einsätze in den Papierkorb – der vollständigste jeder Gruppe bleibt. */
+    fun doppelteEntfernen() {
+        val ids = datenPruefen(_daten.value, heute()).doppelteIds()
+        if (ids.isNotEmpty()) einsaetzeLoeschen(ids)
+    }
+
+    fun schreibweisenAngleichen() {
+        val p = datenPruefen(_daten.value, heute())
+        if (p.schreibweisen.isEmpty()) return
+        val vorher = _daten.value
+        aendern { it.schreibweisenAngleichen(p.schreibweisen) }
+        val n = p.schreibweisen.sumOf { it.anzahl }
+        meldung(if (n == 1) "1 Eintrag angeglichen" else "$n Einträge angeglichen", "Rückgängig") {
+            aendern { d -> d.copy(einsaetze = vorherFuer(d.einsaetze, vorher.einsaetze)) }
+        }
+    }
+
+    fun unbekannteAufnehmen() {
+        val p = datenPruefen(_daten.value, heute())
+        if (p.unbekannt.isEmpty()) return
+        aendern { it.unbekannteAufnehmen(p.unbekannt) }
+        val n = p.unbekannt.sumOf { it.werte.size }
+        meldung(if (n == 1) "1 Eintrag in die Stammdaten aufgenommen" else "$n Einträge in die Stammdaten aufgenommen")
+    }
+
+    /** Für „Rückgängig“: die alten Fassungen der Einsätze, die es noch gibt. */
+    private fun vorherFuer(jetzt: List<Einsatz>, vorher: List<Einsatz>): List<Einsatz> {
+        val alt = vorher.associateBy { it.id }
+        return jetzt.map { alt[it.id] ?: it }
+    }
+
+    // ------------------------------------------------------------ Darstellung: Farbe und Schrift
+
+    var akzent by mutableStateOf(Akzent.aus(prefs.text(P_AKZENT, "")))
+        private set
+    var schrift by mutableStateOf(Schriftgroesse.aus(prefs.text(P_SCHRIFT, "")))
+        private set
+
+    fun akzentSetzen(a: Akzent) {
+        akzent = a
+        prefs.setzen(P_AKZENT to a.schluessel)
+    }
+
+    fun schriftSetzen(s: Schriftgroesse) {
+        schrift = s
+        prefs.setzen(P_SCHRIFT to s.schluessel)
     }
 
     // ------------------------------------------------------------ Dienste & Stunden
@@ -1343,7 +1750,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         val d = _daten.value
         val fehler = try {
             withContext(Dispatchers.IO) {
-                plattform.sicherungSchreiben(JsonFormat.schreiben(d).encodeToByteArray(), SICHERUNG_DATEI, sicherungMonatsName(heute()))
+                plattform.sicherungSchreiben(backupInhalt(d), SICHERUNG_DATEI, sicherungMonatsName(heute()))
             }
             null
         } catch (ex: CancellationException) {
@@ -1599,12 +2006,81 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     fun backupSpeichern(ausgabe: Ausgabe) = imHintergrund("Backup fehlgeschlagen") {
         val d = _daten.value
-        if (ausgabe.schreiben(JsonFormat.schreiben(d).encodeToByteArray())) {
-            meldung("Backup gespeichert (${d.einsaetze.size} Einsätze)")
+        if (ausgabe.schreiben(backupInhalt(d))) {
+            meldung("Backup gespeichert (${d.einsaetze.size} Einsätze${if (backupPasswortAn) ", mit Passwort" else ""})")
         }
     }
 
-    /** Liest eine Datei: Excel (.xlsx), Backup (.json) oder Einladung von Kollegen (.json). */
+    // ------------------------------------------------------------ Backup mit Passwort
+
+    /** Werden Backups (gespeicherte und automatische) mit Passwort verschlüsselt? */
+    var backupPasswortAn by mutableStateOf(prefs.text(Schalter.BACKUP_SCHLUESSEL, "").isNotEmpty())
+        private set
+
+    private fun backupSchluessel(): Verschluesselung.Schluessel? =
+        Verschluesselung.Schluessel.ausText(prefs.text(Schalter.BACKUP_SCHLUESSEL, ""))
+
+    /** Inhalt eines Backups: JSON – mit Passwort verschlüsselt, wenn eingeschaltet. */
+    private fun backupInhalt(d: AppDaten): ByteArray {
+        val json = JsonFormat.schreiben(d).encodeToByteArray()
+        val s = backupSchluessel() ?: return json
+        return Verschluesselung.verschluesseln(json, s).encodeToByteArray()
+    }
+
+    /** Prüft das neue Passwort; null = in Ordnung. */
+    fun passwortPruefen(passwort: String, wiederholung: String): String? = when {
+        passwort.length < Verschluesselung.MINDESTLAENGE -> "Mindestens ${Verschluesselung.MINDESTLAENGE} Zeichen"
+        passwort.isBlank() -> "Bitte ein Passwort eingeben"
+        passwort != wiederholung -> "Die beiden Passwörter sind nicht gleich"
+        else -> null
+    }
+
+    /** Schaltet Backups mit Passwort ein (oder ändert das Passwort). Gemerkt wird nur der abgeleitete Schlüssel. */
+    fun backupPasswortSetzen(passwort: String, wiederholung: String): String? {
+        passwortPruefen(passwort, wiederholung)?.let { return it }
+        val warAn = backupPasswortAn
+        imHintergrund("Passwort konnte nicht gesetzt werden") {
+            val s = Verschluesselung.schluessel(passwort)
+            withContext(Dispatchers.Main) {
+                prefs.setzen(Schalter.BACKUP_SCHLUESSEL to s.alsText())
+                backupPasswortAn = true
+                meldung(if (warAn) "Neues Backup-Passwort gilt ab jetzt" else "Backups werden ab jetzt mit Passwort verschlüsselt")
+                if (sicherungAn) sicherungJetzt(melden = false)
+            }
+        }
+        return null
+    }
+
+    fun backupPasswortAus() {
+        prefs.setzen(Schalter.BACKUP_SCHLUESSEL to null)
+        backupPasswortAn = false
+        meldung("Backups werden wieder ohne Passwort gespeichert")
+        if (sicherungAn) sicherungJetzt(melden = false)
+    }
+
+    /** Verschlüsselte Datei, die auf ihr Passwort wartet. */
+    var passwortAbfrage by mutableStateOf<PasswortAbfrage?>(null)
+        private set
+
+    fun passwortEingeben(passwort: String) {
+        val a = passwortAbfrage ?: return
+        imHintergrund("Datei konnte nicht geöffnet werden") {
+            val klar = try {
+                Verschluesselung.entschluesseln(a.text, passwort)
+            } catch (_: FalschesPasswort) {
+                withContext(Dispatchers.Main) { passwortAbfrage = a.copy(fehler = "Falsches Passwort oder beschädigte Datei") }
+                return@imHintergrund
+            }
+            withContext(Dispatchers.Main) { passwortAbfrage = null }
+            textPruefen(klar.decodeToString())
+        }
+    }
+
+    fun passwortAbbrechen() {
+        passwortAbfrage = null
+    }
+
+    /** Liest eine Datei: Excel (.xlsx), Backup (.json, auch mit Passwort), Einladung oder Einsätze von Kollegen. */
     fun dateiPruefen(eingabe: Eingabe) = imHintergrund("Datei konnte nicht gelesen werden") {
         val bytes = eingabe.lesen()
         val istZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
@@ -1616,27 +2092,61 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             return@imHintergrund
         }
         val text = bytes.decodeToString().removePrefix("\uFEFF")
+        if (Verschluesselung.istVerschluesselt(text)) {
+            val h = Verschluesselung.huelle(text)
+            // Eigene Backups dieses Handys gehen ohne Passwort auf (der Schlüssel ist gemerkt).
+            val s = backupSchluessel()
+            val klar = if (s != null && h.passt(s)) {
+                try {
+                    Verschluesselung.entschluesseln(h, s)
+                } catch (_: FalschesPasswort) {
+                    null
+                }
+            } else {
+                null
+            }
+            if (klar != null) {
+                textPruefen(klar.decodeToString())
+            } else {
+                withContext(Dispatchers.Main) { passwortAbfrage = PasswortAbfrage(text) }
+            }
+            return@imHintergrund
+        }
+        textPruefen(text)
+    }
+
+    private suspend fun textPruefen(text: String) {
         val einladung = Einladung.lesen(text)
         when {
             einladung != null -> withContext(Dispatchers.Main) { einladungVorschau = einladung }
             Einladung.istEinladung(text) -> error("Die Einladung ist beschädigt")
+            EinsatzPaket.istPaket(text) -> {
+                val paket = EinsatzPaket.lesen(text)
+                if (paket.einsaetze.isEmpty()) error("In der Datei sind keine Einsätze")
+                val von = paket.von.ifBlank { "Kollegen" }
+                val vorschau = excelVorschau(
+                    ImportPaket(paket.einsaetze, emptyMap(), paket.besatzung, emptyList(), ohneNummer = 0),
+                    herkunft = "Von $von",
+                ).copy(von = von)
+                withContext(Dispatchers.Main) { importVorschau = vorschau }
+            }
             JsonFormat.istBackup(text) -> {
                 val vorschau = ImportVorschau.Backup(JsonFormat.lesen(text), JsonFormat.exportZeitpunkt(text))
                 withContext(Dispatchers.Main) { importVorschau = vorschau }
             }
-            else -> error("Unbekanntes Dateiformat (erwartet .xlsx, Backup oder Einladung)")
+            else -> error("Unbekanntes Dateiformat (erwartet .xlsx, Backup, Einladung oder Einsätze)")
         }
     }
 
-    private fun excelVorschau(p: ImportPaket): ImportVorschau.Excel {
+    private fun excelVorschau(p: ImportPaket, herkunft: String = "Aus Excel-Import"): ImportVorschau.Excel {
         val d = _daten.value
         // Doppelt ist ein Einsatz mit gleicher Nummer am gleichen Tag – oder mit gleichem Tag und
         // gleicher Alarmzeit (falls die Nummer in einer der Dateien anders geschrieben ist).
-        val schluessel = d.einsaetze.flatMap { importSchluessel(it) }.toHashSet()
+        val schluessel = d.einsaetze.flatMap { einsatzSchluessel(it) }.toHashSet()
         val neu = mutableListOf<Einsatz>()
         var doppelt = 0
         for (e in p.einsaetze) {
-            val k = importSchluessel(e)
+            val k = einsatzSchluessel(e)
             if (k.any { it in schluessel }) {
                 doppelt++
             } else {
@@ -1656,7 +2166,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         }
         val stichworte = p.stichworte.toMutableList()
         neu.map { it.stichwort.trim() }.filter { it.isNotEmpty() }.forEach { w ->
-            if (stichworte.none { it.stichwort.gleichWie(w) }) stichworte += Stichwort(w, herkunft = "Aus Excel-Import")
+            if (stichworte.none { it.stichwort.gleichWie(w) }) stichworte += Stichwort(w, herkunft = herkunft)
         }
         val neueListen = ListenTyp.entries.sumOf { typ ->
             listen.getValue(typ).count { !d.liste(typ).enthaeltWert(it) }
@@ -1664,13 +2174,6 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         val neuePersonen = p.besatzung.count { neuP -> d.besatzung.none { it.name.gleichWie(neuP.name) } }
         val neueStichworte = stichworte.count { s -> d.stichworte.none { it.stichwort.gleichWie(s.stichwort) } }
         return ImportVorschau.Excel(p, neu, doppelt, listen, stichworte, neueListen, neuePersonen, neueStichworte, neueDienste)
-    }
-
-    private fun importSchluessel(e: Einsatz): List<String> = buildList {
-        val nummer = e.nummer.trim()
-        if (nummer.isNotEmpty()) add("n|$nummer|${e.datum}")
-        val zeit = e.alarmzeit.trim()
-        if (e.datum.isNotBlank() && zeit.isNotEmpty()) add("z|${e.datum}|$zeit")
     }
 
     fun importUebernehmen() {
@@ -1699,12 +2202,17 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
                     neu.copy(besatzung = besatzung, stichworte = stichworte, dienste = neu.dienste + v.neueDienste)
                 }
                 meldung(
-                    "${v.neueEinsaetze.size} Einsätze importiert" +
-                        (if (v.neueDienste.isNotEmpty()) ", ${v.neueDienste.size} Dienste" else ""),
+                    if (v.von != null) {
+                        (if (v.neueEinsaetze.size == 1) "1 Einsatz" else "${v.neueEinsaetze.size} Einsätze") + " von ${v.von} übernommen"
+                    } else {
+                        "${v.neueEinsaetze.size} Einsätze importiert" +
+                            (if (v.neueDienste.isNotEmpty()) ", ${v.neueDienste.size} Dienste" else "")
+                    },
                 )
             }
             is ImportVorschau.Backup -> {
-                aendern { v.daten }
+                // Der Papierkorb gehört zu diesem Handy und bleibt.
+                aendern { d -> v.daten.copy(papierkorb = d.papierkorb) }
                 meldung("Backup wiederhergestellt (${v.daten.einsaetze.size} Einsätze)")
             }
             null -> Unit
@@ -1743,6 +2251,9 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
                 speicher.laden() to ablage.laden()
             }
             _daten.value = d
+            // Was länger als 30 Tage im Papierkorb liegt, verschwindet jetzt endgültig.
+            val aufgeraeumt = d.papierkorbAufraeumen(jetztMillis())
+            if (aufgeraeumt !== d) aendern { aufgeraeumt }
             if (ersterStart && angemeldet) listeWaehlen = true
             if (e != null) {
                 entwurfStart = if (e.neu) null else d.einsaetze.firstOrNull { it.id == e.einsatz.id }
@@ -1769,10 +2280,16 @@ private const val P_GESEHEN = "neuigkeiten_gesehen"
 private const val P_KONTO = "konto"
 private const val P_ANGEMELDET = "angemeldet"
 private const val P_DARSTELLUNG = "darstellung"
+private const val P_AKZENT = "akzent"
+private const val P_SCHRIFT = "schrift"
+private const val P_SORTIERUNG = "sortierung"
+
+/** Eine Uhrzeit im Alarmtext gilt als Alarmzeit, wenn sie höchstens so lange zurückliegt. */
+private const val ALARMTEXT_HOECHSTENS_MIN = 3 * 60
 
 /** Was „Konto und alle Daten löschen“ zurücksetzt ("Was ist neu" gesehen bleibt – das ist kein Inhalt). */
 private val GELOESCHTE_EINSTELLUNGEN = listOf(
-    P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
+    P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_AKZENT, P_SCHRIFT, P_SORTIERUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
     UpdateSchluessel.STILL, UpdateSchluessel.STILL_ZEIT, UpdateSchluessel.STILL_FEHLER,
 ) + Schalter.ALLE
 

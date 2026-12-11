@@ -71,6 +71,9 @@ object Rechtliches {
                             "Sonderrechte, Geschlecht und Altersgruppe des Patienten, Fahrzeuge, Einsatzort und " +
                             "Adresse, Kilometer, Besatzung, Transport, Krankenhaus, RTH, Stichwort und deine Notiz.",
                         "• Deine Dienste: Beginn und Ende, Fahrzeug, Besatzung und Notiz.",
+                        "• Deine Vorlagen: was eine Vorlage ausfüllt, also Alarmierung, Einsatzart, Sonderrechte, " +
+                            "Fahrzeuge, Ort, Besatzung, Transport, Krankenhaus, RTH und Stichwort – nie Zeiten, " +
+                            "Adresse, Notiz oder Angaben zum Patienten.",
                         "• Deine Stammdaten: Fahrzeuge, Orte, Krankenhäuser, Stichwörter sowie Namen und " +
                             "Qualifikation der Besatzung.",
                         "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen und deine Zustimmung " +
@@ -79,6 +82,10 @@ object Rechtliches {
                             "geschützten Speicher der App, auf den andere Apps nicht zugreifen können. Sie bleiben, " +
                             "bis du sie löschst: einzelne Einsätze, „Konto und alle Daten löschen“ oder die App " +
                             "deinstallieren.",
+                        "Gelöschte Einsätze kommen zuerst in den Papierkorb der App. Dort bleiben sie " +
+                            "$PAPIERKORB_TAGE Tage auf diesem Handy, damit du sie zurückholen kannst, und werden danach " +
+                            "endgültig entfernt – sofort, wenn du sie im Papierkorb löschst, ihn leerst oder „Konto und " +
+                            "alle Daten löschen“ wählst. Der Papierkorb kommt nicht in Backups.",
                     ),
                 ),
                 RechtsAbschnitt(
@@ -95,7 +102,8 @@ object Rechtliches {
                     "4. Daten deiner Kollegen",
                     listOf(
                         "Namen in der Besatzung sind Daten anderer Menschen. Trage sie nur ein und gib sie mit " +
-                            "Einladungen oder Berichten nur weiter, wenn deine Kollegen damit einverstanden sind.",
+                            "Einladungen, Berichten oder geteilten Einsätzen nur weiter, wenn deine Kollegen damit " +
+                            "einverstanden sind.",
                     ),
                 ),
                 RechtsAbschnitt(
@@ -174,6 +182,14 @@ object Rechtliches {
                             )
                         }
                         add(
+                            "• Alarmtext einfügen: Den Text einer Alarm-Nachricht, den du selbst einfügst" +
+                                (if (ios) "" else " oder per „Teilen“ an die App schickst") +
+                                ", wertet die App nur auf dem Handy aus. Sie übernimmt daraus Einsatznummer und " +
+                                "Uhrzeit sowie – wenn sie in deinen Listen stehen – Alarmierung und Stichwort. Der Text " +
+                                "selbst wird nicht gespeichert. Die Zwischenablage liest die App nur, wenn du " +
+                                "„Aus der Zwischenablage einfügen“ tippst.",
+                        )
+                        add(
                             "• Kalender-Eintrag (aus, bis du es einschaltest): Die App trägt Einsätze als Termine in " +
                                 "den Kalender ein, den du auswählst – mit Stichwort oder Einsatzart, Ort, Uhrzeiten, " +
                                 "Einsatznummer, Fahrzeug und Alarmierung. Patientenangaben, Adresse, Notiz und " +
@@ -200,7 +216,8 @@ object Rechtliches {
                                             "einem Cloud-Speicher)"
                                     }
                                     ) +
-                                ", dazu eine Fassung je Monat. Die Datei ist nicht verschlüsselt: " +
+                                ", dazu eine Fassung je Monat. Mit „Backup mit Passwort“ ist sie verschlüsselt, sonst " +
+                                "nicht: " +
                                 (
                                     if (ios) {
                                         "Wer Zugriff auf dein Handy oder deine Sicherungen hat, kann sie lesen."
@@ -237,7 +254,18 @@ object Rechtliches {
                         "• Einladung: dein Name als Absender und deine Stammdaten (Fahrzeuge, Orte, Krankenhäuser, " +
                             "Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze oder Dienste." +
                             if (ios) "" else " Auf Wunsch wird die App-Datei mitgeschickt.",
-                        "• Excel-Export und Backup: alle Einsätze (mit Notizen), Dienste und Stammdaten (ohne dein Konto).",
+                        "• Einsätze an die Besatzung: die Einsätze, die du auswählst, mit Nummer, Datum, Uhrzeiten, " +
+                            "Alarmierung, Einsatzart, Sonderrechten, Geschlecht und Altersgruppe des Patienten, " +
+                            "Fahrzeugen, Ort, Kilometern, Besatzung mit Qualifikation, Transport, Krankenhaus, RTH und " +
+                            "Stichwort, dazu dein Name als Absender – ohne Adresse und Notiz. Wer die Datei mit der " +
+                            "Einsatz-App öffnet, kann die Einsätze in seine Liste übernehmen.",
+                        "• Excel-Export und Backup: alle Einsätze (mit Notizen), Dienste, Vorlagen und Stammdaten " +
+                            "(ohne dein Konto und ohne den Papierkorb).",
+                        "• Backup mit Passwort (aus, bis du es einschaltest): Gespeicherte Backups und die automatische " +
+                            "Sicherung werden mit AES-256 verschlüsselt; der Schlüssel wird mit PBKDF2 aus deinem " +
+                            "Passwort abgeleitet. Die App merkt sich nur diesen Schlüssel, nie das Passwort. Ohne das " +
+                            "Passwort lässt sich ein solches Backup auf einem anderen Handy nicht öffnen – auch der " +
+                            "Herausgeber kann es nicht. Der Excel-Export ist nie verschlüsselt.",
                         "• Bericht als PDF: dein Name, Kennzahlen, Diagramme, Ranglisten (auch der Besatzung), " +
                             "Bestwerte, Dienststunden und die Liste der Einsätze mit Nummer, Datum, Uhrzeit, " +
                             "Alarmierung, Einsatzart, Ort und Stichwort – ohne Adressen, Notizen und Patientenangaben.",
@@ -320,9 +348,10 @@ object Rechtliches {
                         "Weil alle Daten bei dir liegen, übst du deine Rechte direkt in der App aus:",
                         "• Auskunft und Berichtigung (Art. 15, 16 DSGVO): Einsätze, Dienste und Profil ansehen und ändern.",
                         "• Datenübertragbarkeit (Art. 20 DSGVO): Excel-Export oder Backup unter „Mehr“.",
-                        "• Löschung (Art. 17 DSGVO): einzelne Einsätze oder Dienste löschen oder unter Mehr → Dein " +
-                            "Profil „Konto und alle Daten löschen“ – oder die App deinstallieren. Sicherungsdateien " +
-                            "und Kalendertermine löschst du dort, wo sie liegen.",
+                        "• Löschung (Art. 17 DSGVO): einzelne Einsätze oder Dienste löschen (Einsätze danach auch im " +
+                            "Papierkorb) oder unter Mehr → Dein Profil „Konto und alle Daten löschen“ – oder die App " +
+                            "deinstallieren. Sicherungsdateien, geteilte Dateien und Kalendertermine löschst du dort, " +
+                            "wo sie liegen.",
                         "• Widerspruch (Art. 21 DSGVO): die automatischen Updates oder die Handy-Funktionen ausschalten.",
                         "Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren " +
                             "(Art. 77 DSGVO), zum Beispiel bei der deines Bundeslandes.",
@@ -333,7 +362,8 @@ object Rechtliches {
                     listOf(
                         "Schütze dein Handy mit einer Displaysperre. Zusätzlich kannst du unter „Mehr“ die App-Sperre " +
                             "einschalten. Der Code beim Anmelden schützt nur vor versehentlicher Nutzung – er ersetzt " +
-                            "keine Displaysperre, weil er in der App selbst angezeigt wird.",
+                            "keine Displaysperre, weil er in der App selbst angezeigt wird. Backups kannst du unter " +
+                            "„Mehr“ mit einem Passwort verschlüsseln.",
                     ),
                 ),
                 RechtsAbschnitt(

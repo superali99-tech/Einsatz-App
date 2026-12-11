@@ -12,7 +12,7 @@ data class Bestwert(val titel: String, val wert: String, val detail: String)
  * Einsatz. Fehlen die nötigen Angaben, entfällt der jeweilige Wert. Bei Gleichstand zählt der neueste.
  */
 fun bestwerte(einsaetze: List<Einsatz>): List<Bestwert> {
-    val liste = einsaetze.filter { it.nummer.isNotBlank() }.sortedByDescending { it.sortierSchluessel() }
+    val liste = einsaetze.filter { it.nummer.isNotBlank() }.nachZeit(absteigend = true)
     if (liste.isEmpty()) return emptyList()
     fun bezug(e: Einsatz) = "Einsatz ${e.nummer.trim()}" + (e.datumWert()?.let { ", ${it.alsDeutsch()}" } ?: "")
     val ergebnis = mutableListOf<Bestwert>()

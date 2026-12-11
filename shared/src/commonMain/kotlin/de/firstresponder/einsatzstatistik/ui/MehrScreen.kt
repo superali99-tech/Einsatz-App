@@ -140,8 +140,8 @@ fun MehrScreen(
                 Aktion(
                     icon = Icons.Filled.FileUpload,
                     titel = "Excel, Backup oder Einladung öffnen",
-                    text = "Die bisherige Excel-Vorlage (.xlsx), ein Backup dieser App (.json) oder die Einladung " +
-                        "eines Kollegen. Vor dem Übernehmen wird eine Vorschau gezeigt.",
+                    text = "Die bisherige Excel-Vorlage (.xlsx), ein Backup dieser App (.json), die Einladung " +
+                        "eines Kollegen oder Einsätze, die dir jemand geschickt hat. Vor dem Übernehmen wird eine Vorschau gezeigt.",
                     aktiv = !vm.arbeitet,
                 ) { importStarten() }
                 Aktion(
@@ -150,9 +150,12 @@ fun MehrScreen(
                     text = "Komplette Sicherung als Datei, z. B. in der Cloud oder auf dem PC. Damit lässt sich alles auf einem neuen Handy wiederherstellen.",
                     aktiv = !vm.arbeitet,
                 ) { backupStarten("Einsatz-App-Backup_$heute.json") }
+                BackupPasswortZeilen(vm)
             }
 
             SicherungKarte(vm)
+
+            DatenPflegeKarte(vm, daten)
 
             AuswertungKarte(vm, onBericht = { berichtOffen = true })
 
@@ -176,27 +179,7 @@ fun MehrScreen(
 
             SperreKarte(vm)
 
-            AbschnittKarte("Darstellung") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Filled.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        val alle = Darstellung.entries
-                        alle.forEachIndexed { i, d ->
-                            SegmentedButton(
-                                selected = vm.darstellung == d,
-                                onClick = { vm.darstellungSetzen(d) },
-                                shape = SegmentedButtonDefaults.itemShape(i, alle.size),
-                                label = { Text(d.titel) },
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "Dunkel entspricht den Farben der Excel-Vorlage. „System“ folgt der Einstellung des Handys.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DarstellungKarte(vm)
 
             BereichsTitel("Infos & Rechtliches")
 

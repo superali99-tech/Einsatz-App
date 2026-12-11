@@ -1,0 +1,564 @@
+package de.firstresponder.einsatzstatistik
+
+import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.data.Einsatz
+import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.data.JsonFormat
+import de.firstresponder.einsatzstatistik.data.Konto
+import de.firstresponder.einsatzstatistik.data.ListenTyp
+import de.firstresponder.einsatzstatistik.data.Person
+import de.firstresponder.einsatzstatistik.data.Rechtliches
+import de.firstresponder.einsatzstatistik.data.Speicher
+import de.firstresponder.einsatzstatistik.data.Stichwort
+import de.firstresponder.einsatzstatistik.logik.EinsatzAktion
+import de.firstresponder.einsatzstatistik.logik.Sortierung
+import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.jetztLokal
+import de.firstresponder.einsatzstatistik.logik.plusMinuten
+import de.firstresponder.einsatzstatistik.plattform.Einstellungen
+import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
+import de.firstresponder.einsatzstatistik.plattform.Plattform
+import de.firstresponder.einsatzstatistik.sicherheit.Verschluesselung
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okio.Path
+import okio.Path.Companion.toOkioPath
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Die Funktionen aus Version 1.6.0 im Zusammenspiel mit der App: Papierkorb mit „Rückgängig“,
+ * Backup mit Passwort, Einsätze an die Besatzung, Vorlagen, Kopieren, Alarmtext, Einsatz-Cockpit,
+ * Daten-Check, Sortierung und Darstellung. Alle Namen, Orte und Nummern sind ausgedacht.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class Version16ViewModelTest {
+
+    private val planer = TestCoroutineScheduler()
+    private val sammler = mutableListOf<Job>()
+
+    @Before
+    fun vorbereiten() {
+        Dispatchers.setMain(UnconfinedTestDispatcher(planer))
+    }
+
+    @After
+    fun aufraeumen() {
+        sammler.forEach { it.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    // ------------------------------------------------------------------ Papierkorb
+
+    @Test
+    fun loeschenLandetImPapierkorbUndLaesstSichZurueckholen() {
+        val a = voll("4711", "2026-11-03", id = "a")
+        val b = voll("4712", "2026-11-04", id = "b")
+        val p = geraet(stamm().copy(einsaetze = listOf(a, b)))
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+
+        vm.einsaetzeLoeschen(setOf("a"))
+        assertEquals(listOf("b"), vm.daten.value.einsaetze.map { it.id })
+        assertEquals(listOf("a"), vm.daten.value.papierkorb.map { it.einsatz.id })
+        assertTrue("a" in p.erinnerungenEntfernt)
+        val meldung = m.aktionen.last()
+        assertEquals("Einsatz 4711 gelöscht", meldung.text)
+        assertEquals("Rückgängig", meldung.knopf)
+
+        // „Rückgängig“ in der Meldung
+        meldung.aktion()
+        assertEquals(setOf("a", "b"), vm.daten.value.einsaetze.map { it.id }.toSet())
+        assertTrue(vm.daten.value.papierkorb.isEmpty())
+        assertEquals("Einsatz 4711 ist wieder da", m.texte.last())
+
+        // Mehrere auf einmal; der Papierkorb bleibt nach einem Neustart erhalten.
+        vm.einsaetzeLoeschen(setOf("a", "b"))
+        assertEquals("2 Einsätze gelöscht", m.aktionen.last().text)
+        assertTrue(vm.daten.value.einsaetze.isEmpty())
+        warten("Papierkorb gespeichert") { Speicher(p.datenOrdner).laden().papierkorb.size == 2 }
+        val neu = vm(p)
+        assertEquals(2, neu.daten.value.papierkorb.size)
+
+        // Aus dem Papierkorb zurückholen, einzeln endgültig löschen, leeren
+        neu.papierkorbOeffnen()
+        assertTrue(neu.papierkorbOffen)
+        val n = mitschreiben(neu)
+        neu.zurueckholen(setOf("b"))
+        assertEquals(listOf("b"), neu.daten.value.einsaetze.map { it.id })
+        assertEquals("Einsatz 4712 ist wieder da", n.texte.last())
+        neu.endgueltigLoeschen("a")
+        assertTrue(neu.daten.value.papierkorb.isEmpty())
+        neu.einsaetzeLoeschen(setOf("b"))
+        neu.papierkorbLeeren()
+        assertTrue(neu.daten.value.papierkorb.isEmpty())
+        assertEquals("1 Einsatz endgültig gelöscht", n.texte.last())
+        neu.papierkorbSchliessen()
+        assertFalse(neu.papierkorbOffen)
+    }
+
+    @Test
+    fun loeschenSchliesstDenOffenenEinsatz() {
+        val a = voll("4711", "2026-11-03", id = "a")
+        val vm = vm(geraet(stamm().copy(einsaetze = listOf(a))))
+        vm.bearbeiten("a")
+        assertEquals("a", vm.entwurf?.id)
+        vm.einsatzLoeschen("a")
+        assertNull(vm.entwurf)
+        assertFalse(vm.editorSichtbar)
+    }
+
+    // ------------------------------------------------------------------ Backup mit Passwort
+
+    @Test
+    fun backupMitPasswort() {
+        val p = geraet(stamm().copy(einsaetze = listOf(voll("4711", "2026-11-03"))))
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+
+        assertEquals("Mindestens 8 Zeichen", vm.backupPasswortSetzen("kurz", "kurz"))
+        assertEquals("Die beiden Passwörter sind nicht gleich", vm.backupPasswortSetzen("Probe-Wort-1", "Probe-Wort-2"))
+        assertFalse(vm.backupPasswortAn)
+        assertNull(vm.backupPasswortSetzen("Probe-Wort-1", "Probe-Wort-1"))
+        warten("Passwort gesetzt") { vm.backupPasswortAn && !vm.arbeitet }
+        assertEquals("Backups werden ab jetzt mit Passwort verschlüsselt", m.texte.last())
+        // Gemerkt wird nur der abgeleitete Schlüssel – nie das Passwort.
+        assertTrue(p.einstellungen.alle().values.none { it.toString().contains("Probe-Wort-1") })
+
+        val datei = AtomicReference<ByteArray?>(null)
+        vm.backupSpeichern { bytes -> datei.set(bytes); true }
+        warten("Backup gespeichert") { datei.get() != null && !vm.arbeitet }
+        val text = datei.get()!!.decodeToString()
+        assertTrue(Verschluesselung.istVerschluesselt(text))
+        assertFalse(text.contains("4711"))
+        assertFalse(text.contains("Musterstadt"))
+        assertTrue(m.texte.last().endsWith("mit Passwort)"))
+
+        // Auf demselben Handy geht das eigene Backup ohne Passwort auf.
+        vm.dateiPruefen { datei.get()!! }
+        warten("Vorschau") { vm.importVorschau != null && !vm.arbeitet }
+        assertNull(vm.passwortAbfrage)
+        assertEquals(listOf("4711"), (vm.importVorschau as ImportVorschau.Backup).daten.einsaetze.map { it.nummer })
+        vm.importVerwerfen()
+
+        // Auf einem anderen Handy wird nach dem Passwort gefragt.
+        val anderes = vm(geraet())
+        anderes.dateiPruefen { datei.get()!! }
+        warten("Passwortabfrage") { anderes.passwortAbfrage != null && !anderes.arbeitet }
+        anderes.passwortEingeben("Falsches-Wort")
+        warten("Fehler") { anderes.passwortAbfrage?.fehler != null && !anderes.arbeitet }
+        assertEquals("Falsches Passwort oder beschädigte Datei", anderes.passwortAbfrage?.fehler)
+        assertNull(anderes.importVorschau)
+        anderes.passwortEingeben("Probe-Wort-1")
+        warten("Vorschau nach Passwort") { anderes.importVorschau != null && !anderes.arbeitet }
+        assertNull(anderes.passwortAbfrage)
+        anderes.importUebernehmen()
+        assertEquals(listOf("4711"), anderes.daten.value.einsaetze.map { it.nummer })
+
+        // Abbrechen schließt die Abfrage.
+        anderes.dateiPruefen { datei.get()!! }
+        warten("Passwortabfrage 2") { anderes.passwortAbfrage != null && !anderes.arbeitet }
+        anderes.passwortAbbrechen()
+        assertNull(anderes.passwortAbfrage)
+
+        // Wieder aus: Backups sind wieder lesbares JSON.
+        vm.backupPasswortAus()
+        assertFalse(vm.backupPasswortAn)
+        datei.set(null)
+        vm.backupSpeichern { bytes -> datei.set(bytes); true }
+        warten("Backup ohne Passwort") { datei.get() != null && !vm.arbeitet }
+        assertTrue(JsonFormat.istBackup(datei.get()!!.decodeToString()))
+    }
+
+    // ------------------------------------------------------------------ Einsätze an die Besatzung
+
+    @Test
+    fun einsaetzeAnDieBesatzungSchicken() {
+        val e = voll("4711", "2026-11-03").copy(
+            adresse = "Musterweg 1",
+            notiz = "Hund im Haus",
+            person1 = "Anna Beispiel",
+            person2 = "Ben Muster",
+        )
+        val vm = vm(geraet(stamm().copy(einsaetze = listOf(e))))
+
+        val teilen = vm.einsaetzeTeilen(listOf(e.id))!!
+        assertEquals("Einsatz 4711", teilen.betreff)
+        assertTrue(teilen.text.contains("Adresse und Notizen sind nicht dabei"))
+        val datei = teilen.dateien.single()
+        assertEquals("Einsatz-4711.json", datei.name)
+        val inhalt = datei.inhalt.decodeToString()
+        assertFalse(inhalt.contains("Musterweg"))
+        assertFalse(inhalt.contains("Hund im Haus"))
+        assertTrue(inhalt.contains("Max Mustermann"))
+        assertNull(vm.einsaetzeTeilen(listOf("gibt-es-nicht")))
+
+        // Kollegin mit leerer Liste übernimmt die Datei.
+        val kollegin = vm(geraet(AppDaten.mitVorgaben()))
+        val m = mitschreiben(kollegin)
+        kollegin.dateiPruefen { datei.inhalt }
+        warten("Vorschau") { kollegin.importVorschau != null && !kollegin.arbeitet }
+        val v = kollegin.importVorschau as ImportVorschau.Excel
+        assertEquals("Max Mustermann", v.von)
+        assertEquals(1, v.neueEinsaetze.size)
+        assertEquals(2, v.neuePersonen)
+        kollegin.importUebernehmen()
+        assertEquals("1 Einsatz von Max Mustermann übernommen", m.texte.last())
+        val x = kollegin.daten.value.einsaetze.single()
+        assertEquals("4711", x.nummer)
+        assertEquals("", x.adresse)
+        assertEquals("", x.notiz)
+        assertNotEquals(e.id, x.id)
+        assertEquals("Rettungssanitäter", kollegin.daten.value.besatzung.single { it.name == "Anna Beispiel" }.qualifikation)
+
+        // Ein zweites Mal: wird als doppelt erkannt.
+        kollegin.dateiPruefen { datei.inhalt }
+        warten("Vorschau 2") { kollegin.importVorschau != null && !kollegin.arbeitet }
+        val v2 = kollegin.importVorschau as ImportVorschau.Excel
+        assertEquals(0, v2.neueEinsaetze.size)
+        assertEquals(1, v2.doppelte)
+
+        // Mehrere Einsätze
+        val f = voll("4712", "2026-11-04")
+        val beide = vm(geraet(stamm().copy(einsaetze = listOf(e, f)))).einsaetzeTeilen(listOf(f.id, e.id))!!
+        assertEquals("2 Einsätze", beide.betreff)
+        assertEquals("Einsaetze-2.json", beide.dateien.single().name)
+    }
+
+    // ------------------------------------------------------------------ Vorlagen und Kopieren
+
+    @Test
+    fun vorlagenSpeichernAnwendenUmbenennenLoeschen() {
+        val vm = vm(geraet(stamm()))
+        val m = mitschreiben(vm)
+
+        assertNull(vm.vorlageSpeichern("Ohne Formular")) // kein Einsatz offen: nichts passiert
+        assertTrue(vm.daten.value.vorlagen.isEmpty())
+
+        vm.neuerEinsatz()
+        assertEquals("Bitte einen Namen eingeben", vm.vorlageSpeichern("  "))
+        assertTrue(vm.vorlageSpeichern("Sportplatz")!!.startsWith("Erst etwas eintragen"))
+        vm.entwurfAendern(
+            vm.entwurf!!.copy(ort = "Musterstadt", stichwort = "Sturz", eigenesFahrzeug = "KTW 2", alarmzeit = "10:00", notiz = "Nur hier"),
+        )
+        assertNull(vm.vorlageSpeichern("Sportplatz"))
+        assertEquals("Vorlage „Sportplatz“ gespeichert", m.texte.last())
+        val v = vm.daten.value.vorlagen.single()
+        assertEquals("", v.werte.alarmzeit)
+        assertEquals("", v.werte.notiz)
+        assertEquals("", v.werte.nummer)
+        assertEquals("Musterstadt", v.werte.ort)
+
+        // Gleicher Name (Groß/klein egal): die Vorlage wird ersetzt.
+        vm.entwurfAendern(vm.entwurf!!.copy(ort = "Beispielhausen"))
+        assertNull(vm.vorlageSpeichern("sportplatz"))
+        assertEquals("Vorlage „sportplatz“ aktualisiert", m.texte.last())
+        assertEquals(v.id, vm.daten.value.vorlagen.single().id)
+        assertEquals("Beispielhausen", vm.daten.value.vorlagen.single().werte.ort)
+        vm.entwurfSchliessen()
+
+        vm.neuerEinsatz()
+        vm.entwurfAendern(vm.entwurf!!.copy(ort = "Neudorf", stichwort = "Atemnot"))
+        assertNull(vm.vorlageSpeichern("Neudorf"))
+        vm.entwurfSchliessen()
+        val (erste, zweite) = vm.daten.value.vorlagen
+        assertEquals("Diesen Namen gibt es schon", vm.vorlageUmbenennen(zweite.id, "SPORTPLATZ"))
+        assertEquals("Bitte einen Namen eingeben", vm.vorlageUmbenennen(zweite.id, " "))
+        assertNull(vm.vorlageUmbenennen(zweite.id, "Dorffest"))
+        assertEquals("Dorffest", vm.daten.value.vorlagen[1].name)
+
+        // Neuer Einsatz gleich mit Vorlage – gilt nicht als „geändert“.
+        vm.neuerEinsatzMitVorlage(erste.id)
+        assertEquals("Beispielhausen", vm.entwurf!!.ort)
+        assertEquals("Sturz", vm.entwurf!!.stichwort)
+        assertEquals("KTW 2", vm.entwurf!!.eigenesFahrzeug)
+        assertEquals(heute().alsIso(), vm.entwurf!!.datum)
+        assertFalse(vm.entwurfGeaendert)
+        vm.entwurfSchliessen()
+
+        // Vorlage in den offenen Einsatz einsetzen
+        vm.neuerEinsatz()
+        vm.vorlageAnwenden(zweite.id)
+        assertEquals("Neudorf", vm.entwurf!!.ort)
+        assertEquals("Vorlage „Dorffest“ eingesetzt", m.texte.last())
+        vm.entwurfSchliessen()
+
+        // Löschen mit „Rückgängig“ – an die alte Stelle
+        vm.vorlageLoeschen(erste.id)
+        assertEquals(listOf(zweite.id), vm.daten.value.vorlagen.map { it.id })
+        val rueck = m.aktionen.last()
+        assertEquals("Rückgängig", rueck.knopf)
+        rueck.aktion()
+        assertEquals(listOf(erste.id, zweite.id), vm.daten.value.vorlagen.map { it.id })
+        rueck.aktion() // zweimal tippen schadet nicht
+        assertEquals(2, vm.daten.value.vorlagen.size)
+    }
+
+    @Test
+    fun einsatzKopieren() {
+        val a = voll("4711", "2026-11-03", id = "a").copy(adresse = "Musterweg 1", notiz = "Hund im Haus", person1 = "Anna Beispiel")
+        val vm = vm(geraet(stamm().copy(einsaetze = listOf(a))))
+
+        vm.einsatzKopieren("a")
+        val k = vm.entwurf!!
+        assertNotEquals("a", k.id)
+        assertEquals("4712", k.nummer)
+        assertEquals(heute().alsIso(), k.datum)
+        assertEquals("", k.alarmzeit)
+        assertEquals("", k.adresse)
+        assertEquals("", k.notiz)
+        assertEquals("Musterstadt", k.ort)
+        assertEquals("Anna Beispiel", k.person1)
+        assertTrue(vm.editorSichtbar)
+
+        // Während ein Einsatz offen ist, kommt nur der Hinweis.
+        vm.einsatzKopieren("a")
+        assertTrue(vm.laufendHinweis)
+        assertEquals(k.id, vm.entwurf!!.id)
+    }
+
+    // ------------------------------------------------------------------ Alarmtext und Cockpit
+
+    @Test
+    fun alarmtextStartetLaufendenEinsatz() {
+        val vm = vm(geraet(stamm()))
+        val m = mitschreiben(vm)
+
+        vm.alarmTextOeffnen("aus dem Teilen-Menü")
+        assertEquals("aus dem Teilen-Menü", vm.alarmTextDialog)
+        val t = jetztLokal().plusMinuten(-10)
+        val zeit = "%02d:%02d".format(t.hour, t.minute)
+        vm.alarmTextUebernehmen("Alarm $zeit NOTF 11 Atemnot Einsatznummer: 4711")
+
+        assertNull(vm.alarmTextDialog)
+        val e = vm.entwurf!!
+        assertEquals("4711", e.nummer)
+        assertEquals("NOTF 11", e.alarmierung)
+        assertEquals("Atemnot", e.stichwort)
+        assertEquals(zeit, e.alarmzeit)
+        assertEquals(t.date.alsIso(), e.datum)
+        assertTrue(vm.entwurfLaeuft)
+        assertTrue(vm.cockpitOffen)
+        assertEquals("Erkannt: Stichwort Atemnot · NOTF 11 · Nr. 4711", m.texte.last())
+        vm.entwurfSchliessen()
+
+        // Eine Uhrzeit von vor fünf Stunden ist nicht die Alarmzeit.
+        val alt = jetztLokal().plusMinuten(-300)
+        val altZeit = "%02d:%02d".format(alt.hour, alt.minute)
+        vm.alarmTextUebernehmen("Alarm $altZeit Probe")
+        assertNotEquals(altZeit, vm.entwurf!!.alarmzeit)
+        assertEquals("Im Text wurde nichts aus deinen Listen erkannt", m.texte.last())
+        vm.entwurfSchliessen()
+
+        // Offener Einsatz: nur leere Felder werden ergänzt, kein Cockpit.
+        vm.neuerEinsatz()
+        vm.entwurfAendern(vm.entwurf!!.copy(ort = "Beispielhausen"))
+        vm.alarmTextUebernehmen("NOTF 21 Sturz")
+        assertEquals("NOTF 21", vm.entwurf!!.alarmierung)
+        assertEquals("Sturz", vm.entwurf!!.stichwort)
+        assertEquals("Beispielhausen", vm.entwurf!!.ort)
+        assertFalse(vm.cockpitOffen)
+        assertEquals("Erkannt: Stichwort Sturz · NOTF 21", m.texte.last())
+    }
+
+    @Test
+    fun cockpitBisZumEnde() {
+        val vm = vm(geraet(stamm()))
+        val m = mitschreiben(vm)
+
+        // Ohne laufenden Einsatz kein Cockpit
+        vm.neuerEinsatz()
+        vm.cockpitOeffnen()
+        assertFalse(vm.cockpitOffen)
+        vm.entwurfSchliessen()
+
+        vm.einsatzStarten()
+        assertTrue(vm.cockpitOffen)
+        vm.cockpitAktion(EinsatzAktion.STATUS3)
+        assertTrue(vm.entwurf!!.status3.isNotBlank())
+        vm.cockpitZuruecknehmen(EinsatzAktion.STATUS3) // vertippt
+        assertEquals("", vm.entwurf!!.status3)
+        vm.cockpitSchliessen()
+        assertFalse(vm.cockpitOffen)
+        vm.cockpitOeffnen()
+        assertTrue(vm.cockpitOffen)
+
+        vm.cockpitAktion(EinsatzAktion.ENDE)
+        assertFalse(vm.cockpitOffen)
+        assertTrue(vm.editorSichtbar)
+        assertTrue(vm.entwurf!!.ende.isNotBlank())
+        assertTrue(m.texte.last().startsWith("Einsatzende ${vm.entwurf!!.ende}"))
+    }
+
+    // ------------------------------------------------------------------ Daten-Check
+
+    @Test
+    fun datenCheckRepariert() {
+        val a = voll("4711", "2026-11-03", id = "a")
+        val b = a.copy(id = "b", stichwort = "")
+        val c = voll("4712", "2026-11-04", id = "c").copy(ort = "musterstadt")
+        val d = voll("4713", "2026-11-05", id = "d").copy(ort = "Neudorf")
+        val vm = vm(geraet(stamm().copy(einsaetze = listOf(a, b, c, d))))
+        val m = mitschreiben(vm)
+
+        vm.datenCheckOeffnen()
+        assertTrue(vm.datenCheckOffen)
+
+        vm.doppelteEntfernen()
+        assertEquals(setOf("a", "c", "d"), vm.daten.value.einsaetze.map { it.id }.toSet())
+        assertEquals(listOf("b"), vm.daten.value.papierkorb.map { it.einsatz.id })
+        assertEquals("Einsatz 4711 gelöscht", m.aktionen.last().text)
+
+        vm.schreibweisenAngleichen()
+        assertEquals("Musterstadt", vm.daten.value.einsaetze.single { it.id == "c" }.ort)
+        assertEquals("1 Eintrag angeglichen", m.aktionen.last().text)
+        m.aktionen.last().aktion() // Rückgängig
+        assertEquals("musterstadt", vm.daten.value.einsaetze.single { it.id == "c" }.ort)
+
+        vm.unbekannteAufnehmen()
+        assertTrue("Neudorf" in vm.daten.value.liste(ListenTyp.ORTE))
+        assertEquals("1 Eintrag in die Stammdaten aufgenommen", m.texte.last())
+
+        vm.datenCheckSchliessen()
+        assertFalse(vm.datenCheckOffen)
+    }
+
+    // ------------------------------------------------------------------ Sortierung und Darstellung
+
+    @Test
+    fun sortierungFarbeUndSchriftBleibenGemerkt() {
+        val p = geraet(stamm())
+        val vm = vm(p)
+        assertEquals(Sortierung.NEUESTE, vm.sortierung)
+        vm.sortierungSetzen(Sortierung.DAUER)
+        vm.akzentSetzen(Akzent.LILA)
+        vm.schriftSetzen(Schriftgroesse.SEHR_GROSS)
+
+        val wieder = vm(p)
+        assertEquals(Sortierung.DAUER, wieder.sortierung)
+        assertEquals(Akzent.LILA, wieder.akzent)
+        assertEquals(Schriftgroesse.SEHR_GROSS, wieder.schrift)
+    }
+
+    // ------------------------------------------------------------------ Hilfen
+
+    private class Mitschrift {
+        val texte: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val aktionen: MutableList<AktionsMeldung> = Collections.synchronizedList(mutableListOf())
+    }
+
+    private fun mitschreiben(vm: AppViewModel): Mitschrift {
+        val m = Mitschrift()
+        sammler += CoroutineScope(Dispatchers.Unconfined).launch { vm.meldungen.collect { m.texte += it } }
+        sammler += CoroutineScope(Dispatchers.Unconfined).launch { vm.aktionsMeldungen.collect { m.aktionen += it } }
+        return m
+    }
+
+    private fun geraet(daten: AppDaten = stamm()): Geraet16 {
+        val p = Geraet16(Files.createTempDirectory("version16").toFile())
+        Speicher(p.datenOrdner).speichern(daten)
+        p.einstellungen.setzen(
+            mapOf(
+                "konto" to Konto("Max", "Mustermann", "max@beispiel.de", "0171 2345678", 0L, Rechtliches.STAND, 1L).alsJson(),
+                "angemeldet" to true,
+                "update_geprueft" to System.currentTimeMillis(),
+            ),
+        )
+        return p
+    }
+
+    private fun vm(p: Geraet16): AppViewModel {
+        val vm = AppViewModel(p)
+        warten("Daten geladen") { vm.geladen }
+        return vm
+    }
+
+    private fun warten(was: String, bedingung: () -> Boolean) {
+        val bis = System.currentTimeMillis() + 20_000
+        while (!bedingung() && System.currentTimeMillis() < bis) Thread.sleep(10)
+        assertTrue("Zeitüberschreitung: $was", bedingung())
+    }
+
+    private companion object {
+        fun stamm(): AppDaten = AppDaten()
+            .mitListe(ListenTyp.ORTE, listOf("Musterstadt", "Beispielhausen"))
+            .mitListe(ListenTyp.ALARMIERUNG, listOf("NOTF 11", "NOTF 21"))
+            .mitListe(ListenTyp.DRK, listOf("RTW 1", "KTW 2"))
+            .copy(
+                stichworte = listOf(Stichwort("Atemnot"), Stichwort("Sturz")),
+                besatzung = listOf(Person("Anna Beispiel", "Rettungssanitäter"), Person("Ben Muster", "Notfallsanitäter")),
+            )
+
+        fun voll(nummer: String, datum: String, id: String? = null): Einsatz {
+            val e = Einsatz(
+                nummer = nummer,
+                datum = datum,
+                alarmzeit = "10:00",
+                status3 = "10:02",
+                status4 = "10:10",
+                ende = "10:50",
+                alarmierung = "NOTF 11",
+                einsatzart = "Internistisch",
+                eigenesFahrzeug = "RTW 1",
+                ort = "Musterstadt",
+                transport = "Nein",
+                stichwort = "Atemnot",
+            )
+            return if (id != null) e.copy(id = id) else e
+        }
+    }
+}
+
+private class Geraet16(ordner: File) : Plattform {
+    override val datenOrdner: Path = ordner.toOkioPath()
+    override val tempOrdner: Path = File(ordner, "tmp").toOkioPath()
+    override val einstellungen = Einstellungen16()
+    override val system: String = "android"
+    override val versionName: String = "1.6.0"
+    override val versionNummer: Int = 8
+    override val updateRepo: String = ""
+    override val updateDatei: String? = ".apk"
+    override val istUpdate: Boolean = false
+
+    override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) {}
+
+    override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = throw IOException("Kein Internet im Test")
+
+    val erinnerungenEntfernt: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    override fun erinnerungEntfernen(einsatzId: String) {
+        erinnerungenEntfernt += einsatzId
+    }
+
+    override suspend fun updateBereit(update: VerfuegbaresUpdate): Boolean = false
+}
+
+private class Einstellungen16 : Einstellungen {
+    private val werte = Collections.synchronizedMap(HashMap<String, Any?>())
+    fun alle(): Map<String, Any?> = synchronized(werte) { HashMap(werte) }
+    override fun text(name: String, sonst: String): String = werte[name] as? String ?: sonst
+    override fun zahl(name: String, sonst: Long): Long = (werte[name] as? Number)?.toLong() ?: sonst
+    override fun wahr(name: String, sonst: Boolean): Boolean = werte[name] as? Boolean ?: sonst
+    override fun setzen(werte: Map<String, Any?>) {
+        werte.forEach { (k, v) -> if (v == null) this.werte.remove(k) else this.werte[k] = v }
+    }
+}

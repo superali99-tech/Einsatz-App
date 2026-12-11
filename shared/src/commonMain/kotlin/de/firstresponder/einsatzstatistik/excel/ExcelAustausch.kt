@@ -23,7 +23,7 @@ import de.firstresponder.einsatzstatistik.logik.jahr
 import de.firstresponder.einsatzstatistik.logik.kw
 import de.firstresponder.einsatzstatistik.logik.monat
 import de.firstresponder.einsatzstatistik.logik.qualifikation
-import de.firstresponder.einsatzstatistik.logik.sortierSchluessel
+import de.firstresponder.einsatzstatistik.logik.nachZeit
 import de.firstresponder.einsatzstatistik.logik.wochenart
 import de.firstresponder.einsatzstatistik.logik.wochentag
 import de.firstresponder.einsatzstatistik.logik.zahlAusText
@@ -92,7 +92,7 @@ object ExcelExport {
     private fun einsaetzeBlatt(daten: AppDaten): Xlsx.Blatt {
         val quali = daten.qualifikationen()
         val zeilen = mutableListOf<List<Zelle>>(kopf(EINSATZ_SPALTEN))
-        daten.einsaetze.sortedBy { it.sortierSchluessel() }.forEach { e ->
+        daten.einsaetze.nachZeit().forEach { e ->
             zeilen += listOf(
                 nummer(e.nummer), datum(e.datum), zeit(e.alarmzeit), zeit(e.status3), zeit(e.status4), zeit(e.ende),
                 t(e.alarmierung), t(e.einsatzart), t(e.sonderrechte), t(e.geschlecht), t(e.altersgruppe),
