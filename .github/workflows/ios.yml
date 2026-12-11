@@ -59,8 +59,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Die Macs haben meist schon ein Android-SDK; dieser Schritt stellt es nur sicher.
+      # Standard wäre das alte Paket "tools", das es nicht mehr gibt – daher nur platform-tools.
       - name: Android-SDK (für die Gradle-Konfiguration)
         uses: android-actions/setup-android@v3
+        continue-on-error: true
+        with:
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - name: Kotlin/Native zwischenspeichern
         uses: actions/cache@v4
