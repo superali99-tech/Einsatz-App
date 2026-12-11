@@ -33,6 +33,7 @@ import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.data.Konto
+import de.firstresponder.einsatzstatistik.data.Rechtliches
 import de.firstresponder.einsatzstatistik.data.Speicher
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
@@ -48,12 +49,14 @@ import de.firstresponder.einsatzstatistik.ui.LadeBildschirm
 import de.firstresponder.einsatzstatistik.ui.ListeWaehlenScreen
 import de.firstresponder.einsatzstatistik.ui.MehrScreen
 import de.firstresponder.einsatzstatistik.ui.NeuigkeitenInhalt
+import de.firstresponder.einsatzstatistik.ui.RechtsSeiteAnzeige
 import de.firstresponder.einsatzstatistik.ui.StammdatenScreen
 import de.firstresponder.einsatzstatistik.ui.StatistikScreen
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -94,7 +97,15 @@ class BildschirmTest {
         angemeldet()
     }
 
-    private val beispielKonto = Konto("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", 0L)
+    /** Konto wie nach der Registrierung mit 1.3.0: Datenschutz und Nutzungsbedingungen sind zugestimmt. */
+    private val beispielKonto = Konto(
+        "Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", 0L,
+        rechtsstand = Rechtliches.STAND,
+        zugestimmt = 1_796_923_800_000L,
+    )
+
+    /** Konto aus Version 1.2.0: registriert, aber noch ohne Zustimmung. */
+    private val kontoOhneZustimmung = beispielKonto.copy(rechtsstand = "", zugestimmt = 0L)
 
     /** Wie nach der Registrierung: Konto vorhanden und angemeldet (sonst zeigt die App die Anmeldung). */
     private fun angemeldet(an: Boolean = true, konto: Konto? = beispielKonto) {
@@ -137,11 +148,11 @@ class BildschirmTest {
     }
 
     private val beispielUpdate = VerfuegbaresUpdate(
-        version = "1.3.0",
-        titel = "Version 1.3.0",
-        hinweise = "• Neue Statistik\n• Kleine Verbesserungen",
-        seite = "https://github.com/beispiel/app/releases/tag/v1.3.0",
-        download = "https://github.com/beispiel/app/releases/download/v1.3.0/app.apk",
+        version = "1.4.0",
+        titel = "Version 1.4.0",
+        hinweise = "Neu in dieser Version:\n• Neue Statistik nach Wochentagen\n• Schnellere Suche in der Einsatzliste\n• Kleine Verbesserungen",
+        seite = "https://github.com/beispiel/app/releases/tag/v1.4.0",
+        download = "https://github.com/beispiel/app/releases/download/v1.4.0/app.apk",
     )
 
     private fun updateGefunden() {
@@ -275,6 +286,64 @@ class BildschirmTest {
         val vm = vm()
         seiten("mehr", 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
     }
+
+    @Test
+    fun updateWirdGeladen() {
+        updateGefunden()
+        val vm = vm()
+        check(vm.update?.version == "1.4.0" && vm.updateDirekt)
+        vm.aktualisieren()
+        check(vm.updateLaedt && vm.updateFortschritt == 0.42f)
+        paparazzi.snapshot("mehr_update_laedt") {
+            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        }
+    }
+
+    @Test
+    fun rechtliches() {
+        seiten("datenschutz", 4) { RechtsSeiteAnzeige(RechtsSeite.DATENSCHUTZ, "android", "beispiel/einsatz-app") {} }
+        seiten("datenschutz_ios", 4, dunkel = false) { RechtsSeiteAnzeige(RechtsSeite.DATENSCHUTZ, "ios", "beispiel/einsatz-app") {} }
+        seiten("nutzung", 3) { RechtsSeiteAnzeige(RechtsSeite.NUTZUNG, "android", "beispiel/einsatz-app") {} }
+        seiten("lizenzen", 2) { RechtsSeiteAnzeige(RechtsSeite.LIZENZEN, "android", "beispiel/einsatz-app") {} }
+        seiten("lizenzen_ios", 2, dunkel = false) { RechtsSeiteAnzeige(RechtsSeite.LIZENZEN, "ios", "beispiel/einsatz-app") {} }
+    }
+
+    @Test
+    fun zustimmungNachUpdate() {
+        // Wer schon mit 1.2.0 registriert war, wird einmal nach der Zustimmung gefragt.
+        angemeldet(konto = kontoOhneZustimmung)
+        val vm = geladenesVm()
+        check(vm.zustimmungNoetig)
+        paparazzi.snapshot("zustimmung") { Rahmen { EinsatzApp(vm) } }
+        vm.rechtsSeiteOeffnen(RechtsSeite.DATENSCHUTZ)
+        paparazzi.snapshot("zustimmung_lesen") { Rahmen { EinsatzApp(vm) } }
+        vm.rechtsSeiteSchliessen()
+        vm.zustimmen()
+        check(!vm.zustimmungNoetig && vm.konto?.rechtsstand == Rechtliches.STAND && (vm.konto?.zugestimmt ?: 0L) > 0L)
+        paparazzi.snapshot("zustimmung_erledigt") { Rahmen { EinsatzApp(vm) } }
+    }
+
+    @Test
+    fun allesLoeschen() {
+        val ordner = Files.createTempDirectory("einsatz").toFile()
+        Speicher(ordner.toOkioPath()).speichern(daten)
+        Speicher(ordner.toOkioPath()).entwurfSpeichern(Entwurf(laufenderEinsatz(), neu = true, laufend = true))
+        TestEinstellungen.werte["darstellung"] = "hell"
+        val vm = AppViewModel(TestPlattform(ordner))
+        var bis = System.currentTimeMillis() + 10_000
+        while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
+        check(vm.geladen && vm.daten.value.einsaetze.isNotEmpty() && vm.angemeldet && vm.entwurfLaeuft)
+
+        vm.allesLoeschen()
+        val datenDateien = { ordner.listFiles().orEmpty().filter { it.name.startsWith("einsatzdaten") || it.name.startsWith("entwurf") } }
+        bis = System.currentTimeMillis() + 10_000
+        while (datenDateien().isNotEmpty() && System.currentTimeMillis() < bis) Thread.sleep(10)
+        check(datenDateien().isEmpty()) { "Dateien sind noch da: ${datenDateien().map { it.name }}" }
+        check(vm.daten.value.einsaetze.isEmpty()) { "Einsätze sollen gelöscht sein" }
+        check(!vm.angemeldet && vm.konto == null && !vm.entwurfLaeuft) { "Konto und laufender Einsatz sollen weg sein" }
+        check(listOf("konto", "angemeldet", "darstellung").none { it in TestEinstellungen.werte })
+        paparazzi.snapshot("alles_geloescht") { Rahmen { EinsatzApp(vm) } }
+    }
     /** Bildschirm mit der echten unteren Leiste der App. */
     @Composable
     private fun Geruest(bereich: Bereich, mehrPunkt: Boolean = false, inhalt: @Composable () -> Unit) {
@@ -326,7 +395,7 @@ class BildschirmTest {
         angemeldet(an = false, konto = null)
         val vm = vm()
         paparazzi.snapshot("registrieren") {
-            Rahmen { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "registrieren", vorbelegt = beispielKonto) }
+            Rahmen { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "registrieren", vorbelegt = kontoOhneZustimmung) }
         }
         check(vm.codeSenden(beispielKonto.telefon) == null)
         val code = checkNotNull(vm.angezeigterCode)
@@ -334,10 +403,13 @@ class BildschirmTest {
         paparazzi.snapshot("registrieren_code") {
             Rahmen { AnmeldeBereich(vm, SnackbarHostState(), startSeite = "registrieren", vorbelegt = beispielKonto) }
         }
-        // Falscher Code wird abgelehnt, richtiger Code meldet an.
-        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", "000000".takeIf { it != code } ?: "111111") != null)
-        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "+49 171 2345678", code) == null)
+        // Ohne Zustimmung keine Registrierung, falscher Code wird abgelehnt, richtiger Code meldet an.
+        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", code, zugestimmt = false) == ZUSTIMMUNG_FEHLT)
+        check(!vm.angemeldet)
+        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "0171 2345678", "000000".takeIf { it != code } ?: "111111", zugestimmt = true) != null)
+        check(vm.registrieren("Max", "Mustermann", "max.mustermann@beispiel.de", "+49 171 2345678", code, zugestimmt = true) == null)
         check(vm.angemeldet && vm.konto?.vorname == "Max")
+        check(vm.konto?.rechtsstand == Rechtliches.STAND && (vm.konto?.zugestimmt ?: 0L) > 0L && !vm.zustimmungNoetig)
     }
 
     @Test
@@ -368,7 +440,7 @@ class BildschirmTest {
         while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
         check(vm.geladen && !vm.angemeldet && !vm.listeWaehlen)
         vm.codeSenden("0171 2345678")
-        check(vm.registrieren("Max", "Mustermann", "max@beispiel.de", "0171 2345678", vm.angezeigterCode!!) == null)
+        check(vm.registrieren("Max", "Mustermann", "max@beispiel.de", "0171 2345678", vm.angezeigterCode!!, zugestimmt = true) == null)
         check(vm.listeWaehlen) { "Nach der ersten Registrierung soll die Liste gewählt werden" }
         paparazzi.snapshot("erster_start_liste") { Rahmen { EinsatzApp(vm) } }
     }
@@ -398,6 +470,13 @@ private class TestPlattform(ordner: File) : Plattform {
     override val istUpdate: Boolean = false
     override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) = Unit
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = throw IOException("Kein Internet im Test")
+
+    // Wie auf dem Android-Handy: „Aktualisieren“ lädt direkt. Im Test bleibt der Download bei 42 % stehen.
+    override val kannUpdateInstallieren: Boolean = true
+    override suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) {
+        fortschritt(0.42f)
+        awaitCancellation()
+    }
 }
 
 private object TestEinstellungen : Einstellungen {

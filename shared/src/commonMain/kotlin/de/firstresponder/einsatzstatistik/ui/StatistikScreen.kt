@@ -1,14 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,8 +49,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.logik.Auswertung
@@ -134,19 +126,13 @@ fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
                     Tab(selected = bereich == i, onClick = { bereich = i }, text = { Text(titel) })
                 }
             }
-            // Reiterwechsel: Inhalt gleitet aus der Richtung des Reiters herein.
+            // Reiterwechsel: Inhalt gleitet aus der Richtung des Reiters herein und federt nach,
+            // die Reiter selbst bleiben ruhig.
             AnimatedContent(
                 targetState = bereich,
-                transitionSpec = {
-                    val richtung = if (targetState > initialState) 1 else -1
-                    (
-                        slideInHorizontally(
-                            spring(dampingRatio = 0.7f, stiffness = 360f, visibilityThreshold = IntOffset.VisibilityThreshold),
-                        ) { richtung * it / 6 } + fadeIn(tween(180, delayMillis = 30))
-                        ) togetherWith (slideOutHorizontally(tween(160)) { -richtung * it / 8 } + fadeOut(tween(120)))
-                },
+                transitionSpec = { seitenWechsel(vorwaerts = targetState > initialState) },
                 label = "Statistikbereich",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
             ) { b ->
             LazyColumn(
                 state = rememberLazyListState(),

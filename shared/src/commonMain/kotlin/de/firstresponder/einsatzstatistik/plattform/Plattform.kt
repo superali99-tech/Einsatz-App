@@ -60,6 +60,17 @@ interface Plattform {
 
     /** Lädt eine Internetadresse (nur für die Update-Prüfung). Wirft bei Fehlern. */
     suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort
+
+    /** Kann „Aktualisieren“ die neue Version selbst laden und installieren? (Android ja, iPhone nein) */
+    val kannUpdateInstallieren: Boolean get() = false
+
+    /**
+     * Lädt die neue Version von [url] und öffnet die Installation des Systems.
+     * [fortschritt] bekommt 0..1 (null = Größe unbekannt). Wirft bei Fehlern, der Text wird angezeigt.
+     */
+    suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) {
+        throw UnsupportedOperationException("Auf diesem Gerät bitte die Download-Seite benutzen.")
+    }
 }
 
 class HttpAntwort(val status: Int, val text: String)

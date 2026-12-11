@@ -7,6 +7,7 @@ import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.KontoRegeln
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
+import de.firstresponder.einsatzstatistik.data.Rechtliches
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -64,6 +65,18 @@ class KontoUndEinladungTest {
         assertEquals("Max Mustermann", k.name)
         assertNull(Konto.ausJson(""))
         assertNull(Konto.ausJson("kaputt"))
+
+        // Zustimmung zu Datenschutz und Nutzungsbedingungen bleibt gespeichert.
+        val mitZustimmung = k.copy(rechtsstand = Rechtliches.STAND, zugestimmt = 1_765_000_000_000L)
+        assertEquals(mitZustimmung, Konto.ausJson(mitZustimmung.alsJson()))
+
+        // Konto aus Version 1.2.0 (ohne Zustimmung) lässt sich weiter lesen.
+        val alt = Konto.ausJson(
+            """{"vorname":"Max","nachname":"Mustermann","email":"max@beispiel.de","telefon":"0171 2345678","registriert":1234}""",
+        )
+        assertEquals(k, alt)
+        assertEquals("", alt!!.rechtsstand)
+        assertEquals(0L, alt.zugestimmt)
     }
 
     @Test

@@ -7,6 +7,7 @@ import de.firstresponder.einsatzstatistik.plattform.AndroidEinstellungen
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
 import de.firstresponder.einsatzstatistik.plattform.Plattform
+import de.firstresponder.einsatzstatistik.plattform.apkLadenUndInstallieren
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.Path
@@ -36,6 +37,11 @@ class AndroidPlattform(ctx: Context) : Plattform {
 
     override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) =
         EinsatzBenachrichtigung.aktualisieren(app, entwurf, erzwingen)
+
+    override val kannUpdateInstallieren: Boolean = true
+
+    override suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) =
+        apkLadenUndInstallieren(app, url, version, "Einsatz-App/$versionName", fortschritt)
 
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = withContext(Dispatchers.IO) {
         val v = URL(url).openConnection() as HttpURLConnection

@@ -14,6 +14,8 @@ import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.KontoRegeln
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
+import de.firstresponder.einsatzstatistik.plattform.DATEISYSTEM
+import de.firstresponder.einsatzstatistik.data.Rechtliches
 import de.firstresponder.einsatzstatistik.data.Schreiber
 import de.firstresponder.einsatzstatistik.data.Speicher
 import de.firstresponder.einsatzstatistik.data.Stichwort
@@ -73,6 +75,13 @@ sealed interface ImportVorschau {
 /** Womit eine neue Liste beginnt. */
 enum class ListenStart { LEER, VORLAGE }
 
+/** Seiten zu Datenschutz und Recht; sie öffnen sich über allem anderen. */
+enum class RechtsSeite(val titel: String) {
+    DATENSCHUTZ("Datenschutzerklärung"),
+    NUTZUNG("Nutzungsbedingungen"),
+    LIZENZEN("Open-Source-Lizenzen"),
+}
+
 class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     private val speicher = Speicher(plattform.datenOrdner)
@@ -94,7 +103,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     val meldungen: SharedFlow<String> = _meldungen
 
     var darstellung by mutableStateOf(
-        Darstellung.entries.firstOrNull { it.schluessel == prefs.text("darstellung", "") }
+        Darstellung.entries.firstOrNull { it.schluessel == prefs.text(P_DARSTELLUNG, "") }
             ?: Darstellung.DUNKEL
     )
         private set
@@ -170,7 +179,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     fun darstellungSetzen(d: Darstellung) {
         darstellung = d
-        prefs.setzen("darstellung" to d.schluessel)
+        prefs.setzen(P_DARSTELLUNG to d.schluessel)
     }
 
     // ------------------------------------------------------------ Registrieren & Anmelden
@@ -197,18 +206,24 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         }
     }
 
-    /** Prüft die Angaben ohne Code (vor "Code senden"). */
-    fun registrierungPruefen(vorname: String, nachname: String, email: String, telefon: String): String? =
+    /** Prüft die Angaben ohne Code (vor "Code senden"), auch die Zustimmung zu Datenschutz und Bedingungen. */
+    fun registrierungPruefen(vorname: String, nachname: String, email: String, telefon: String, zugestimmt: Boolean): String? =
         KontoRegeln.namePruefen(vorname, "Vornamen")
             ?: KontoRegeln.namePruefen(nachname, "Nachnamen")
             ?: KontoRegeln.emailPruefen(email)
             ?: KontoRegeln.telefonPruefen(telefon)
+            ?: if (zugestimmt) null else ZUSTIMMUNG_FEHLT
 
     /** Registrieren mit dem angezeigten Code. Rückgabe: Fehlermeldung oder null. */
-    fun registrieren(vorname: String, nachname: String, email: String, telefon: String, code: String): String? {
-        registrierungPruefen(vorname, nachname, email, telefon)?.let { return it }
+    fun registrieren(vorname: String, nachname: String, email: String, telefon: String, code: String, zugestimmt: Boolean): String? {
+        registrierungPruefen(vorname, nachname, email, telefon, zugestimmt)?.let { return it }
         codePruefen(telefon, code)?.let { return it }
-        val k = Konto(vorname.trim(), nachname.trim(), email.trim(), telefon.trim(), jetztMillis())
+        val jetzt = jetztMillis()
+        val k = Konto(
+            vorname.trim(), nachname.trim(), email.trim(), telefon.trim(), jetzt,
+            rechtsstand = Rechtliches.STAND,
+            zugestimmt = jetzt,
+        )
         konto = k
         angemeldet = true
         angezeigterCode = null
@@ -253,6 +268,68 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         prefs.setzen(P_KONTO to neu.alsJson())
         meldung("Profil gespeichert")
         return null
+    }
+
+    // ------------------------------------------------------------ Datenschutz & Rechtliches
+
+    /** Geöffnete Seite (Datenschutz, Nutzungsbedingungen, Lizenzen) oder null. */
+    var rechtsSeite by mutableStateOf<RechtsSeite?>(null)
+        private set
+
+    fun rechtsSeiteOeffnen(s: RechtsSeite) {
+        rechtsSeite = s
+    }
+
+    fun rechtsSeiteSchliessen() {
+        rechtsSeite = null
+    }
+
+    /** GitHub-Projekt der App (Kontakt in den Rechtstexten). */
+    val projekt: String get() = plattform.updateRepo
+
+    /** Angemeldet, aber dem aktuellen Stand der Texte noch nicht zugestimmt (z. B. nach einem Update). */
+    val zustimmungNoetig: Boolean
+        get() = angemeldet && konto.let { it != null && it.rechtsstand != Rechtliches.STAND }
+
+    fun zustimmen() {
+        val k = konto ?: return
+        val neu = k.copy(rechtsstand = Rechtliches.STAND, zugestimmt = jetztMillis())
+        konto = neu
+        prefs.setzen(P_KONTO to neu.alsJson())
+    }
+
+    /**
+     * „Konto und alle Daten löschen“: Konto, Einsätze, Listen, laufender Einsatz, vorbereitete Dateien
+     * und Einstellungen verschwinden von diesem Handy – danach ist die App wie neu installiert.
+     */
+    fun allesLoeschen() {
+        ablage.setzen(null)
+        editorSichtbar = false
+        laufendHinweis = false
+        importVorschau = null
+        einladungVorschau = null
+        _daten.value = AppDaten.mitVorgaben()
+        val temp = plattform.tempOrdner
+        Schreiber.ausfuehren(fehler = { ex -> meldung("Löschen fehlgeschlagen: ${ex.message}") }) {
+            speicher.allesLoeschen()
+            listOf("teilen", "export", "update").forEach { DATEISYSTEM.deleteRecursively(temp / it, mustExist = false) }
+        }
+        prefs.setzen(GELOESCHTE_EINSTELLUNGEN.associateWith { null })
+        konto = null
+        angemeldet = false
+        angezeigterCode = null
+        codeFuerTelefon = null
+        ersterStart = true
+        listeWaehlen = false
+        update = null
+        updateDialogOffen = false
+        updateStatus = null
+        updateZuletztGeprueft = 0L
+        updateAusgeblendet = null
+        automatischeUpdates = true
+        darstellung = Darstellung.DUNKEL
+        rechtsSeite = null
+        meldung("Alle Daten wurden von diesem Handy gelöscht")
     }
 
     // ------------------------------------------------------------ Eigene Liste & Einladungen
@@ -380,6 +457,44 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     fun updateAnsehen() {
         if (update != null) updateDialogOffen = true
+    }
+
+    /** Die neue Version wird gerade geladen (Android). */
+    var updateLaedt by mutableStateOf(false)
+        private set
+
+    /** Fortschritt beim Laden, 0..1; null = noch unbekannt. */
+    var updateFortschritt by mutableStateOf<Float?>(null)
+        private set
+
+    /**
+     * Lädt „Aktualisieren“ die neue Version direkt in der App (Android mit angehängter APK)?
+     * Sonst öffnet „Aktualisieren“ die Download-Seite im Browser (iPhone).
+     */
+    val updateDirekt: Boolean get() = plattform.kannUpdateInstallieren && update?.download != null
+
+    /** „Aktualisieren“ (Android): neue Version laden und die Installation von Android öffnen. */
+    fun aktualisieren() {
+        val u = update ?: return
+        val apk = u.download ?: return
+        if (!plattform.kannUpdateInstallieren || updateLaedt) return
+        updateDialogOffen = false
+        updateLaedt = true
+        updateFortschritt = null
+        meldung("Version ${u.version} wird geladen …")
+        viewModelScope.launch {
+            val fehler = try {
+                plattform.updateInstallieren(apk, u.version) { f -> viewModelScope.launch { updateFortschritt = f } }
+                null
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ex.message?.takeIf { it.isNotBlank() } ?: "Die neue Version konnte nicht geladen werden."
+            }
+            updateLaedt = false
+            updateFortschritt = null
+            meldung(fehler ?: "Jetzt bei Android auf „Aktualisieren“ tippen – deine Daten bleiben erhalten")
+        }
     }
 
     fun updateDialogSchliessen() {
@@ -771,3 +886,11 @@ private const val P_AUSGEBLENDET = "update_ausgeblendet"
 private const val P_GESEHEN = "neuigkeiten_gesehen"
 private const val P_KONTO = "konto"
 private const val P_ANGEMELDET = "angemeldet"
+private const val P_DARSTELLUNG = "darstellung"
+
+/** Was „Konto und alle Daten löschen“ zurücksetzt ("Was ist neu" gesehen bleibt – das ist kein Inhalt). */
+private val GELOESCHTE_EINSTELLUNGEN = listOf(
+    P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
+)
+
+const val ZUSTIMMUNG_FEHLT = "Bitte stimme der Datenschutzerklärung und den Nutzungsbedingungen zu."

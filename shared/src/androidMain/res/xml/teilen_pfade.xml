@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dateien, die die App über "Teilen" weitergibt (Einladung, App-Datei) -->
+<!-- Dateien, die die App weitergibt: über "Teilen" (Einladung, App-Datei) und an die Installation (Update) -->
 <paths>
     <cache-path name="teilen" path="teilen/" />
+    <!-- Geladenes Update für die Installation durch Android -->
+    <cache-path name="update" path="update/" />
 </paths>

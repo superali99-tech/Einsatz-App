@@ -70,6 +70,15 @@ class Speicher(private val ordner: Path, private val fs: FileSystem = DATEISYSTE
         fs.delete(entwurfDatei, mustExist = false)
     }
 
+    /** Löscht alle Daten dieser App im Ordner – auch die Sicherungskopie und aufbewahrte beschädigte Dateien. */
+    fun allesLoeschen() = sperre.mit {
+        if (fs.exists(ordner)) {
+            fs.list(ordner)
+                .filter { it.name.startsWith("einsatzdaten") || it.name.startsWith("entwurf") }
+                .forEach { fs.delete(it, mustExist = false) }
+        }
+    }
+
     private fun textLesen(f: Path): String = fs.read(f) { readUtf8() }
 
     private fun schreibeAtomar(ziel: Path, inhalt: String, vorher: Path?) =

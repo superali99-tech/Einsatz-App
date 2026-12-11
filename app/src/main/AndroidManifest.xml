@@ -3,8 +3,10 @@
 
     <!-- Benachrichtigung während eines laufenden Einsatzes (ab Android 13 mit Nachfrage) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Nur für die Suche nach neuen Versionen (GitHub); Einsatzdaten werden nie gesendet -->
+    <!-- Nur für die Suche nach neuen Versionen und deren Download (GitHub); Einsatzdaten werden nie gesendet -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- „Aktualisieren“: neue Version laden und die Installation öffnen (Android fragt einmal nach) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"

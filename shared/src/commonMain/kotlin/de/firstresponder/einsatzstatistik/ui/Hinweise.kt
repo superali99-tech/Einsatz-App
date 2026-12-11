@@ -35,6 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -182,8 +186,15 @@ fun UpdateBanner(u: VerfuegbaresUpdate, onAnsehen: () -> Unit, onSpaeter: () -> 
     }
 }
 
+/** Neue Version gefunden: Neuerungen ansehen und „Aktualisieren“. */
 @Composable
-fun UpdateDialog(u: VerfuegbaresUpdate, onSchliessen: () -> Unit) {
+fun UpdateDialog(
+    u: VerfuegbaresUpdate,
+    direkt: Boolean,
+    system: String,
+    onAktualisieren: () -> Unit,
+    onSchliessen: () -> Unit,
+) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onSchliessen,
@@ -191,15 +202,10 @@ fun UpdateDialog(u: VerfuegbaresUpdate, onSchliessen: () -> Unit) {
         title = { Text("Version ${u.version} ist da") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (u.hinweise.isNotBlank()) Text(u.hinweise, style = MaterialTheme.typography.bodyMedium)
+                Text("Neuerungen", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                UpdateNeuerungen(u.hinweise)
                 Text(
-                    if (u.download != null) {
-                        "Die neue Version wird im Browser heruntergeladen. Danach die Datei antippen und " +
-                            "„Aktualisieren“ wählen."
-                    } else {
-                        "Die Download-Seite öffnet sich im Browser. Die neue Datei dann wie beim ersten Mal " +
-                            "auf das Handy bringen – deine Daten bleiben erhalten."
-                    },
+                    updateHinweis(direkt, system),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -207,12 +213,60 @@ fun UpdateDialog(u: VerfuegbaresUpdate, onSchliessen: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                runCatching { uri.openUri(u.ziel) }
-                onSchliessen()
-            }) { Text(if (u.download != null) "Herunterladen" else "Download-Seite") }
+                if (direkt) {
+                    onAktualisieren()
+                } else {
+                    runCatching { uri.openUri(u.seite) }
+                    onSchliessen()
+                }
+            }) { Text("Aktualisieren") }
         },
         dismissButton = { TextButton(onClick = onSchliessen) { Text("Später") } },
     )
+}
+
+/** Was nach „Aktualisieren“ passiert – je nach Gerät. */
+fun updateHinweis(direkt: Boolean, system: String): String = when {
+    direkt -> "Die neue Version wird geladen, danach fragt Android, ob die App aktualisiert werden soll. " +
+        "Deine Einsätze bleiben erhalten."
+    system == "ios" -> "Die Download-Seite öffnet sich. Die neue Datei wie beim ersten Mal mit Sideloadly auf " +
+        "das iPhone bringen – deine Einsätze bleiben erhalten."
+    else -> "Die Download-Seite öffnet sich im Browser. Die neue Datei laden und antippen – deine Einsätze " +
+        "bleiben erhalten."
+}
+
+/**
+ * Die Neuerungen einer gefundenen Version (aus den Release-Notizen): Aufzählungen mit Punkt,
+ * sonstige Zeilen als Text. Lange Listen lassen sich aufklappen.
+ */
+@Composable
+fun UpdateNeuerungen(text: String, farbe: Color = Color.Unspecified, maxZeilen: Int = 10) {
+    val zeilen = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (zeilen.isEmpty()) {
+        Text("Zu dieser Version gibt es keine Beschreibung.", style = MaterialTheme.typography.bodyMedium, color = farbe)
+        return
+    }
+    var alle by rememberSaveable { mutableStateOf(false) }
+    val sichtbar = if (alle || zeilen.size <= maxZeilen) zeilen else zeilen.take(maxZeilen - 1)
+    val punktFarbe = if (farbe == Color.Unspecified) MaterialTheme.colorScheme.primary else farbe
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        sichtbar.forEach { z ->
+            if (z.startsWith("•")) {
+                Row {
+                    Text("•", style = MaterialTheme.typography.bodyMedium, color = punktFarbe)
+                    Spacer(Modifier.width(10.dp))
+                    Text(z.removePrefix("•").trim(), style = MaterialTheme.typography.bodyMedium, color = farbe)
+                }
+            } else {
+                Text(z, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = farbe)
+            }
+        }
+        if (sichtbar.size < zeilen.size) {
+            TextButton(onClick = { alle = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                Text("Alle Neuerungen anzeigen")
+            }
+        }
+    }
 }
 
 /** "Was ist neu" nach einem Update. */

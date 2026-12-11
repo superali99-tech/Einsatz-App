@@ -1,15 +1,15 @@
 package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.animation.AnimatedContent
+import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
+import de.firstresponder.einsatzstatistik.RechtsSeite
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -18,12 +18,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +41,6 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,7 +52,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +59,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -108,25 +102,52 @@ fun EinsatzApp(vm: AppViewModel) {
         vm.listeWaehlen -> Phase.LISTE
         else -> Phase.APP
     }
-    AnimatedContent(
-        targetState = phase,
-        transitionSpec = {
-            if (initialState == Phase.LADEN) {
-                // Ladebildschirm: kurz und schnell ausblenden
-                fadeIn(tween(220)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 1.08f))
-            } else {
-                (fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f))
-                    .togetherWith(fadeOut(tween(160)))
+    // Nach dem Abmelden oder Löschen beginnt man wieder bei den Einsätzen.
+    LaunchedEffect(phase) { if (phase == Phase.ANMELDEN) bereich = Bereich.EINSAETZE }
+
+    val rechtsSeite = vm.rechtsSeite
+    val letzteRechtsSeite = remember { arrayOfNulls<RechtsSeite>(1) }
+    if (rechtsSeite != null) letzteRechtsSeite[0] = rechtsSeite
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = phase,
+            transitionSpec = {
+                if (initialState == Phase.LADEN) {
+                    // Ladebildschirm: kurz und schnell ausblenden
+                    fadeIn(tween(220)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 1.08f))
+                } else {
+                    (fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f))
+                        .togetherWith(fadeOut(tween(160)))
+                }
+            },
+            label = "Phase",
+            modifier = if (rechtsSeite != null) Modifier.clearAndSetSemantics { } else Modifier,
+        ) { p ->
+            when (p) {
+                Phase.LADEN -> LadeBildschirm()
+                Phase.ANMELDEN -> AnmeldeBereich(vm, snackbar)
+                Phase.LISTE -> ListeWaehlenScreen(vm, snackbar)
+                Phase.APP -> HauptBereich(vm, daten, snackbar, bereich, onBereich = { bereich = it })
             }
-        },
-        label = "Phase",
-    ) { p ->
-        when (p) {
-            Phase.LADEN -> LadeBildschirm()
-            Phase.ANMELDEN -> AnmeldeBereich(vm, snackbar)
-            Phase.LISTE -> ListeWaehlenScreen(vm, snackbar)
-            Phase.APP -> HauptBereich(vm, daten, snackbar, bereich, onBereich = { bereich = it })
         }
+
+        // Datenschutz, Nutzungsbedingungen und Lizenzen: eigene Seite über allem, federt herein.
+        AnimatedVisibility(
+            visible = rechtsSeite != null,
+            enter = seiteRein(vorwaerts = true),
+            exit = slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it / 4 } + fadeOut(tween(180)),
+        ) {
+            letzteRechtsSeite[0]?.let { s ->
+                RechtsSeiteAnzeige(s, vm.system, vm.projekt, onZurueck = vm::rechtsSeiteSchliessen)
+            }
+        }
+    }
+    ZurueckTaste(aktiv = rechtsSeite != null) { vm.rechtsSeiteSchliessen() }
+
+    // Nach dem Update auf eine Version mit neuen Texten einmal zustimmen (erst nach „Was ist neu“).
+    if (phase == Phase.APP && vm.zustimmungNoetig && rechtsSeite == null && !vm.neuigkeitenZeigen) {
+        ZustimmungDialog(onLesen = vm::rechtsSeiteOeffnen, onZustimmen = vm::zustimmen)
     }
 
     if (phase == Phase.APP || phase == Phase.LISTE) {
@@ -211,7 +232,9 @@ private fun HauptBereich(
     }
 
     val update = vm.update
-    if (update != null && vm.updateDialogOffen) UpdateDialog(update, vm::updateDialogSchliessen)
+    if (update != null && vm.updateDialogOffen) {
+        UpdateDialog(update, vm.updateDirekt, vm.system, onAktualisieren = vm::aktualisieren, onSchliessen = vm::updateDialogSchliessen)
+    }
     if (vm.neuigkeitenZeigen) NeuigkeitenDialog(vm.versionName, vm::neuigkeitenGesehen)
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
 }
@@ -273,79 +296,33 @@ fun AppGeruest(
     }
 }
 
-/** Neuer Bereich gleitet aus der Tipp-Richtung herein und federt leicht nach. */
-private fun AnimatedContentTransitionScope<Bereich>.bereichsWechsel(): ContentTransform {
-    val richtung = if (targetState.ordinal > initialState.ordinal) 1 else -1
-    val rein = slideInHorizontally(
-        spring(dampingRatio = 0.62f, stiffness = 320f, visibilityThreshold = IntOffset.VisibilityThreshold),
-    ) { breite -> richtung * breite / 5 } +
-        fadeIn(tween(200, delayMillis = 30)) +
-        scaleIn(spring(dampingRatio = 0.55f, stiffness = 320f), initialScale = 0.95f)
-    val raus = slideOutHorizontally(tween(180, easing = FastOutLinearInEasing)) { breite -> -richtung * breite / 7 } +
-        fadeOut(tween(140))
-    return (rein togetherWith raus).using(SizeTransform(clip = false))
-}
+/** Neuer Bereich gleitet aus der Tipp-Richtung herein und federt nach; die Leiste bleibt ruhig. */
+private fun AnimatedContentTransitionScope<Bereich>.bereichsWechsel(): ContentTransform =
+    seitenWechsel(vorwaerts = targetState.ordinal > initialState.ordinal)
 
+/** Untere Leiste: bleibt beim Seitenwechsel ruhig stehen – nur die Seiten bewegen sich. */
 @Composable
 private fun UntereLeiste(aktiv: Bereich, onWahl: (Bereich) -> Unit, mehrPunkt: Boolean) {
     val haptik = LocalHapticFeedback.current
     NavigationBar {
         Bereich.entries.forEach { b ->
             val gewaehlt = aktiv == b
-            var stupser by remember { mutableIntStateOf(0) }
             NavigationBarItem(
                 selected = gewaehlt,
                 onClick = {
-                    stupser++
-                    haptik.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    if (!gewaehlt) onWahl(b)
+                    if (!gewaehlt) {
+                        haptik.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onWahl(b)
+                    }
                 },
                 icon = {
-                    WackelSymbol(
-                        icon = if (gewaehlt) b.iconAktiv else b.icon,
-                        stupser = stupser,
-                        punkt = b == Bereich.MEHR && mehrPunkt,
-                    )
+                    BadgedBox(badge = { if (b == Bereich.MEHR && mehrPunkt) Badge() }) {
+                        Icon(if (gewaehlt) b.iconAktiv else b.icon, contentDescription = null)
+                    }
                 },
                 label = { Text(b.titel, fontWeight = if (gewaehlt) FontWeight.SemiBold else null) },
             )
         }
-    }
-}
-
-/** Symbol, das beim Antippen kurz hüpft und hin- und herwackelt. */
-@Composable
-private fun WackelSymbol(icon: ImageVector, stupser: Int, punkt: Boolean) {
-    val drehung = remember { Animatable(0f) }
-    val groesse = remember { Animatable(1f) }
-    LaunchedEffect(stupser) {
-        if (stupser == 0) return@LaunchedEffect
-        launch {
-            drehung.animateTo(
-                0f,
-                keyframes {
-                    durationMillis = 560
-                    -15f at 70
-                    12f at 160
-                    -8f at 260
-                    4f at 360
-                    -1.5f at 460
-                },
-            )
-        }
-        groesse.snapTo(0.75f)
-        groesse.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = 420f))
-    }
-    BadgedBox(badge = { if (punkt) Badge() }) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.graphicsLayer {
-                rotationZ = drehung.value
-                scaleX = groesse.value
-                scaleY = groesse.value
-            },
-        )
     }
 }
 

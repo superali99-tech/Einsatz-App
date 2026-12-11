@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -73,7 +74,7 @@ import de.firstresponder.einsatzstatistik.logik.zeitpunktDeutsch
 
 private const val XLSX_TYP = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-/** Reiter "Mehr": Excel-Austausch, Backup, Darstellung, Hinweise und Quellen. */
+/** Reiter "Mehr": Profil, Kollegen, Sichern, Einstellungen (Updates, Benachrichtigung, Darstellung), Hinweise, Datenschutz. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MehrScreen(
@@ -94,7 +95,7 @@ fun MehrScreen(
                         Column {
                             Text("Mehr", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Profil, Kollegen, Sichern, Darstellung, Quellen",
+                                "Profil, Kollegen, Sichern, Einstellungen, Datenschutz",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -145,6 +146,8 @@ fun MehrScreen(
                 ) { backupStarten("Einsatz-App-Backup_$heute.json") }
             }
 
+            BereichsTitel("Einstellungen")
+
             UpdateKarte(vm)
 
             BenachrichtigungKarte(vm.system)
@@ -170,6 +173,8 @@ fun MehrScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            BereichsTitel("Infos & Rechtliches")
 
             AbschnittKarte("Hinweise") {
                 Vorgaben.HINWEISE.forEach { h ->
@@ -220,6 +225,8 @@ fun MehrScreen(
                 }
             }
 
+            RechtlichesKarte(vm)
+
             AbschnittKarte("Über die App") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -233,8 +240,8 @@ fun MehrScreen(
                         )
                         Text(
                             "Alle Einsatzdaten bleiben ausschließlich auf diesem Gerät, auch dein Konto – es gibt keinen " +
-                                "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für die Suche nach " +
-                                "Updates genutzt (abschaltbar). Regelmäßig ein Backup speichern, damit beim Handywechsel " +
+                                "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für Updates genutzt " +
+                                "(automatische Suche abschaltbar). Regelmäßig ein Backup speichern, damit beim Handywechsel " +
                                 "nichts verloren geht.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -246,28 +253,55 @@ fun MehrScreen(
     }
 }
 
-/** Installierte Version, gefundene Updates und die Update-Suche. */
+/**
+ * Update-Suche: installierte Version und die Suche. Ist eine neue Version da, stehen dort
+ * „Aktualisieren“ und ihre Neuerungen.
+ */
 @Composable
 private fun UpdateKarte(vm: AppViewModel) {
+    val uri = LocalUriHandler.current
     AbschnittKarte("Updates", icon = Icons.Filled.SystemUpdate) {
         val u = vm.update
         if (u != null) {
-            Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+            val farbe = MaterialTheme.colorScheme.onTertiaryContainer
+            Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Neue Version ${u.version}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = farbe,
+                            )
+                            Text("Installiert: ${vm.versionName}", style = MaterialTheme.typography.bodySmall, color = farbe)
+                        }
+                        Button(
+                            onClick = { if (vm.updateDirekt) vm.aktualisieren() else runCatching { uri.openUri(u.seite) } },
+                            enabled = !vm.updateLaedt,
+                        ) { Text("Aktualisieren") }
+                    }
+                    if (vm.updateLaedt) {
+                        val f = vm.updateFortschritt
+                        if (f != null) {
+                            LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
                         Text(
-                            "Version ${u.version} ist verfügbar",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                        Text(
-                            "Installiert: ${vm.versionName}",
+                            "Wird geladen …" + if (f != null) " ${(f * 100).toInt()} %" else "",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            color = farbe,
                         )
                     }
-                    FilledTonalButton(onClick = vm::updateAnsehen) { Text("Ansehen") }
+                    HorizontalDivider(color = farbe.copy(alpha = 0.18f))
+                    Text("Neuerungen", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = farbe)
+                    UpdateNeuerungen(u.hinweise, farbe = farbe)
+                    Text(
+                        updateHinweis(vm.updateDirekt, vm.system),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = farbe.copy(alpha = 0.8f),
+                    )
                 }
             }
         } else {
@@ -281,7 +315,7 @@ private fun UpdateKarte(vm: AppViewModel) {
         Text(stand, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Aktion(
             icon = Icons.Filled.Refresh,
-            titel = if (vm.updateSucht) "Suche läuft …" else "Jetzt nach Updates suchen",
+            titel = if (vm.updateSucht) "Suche läuft …" else "Nach Updates suchen",
             text = "Fragt auf GitHub nach einer neueren Version. Einsatzdaten werden dabei nicht gesendet.",
             aktiv = !vm.updateSucht,
         ) { vm.updatePruefen() }
@@ -300,10 +334,22 @@ private fun UpdateKarte(vm: AppViewModel) {
         Aktion(
             icon = Icons.Filled.AutoAwesome,
             titel = "Was ist neu?",
-            text = "Die Neuerungen dieser Version",
+            text = "Die Neuerungen der installierten Version ${vm.versionName}",
             aktiv = true,
         ) { vm.neuigkeitenOeffnen() }
     }
+}
+
+/** Überschrift zwischen den Karten, z. B. „Einstellungen“. */
+@Composable
+private fun BereichsTitel(titel: String) {
+    Text(
+        titel,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+    )
 }
 
 /** Erklärt die Einsatz-Benachrichtigung und zeigt, ob sie erlaubt ist. */
@@ -353,20 +399,24 @@ internal fun Zeile(
     }
 }
 
+/** Antippbare Zeile mit Symbol, Titel und Erklärung. [gefahr]: rot, z. B. für Löschen. */
 @Composable
-internal fun Aktion(icon: ImageVector, titel: String, text: String, aktiv: Boolean, onClick: () -> Unit) {
+internal fun Aktion(icon: ImageVector, titel: String, text: String, aktiv: Boolean, gefahr: Boolean = false, onClick: () -> Unit) {
+    val farbe = when {
+        !aktiv -> MaterialTheme.colorScheme.outline
+        gefahr -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
     Zeile(
         onClick = onClick,
         aktiv = aktiv,
-        links = {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (aktiv) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            )
-        },
+        links = { Icon(icon, contentDescription = null, tint = farbe) },
     ) {
-        Text(titel, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            titel,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (gefahr && aktiv) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

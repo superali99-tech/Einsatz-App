@@ -1,18 +1,18 @@
 package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.animation.AnimatedContent
+import de.firstresponder.einsatzstatistik.ZUSTIMMUNG_FEHLT
+import de.firstresponder.einsatzstatistik.RechtsSeite
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,17 +162,14 @@ fun AnmeldeBereich(vm: AppViewModel, snackbar: SnackbarHostState, startSeite: St
     }
     AnimatedContent(
         targetState = seite,
-        transitionSpec = {
-            val vor = targetState.ordinal > initialState.ordinal
-            (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { if (vor) it / 5 else -it / 5 } + fadeIn(tween(200)))
-                .togetherWith(slideOutHorizontally(tween(180)) { if (vor) -it / 6 else it / 6 } + fadeOut(tween(150)))
-        },
+        transitionSpec = { seitenWechsel(vorwaerts = targetState.ordinal > initialState.ordinal) },
         label = "KontoSeite",
     ) { s ->
         when (s) {
             KontoSeite.WILLKOMMEN -> Willkommen(
                 onRegistrieren = { seite = KontoSeite.REGISTRIEREN },
                 onAnmelden = { seite = KontoSeite.ANMELDEN },
+                onLesen = vm::rechtsSeiteOeffnen,
             )
             KontoSeite.REGISTRIEREN -> Registrieren(vm, snackbar, vorbelegt, onZurueck = {
                 vm.codeAusblenden()
@@ -196,7 +193,7 @@ fun AnmeldeBereich(vm: AppViewModel, snackbar: SnackbarHostState, startSeite: St
 }
 
 @Composable
-private fun Willkommen(onRegistrieren: () -> Unit, onAnmelden: () -> Unit) {
+private fun Willkommen(onRegistrieren: () -> Unit, onAnmelden: () -> Unit, onLesen: (RechtsSeite) -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
@@ -235,7 +232,7 @@ private fun Willkommen(onRegistrieren: () -> Unit, onAnmelden: () -> Unit) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Vorteil(Icons.Filled.CloudOff, "Funktioniert ohne Internet", "Einsätze erfassen und auswerten – auch im Funkloch.")
-                    Vorteil(Icons.Filled.Lock, "Alles bleibt auf deinem Handy", "Konto und Einsätze werden nirgendwohin hochgeladen.")
+                    Vorteil(Icons.Filled.Lock, "Alles bleibt auf deinem Handy", "Die App lädt Konto und Einsätze nirgendwohin hoch.")
                     Vorteil(Icons.Filled.GroupAdd, "Kollegen einladen", "Deine Fahrzeuge, Orte und Stichwörter mit einem Fingertipp teilen.")
                 }
             }
@@ -246,6 +243,7 @@ private fun Willkommen(onRegistrieren: () -> Unit, onAnmelden: () -> Unit) {
             OutlinedButton(onClick = onAnmelden, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Ich habe schon ein Konto – Anmelden")
             }
+            RechtsLinks(onLesen)
         }
     }
 }
@@ -312,12 +310,13 @@ private fun Registrieren(vm: AppViewModel, snackbar: SnackbarHostState, vorbeleg
     var email by rememberSaveable { mutableStateOf(vorbelegt?.email.orEmpty()) }
     var telefon by rememberSaveable { mutableStateOf(vorbelegt?.telefon.orEmpty()) }
     var code by rememberSaveable { mutableStateOf("") }
+    var zugestimmt by rememberSaveable { mutableStateOf(vorbelegt != null && vorbelegt.zugestimmt > 0) }
     var fehler by remember { mutableStateOf<String?>(null) }
     val fokus = LocalFocusManager.current
     val codeDa = vm.angezeigterCode != null
 
     fun senden() {
-        fehler = vm.registrierungPruefen(vorname, nachname, email, telefon) ?: vm.codeSenden(telefon)
+        fehler = vm.registrierungPruefen(vorname, nachname, email, telefon, zugestimmt) ?: vm.codeSenden(telefon)
         if (fehler == null) code = ""
     }
 
@@ -336,6 +335,14 @@ private fun Registrieren(vm: AppViewModel, snackbar: SnackbarHostState, vorbeleg
             fokus.clearFocus()
             if (!codeDa) senden()
         }
+        ZustimmungZeile(
+            zugestimmt = zugestimmt,
+            onAendern = {
+                zugestimmt = it
+                if (fehler == ZUSTIMMUNG_FEHLT) fehler = null
+            },
+            onLesen = vm::rechtsSeiteOeffnen,
+        )
         FehlerText(fehler)
         if (!codeDa) {
             Button(onClick = { senden() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
@@ -350,10 +357,10 @@ private fun Registrieren(vm: AppViewModel, snackbar: SnackbarHostState, vorbeleg
             )
         } else {
             CodeFeld(code, { code = it.filter { c -> c.isDigit() }.take(6); fehler = null }) {
-                fehler = vm.registrieren(vorname, nachname, email, telefon, code)
+                fehler = vm.registrieren(vorname, nachname, email, telefon, code, zugestimmt)
             }
             Button(
-                onClick = { fehler = vm.registrieren(vorname, nachname, email, telefon, code) },
+                onClick = { fehler = vm.registrieren(vorname, nachname, email, telefon, code, zugestimmt) },
                 enabled = code.length == 6,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text("Registrieren") }
@@ -691,6 +698,7 @@ fun KontoKarte(vm: AppViewModel) {
     val k = vm.konto ?: return
     var bearbeiten by remember { mutableStateOf(false) }
     var abmeldenFragen by remember { mutableStateOf(false) }
+    var loeschenFragen by remember { mutableStateOf(false) }
     AbschnittKarte("Dein Profil", icon = Icons.Filled.Person) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(50)) {
@@ -717,8 +725,16 @@ fun KontoKarte(vm: AppViewModel) {
             "Deine Einsätze bleiben auf dem Handy. Anmelden mit Telefonnummer und Code.",
             aktiv = true,
         ) { abmeldenFragen = true }
+        Aktion(
+            Icons.Filled.DeleteForever,
+            "Konto und alle Daten löschen",
+            "Profil, Einsätze, Listen und Einstellungen von diesem Handy entfernen",
+            aktiv = true,
+            gefahr = true,
+        ) { loeschenFragen = true }
     }
     if (bearbeiten) ProfilDialog(vm) { bearbeiten = false }
+    if (loeschenFragen) AllesLoeschenDialog(vm) { loeschenFragen = false }
     if (abmeldenFragen) {
         AlertDialog(
             onDismissRequest = { abmeldenFragen = false },
@@ -739,6 +755,51 @@ fun KontoKarte(vm: AppViewModel) {
             dismissButton = { TextButton(onClick = { abmeldenFragen = false }) { Text("Abbrechen") } },
         )
     }
+}
+
+/** Sicherheitsabfrage vor „Konto und alle Daten löschen“. */
+@Composable
+private fun AllesLoeschenDialog(vm: AppViewModel, onSchliessen: () -> Unit) {
+    val anzahl = vm.daten.value.einsaetze.size
+    var sicher by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onSchliessen,
+        icon = { Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text("Wirklich alles löschen?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Gelöscht werden dein Konto, " + (if (anzahl == 1) "1 Einsatz" else "$anzahl Einsätze") +
+                        ", deine Listen, die Besatzung und alle Einstellungen – auf diesem Handy. " +
+                        "Das lässt sich nicht rückgängig machen.",
+                )
+                Text(
+                    "Tipp: Vorher unter „Daten sichern“ ein Backup speichern.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = sicher, role = Role.Checkbox, onClick = { sicher = !sicher }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = sicher, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+                    Text("Ja, alles löschen", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSchliessen()
+                    vm.allesLoeschen()
+                },
+                enabled = sicher,
+            ) { Text("Endgültig löschen", color = if (sicher) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline) }
+        },
+        dismissButton = { TextButton(onClick = onSchliessen) { Text("Abbrechen") } },
+    )
 }
 
 @Composable

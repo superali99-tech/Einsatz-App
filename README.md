@@ -61,10 +61,15 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Excel-Import** der bisherigen Arbeitsmappe – vorhandene Einsätze werden nicht doppelt übernommen
   (auch Backups und Einladungen werden über „Excel, Backup oder Einladung öffnen“ geöffnet)
 - **Backup** in eine Datei und Wiederherstellen (z. B. für einen Handywechsel)
-- **Updates:** Neue Versionen werden in der App angezeigt (Hinweis über der Einsatzliste und unter *Mehr*),
-  nach einem Update einmal „Was ist neu“
+- **Einstellungen → Updates:** „Nach Updates suchen“. Gibt es eine neue Version, stehen dort
+  **„Aktualisieren“** und die Neuerungen. Auf Android lädt „Aktualisieren“ die neue APK direkt in der App
+  (Android fragt dann nur noch „Aktualisieren?“), auf dem iPhone öffnet sich die Download-Seite.
+  Zusätzlich ein Hinweis über der Einsatzliste und nach einem Update einmal „Was ist neu“
 - Dunkles oder helles Design, Hinweise und Quellen aus der Vorlage
-- Lebendige Bedienung: wackelnde Symbole in der unteren Leiste, federnde Übergänge, wachsende Diagramme
+- **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
+  (*Mehr → Infos & Rechtliches*); bei der Registrierung wird zugestimmt
+- **Konto und alle Daten löschen** (*Mehr → Dein Profil*)
+- Ruhige untere Leiste; die Seiten federn beim Wechseln weich hinein, Diagramme wachsen
 
 ## Datenschutz
 
@@ -73,26 +78,35 @@ Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst 
 und Einladungen (Einladungen enthalten keine Einsätze). Internet nutzt die App nur für die Update-Suche: Sie fragt bei
 GitHub (`api.github.com`) nach der neuesten Version dieses Projekts. Dabei sieht GitHub die IP-Adresse und
 die Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatische Suche (höchstens zweimal
-am Tag beim Öffnen) lässt sich unter *Mehr → Updates* abschalten. Keine Patientennamen eintragen.
+am Tag beim Öffnen) lässt sich unter *Mehr → Einstellungen → Updates* abschalten. „Aktualisieren“ lädt
+die neue Version von GitHub. Keine Patientennamen eintragen.
 Android kann die App-Daten in die verschlüsselte Geräte-Sicherung übernehmen, wenn diese auf dem Handy
 eingeschaltet ist.
 
+Die vollständige Datenschutzerklärung und die Nutzungsbedingungen stehen in der App
+(`shared/…/data/Rechtliches.kt`). Ändert sich ihr Stand (`Rechtliches.STAND`), fragt die App nach dem
+Update einmal erneut nach der Zustimmung. Die Texte sind eine sorgfältige Vorlage, keine Rechtsberatung;
+wer die App über den Freundeskreis hinaus verteilt, sollte sie prüfen lassen und ggf. ein Impressum
+mit Name und Anschrift ergänzen.
+
 ## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.2.0.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
+1. Die Datei `Einsatz-App-1.3.0.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
 3. „Installieren“ antippen. Mindestens Android 8.0 nötig.
 4. Ab Android 13 fragt die App beim ersten laufenden Einsatz, ob sie Benachrichtigungen zeigen darf.
 
-**Updates:** Eine neue Version lässt sich nur über die alte installieren, wenn sie mit demselben
-Schlüssel signiert ist – dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter
+**Updates:** In der App unter *Mehr → Einstellungen → Updates* auf **„Aktualisieren“** tippen. Beim
+ersten Mal fragt Android, ob die Einsatz-App Apps installieren darf – erlauben, zurück und noch einmal
+„Aktualisieren“. Alternativ die neue APK wie oben über die alte installieren. Das klappt nur, wenn
+sie mit demselben Schlüssel signiert ist – dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter
 *Mehr → Backup speichern* sichern, die alte App deinstallieren, die neue installieren und das Backup
 wiederherstellen.
 
 ## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
 
-Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.2.0.ipa`. Ohne kostenpflichtiges
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.3.0.ipa`. Ohne kostenpflichtiges
 Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
 
 1. Auf einem **Windows-PC oder Mac** [Sideloadly](https://sideloadly.io) installieren
@@ -120,13 +134,13 @@ Apple-Chip und einem mit Intel-Chip, beide Dateien sind gleichwertig).
 Die App sucht unter `releases/latest` dieses GitHub-Projekts (eingestellt in `app/build.gradle.kts`,
 `UPDATE_REPO`). So erscheint der Hinweis in der App:
 
-1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.3.0`;
+1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.4.0`;
    dieselben Werte in `iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) und in
    `shared/…/data/Neuigkeiten.kt` oben eintragen, was neu ist.
 2. `./gradlew assembleRelease` mit demselben Schlüssel bauen; die `.ipa` aus dem iOS-Workflow holen.
-3. Auf GitHub ein Release mit dem Tag `v1.3.0` anlegen und APK und `.ipa` anhängen. Der Release-Text
-   erscheint im Update-Hinweis der App. Auf Android lädt „Herunterladen“ die APK, auf dem iPhone öffnet
-   sich die Release-Seite.
+3. Auf GitHub ein Release mit dem Tag `v1.4.0` anlegen und APK und `.ipa` anhängen. Der Release-Text
+   erscheint in der App als „Neuerungen“. Auf Android lädt „Aktualisieren“ die angehängte APK direkt,
+   auf dem iPhone öffnet sich die Release-Seite.
 
 ## Selbst bauen
 
@@ -165,7 +179,8 @@ Ohne diese Datei wird der Release-Build mit dem Debug-Schlüssel signiert.
 
 prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Statistiken, Excel-Export,
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
-laufenden Einsatzes, das Lesen der GitHub-Antwort bei der Update-Suche, Konto-Regeln und Einladungen.
+laufenden Einsatzes, das Lesen der GitHub-Antwort bei der Update-Suche, Konto-Regeln und Einladungen,
+Vollständigkeit der Rechtstexte für Android und iPhone.
 Die eigenen Bausteine für ZIP, Deflate, XML, Zahlen und Kalenderwochen werden mit den Ergebnissen der
 Java-Bibliotheken verglichen.
 Mit `EINSATZ_VORLAGE=/pfad/zur/Arbeitsmappe.xlsx` wird zusätzlich der Import einer echten Arbeitsmappe
@@ -182,12 +197,12 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | Ordner | Inhalt |
 |---|---|
 | `shared/src/commonMain/` | Gemeinsamer Code für Android und iPhone (Kotlin Multiplatform) |
-| `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung |
+| `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung, Rechtstexte |
 | `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz |
 | `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |
 | `  update/` | Suche nach neuen Versionen (GitHub-Releases) |
 | `  ui/` | Oberfläche mit Compose Multiplatform (Anmeldung, Einsätze, Editor, Statistik, Stammdaten, Mehr) |
-| `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen |
+| `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen, Update installieren |
 | `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen |
 | `app/` | Android-App: Start, Benachrichtigung mit Knöpfen |
 | `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |

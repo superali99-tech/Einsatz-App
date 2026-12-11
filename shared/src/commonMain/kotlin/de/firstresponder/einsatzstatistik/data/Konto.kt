@@ -14,6 +14,10 @@ data class Konto(
     val email: String,
     val telefon: String,
     val registriert: Long,
+    /** Stand der Datenschutzerklärung und Nutzungsbedingungen, denen zugestimmt wurde ("" = noch nicht). */
+    val rechtsstand: String = "",
+    /** Zeitpunkt der Zustimmung (Millisekunden), 0 = noch nicht. */
+    val zugestimmt: Long = 0L,
 ) {
     val name: String get() = listOf(vorname, nachname).filter { it.isNotBlank() }.joinToString(" ")
 
@@ -23,13 +27,18 @@ data class Konto(
         put("email", email)
         put("telefon", telefon)
         put("registriert", registriert)
+        put("rechtsstand", rechtsstand)
+        put("zugestimmt", zugestimmt)
     }.toString()
 
     companion object {
         fun ausJson(text: String): Konto? = try {
             val o = jsonObjekt(text)
-            Konto(o.text("vorname"), o.text("nachname"), o.text("email"), o.text("telefon"), o.zahlLong("registriert", 0L))
-                .takeIf { it.telefon.isNotBlank() }
+            Konto(
+                o.text("vorname"), o.text("nachname"), o.text("email"), o.text("telefon"), o.zahlLong("registriert", 0L),
+                rechtsstand = o.text("rechtsstand"),
+                zugestimmt = o.zahlLong("zugestimmt", 0L),
+            ).takeIf { it.telefon.isNotBlank() }
         } catch (_: Exception) {
             null
         }

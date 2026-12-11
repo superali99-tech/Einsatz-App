@@ -5,6 +5,19 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.3.0",
+        listOf(
+            "Die untere Leiste bleibt jetzt ruhig – nur die Seiten federn beim Wechseln weich hinein.",
+            "Unter „Mehr → Einstellungen“ kannst du selbst nach Updates suchen. Gibt es eine neue Version, " +
+                "stehen dort „Aktualisieren“ und die Neuerungen.",
+            "Android: „Aktualisieren“ lädt die neue Version direkt in der App, du bestätigst nur noch. " +
+                "Deine Daten bleiben erhalten.",
+            "Neu: Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen unter „Mehr“.",
+            "Bei der Registrierung stimmst du Datenschutz und Nutzungsbedingungen zu.",
+            "„Konto und alle Daten löschen“ entfernt auf Wunsch alles von diesem Handy.",
+        ),
+    ),
+    Neuigkeit(
         "1.2.0",
         listOf(
             "Die App gibt es jetzt auch für das iPhone.",
