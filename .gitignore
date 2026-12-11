@@ -30,3 +30,7 @@ app/src/test/snapshots/
 iosApp/*.xcodeproj/
 iosApp/DerivedData/
 *.ipa
+
+# Ausnahme: veröffentlichte Versionen – hier holt sich die App ihre Updates
+!updates/*.apk
+!updates/*.ipa

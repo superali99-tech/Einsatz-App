@@ -61,9 +61,14 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Excel-Import** der bisherigen Arbeitsmappe – vorhandene Einsätze werden nicht doppelt übernommen
   (auch Backups und Einladungen werden über „Excel, Backup oder Einladung öffnen“ geöffnet)
 - **Backup** in eine Datei und Wiederherstellen (z. B. für einen Handywechsel)
-- **Einstellungen → Updates:** „Nach Updates suchen“. Gibt es eine neue Version, stehen dort
-  **„Aktualisieren“** und die Neuerungen. Auf Android lädt „Aktualisieren“ die neue APK direkt in der App
-  (Android fragt dann nur noch „Aktualisieren?“), auf dem iPhone öffnet sich die Download-Seite.
+- **Automatische Updates (Android):** Die App sucht beim Öffnen (höchstens einmal pro Stunde) nach einer
+  neuen Version, lädt sie im Hintergrund, prüft sie (gleiche App, neuer, gleicher Schlüssel, Prüfsumme)
+  und installiert sie, **sobald man die App verlässt – nie während eines laufenden Einsatzes**. Ab Android 12
+  geht das ohne Nachfrage, wenn der App einmal „Apps installieren“ erlaubt wurde (*Mehr → Einstellungen →
+  Updates*); danach kurz die Meldung „Einsatz-App aktualisiert“. Sonst fragt die App einmal „Version … ist
+  bereit – Jetzt installieren“. Abschaltbar unter *Mehr → Einstellungen → Updates*
+- **Einstellungen → Updates:** „Nach Updates suchen“, Stand des Downloads, **„Aktualisieren“** bzw.
+  **„Jetzt installieren“** und die Neuerungen. Auf dem iPhone öffnet „Aktualisieren“ die Download-Seite.
   Zusätzlich ein Hinweis über der Einsatzliste und nach einem Update einmal „Was ist neu“
 - Dunkles oder helles Design, Hinweise und Quellen aus der Vorlage
 - **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
@@ -75,11 +80,12 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 
 Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät – es gibt keinen
 Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups
-und Einladungen (Einladungen enthalten keine Einsätze). Internet nutzt die App nur für die Update-Suche: Sie fragt bei
-GitHub (`api.github.com`) nach der neuesten Version dieses Projekts. Dabei sieht GitHub die IP-Adresse und
-die Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatische Suche (höchstens zweimal
-am Tag beim Öffnen) lässt sich unter *Mehr → Einstellungen → Updates* abschalten. „Aktualisieren“ lädt
-die neue Version von GitHub. Keine Patientennamen eintragen.
+und Einladungen (Einladungen enthalten keine Einsätze). Internet nutzt die App nur für Updates: Sie liest
+bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
+`api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
+Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens
+einmal pro Stunde beim Öffnen) lassen sich unter *Mehr → Einstellungen → Updates* abschalten.
+Keine Patientennamen eintragen.
 Android kann die App-Daten in die verschlüsselte Geräte-Sicherung übernehmen, wenn diese auf dem Handy
 eingeschaltet ist.
 
@@ -91,22 +97,26 @@ mit Name und Anschrift ergänzen.
 
 ## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.3.1.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
+1. Die Datei `Einsatz-App-1.4.0.apk` aufs Handy laden (z. B. aus dem Ordner
+   [`updates`](updates/), per Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
 3. „Installieren“ antippen. Mindestens Android 8.0 nötig.
 4. Ab Android 13 fragt die App beim ersten laufenden Einsatz, ob sie Benachrichtigungen zeigen darf.
 
-**Updates:** In der App unter *Mehr → Einstellungen → Updates* auf **„Aktualisieren“** tippen. Beim
-ersten Mal fragt Android, ob die Einsatz-App Apps installieren darf – erlauben, zurück und noch einmal
-„Aktualisieren“. Alternativ die neue APK wie oben über die alte installieren. Das klappt nur, wenn
-sie mit demselben Schlüssel signiert ist – dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter
-*Mehr → Backup speichern* sichern, die alte App deinstallieren, die neue installieren und das Backup
-wiederherstellen.
+**Updates:** Ab Version 1.4.0 kommen sie von selbst (siehe oben). Damit es ganz ohne Nachfrage geht,
+einmal unter *Mehr → Einstellungen → Updates* auf **„Einmal erlauben: Apps installieren“** tippen und
+den Schalter für die Einsatz-App einschalten. Von Hand: dort **„Aktualisieren“** tippen, oder die neue
+APK wie oben über die alte installieren. Das klappt nur, wenn sie mit demselben Schlüssel signiert ist –
+dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter *Mehr → Backup speichern* sichern,
+die alte App deinstallieren, die neue installieren und das Backup wiederherstellen.
+
+Versionen bis 1.3.1 suchen nur unter den GitHub-Releases; dort einmal 1.4.0 von Hand installieren.
 
 ## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
 
-Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.3.1.ipa`. Ohne kostenpflichtiges
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.4.0.ipa` (im Ordner [`updates`](updates/)
+oder als Artefakt des iOS-Workflows). Ohne kostenpflichtiges
 Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
 
 1. Auf einem **Windows-PC oder Mac** [Sideloadly](https://sideloadly.io) installieren
@@ -131,16 +141,22 @@ Apple-Chip und einem mit Intel-Chip, beide Dateien sind gleichwertig).
 
 ## Neue Version veröffentlichen
 
-Die App sucht unter `releases/latest` dieses GitHub-Projekts (eingestellt in `app/build.gradle.kts`,
-`UPDATE_REPO`). So erscheint der Hinweis in der App:
+Die App liest `updates/neueste.json` im Standard-Zweig dieses GitHub-Projekts
+(`https://raw.githubusercontent.com/<UPDATE_REPO>/HEAD/updates/neueste.json`, `UPDATE_REPO` steht in
+`app/build.gradle.kts`). Daneben liegen die App-Dateien. Gibt es den Ordner nicht, fragt sie wie früher
+nach `releases/latest`. Das Projekt muss dafür öffentlich bleiben.
 
-1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.4.0`;
+1. In `app/build.gradle.kts` `versionCode` erhöhen und `versionName` setzen, z. B. `1.4.1`;
    dieselben Werte in `iosApp/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) und in
-   `shared/…/data/Neuigkeiten.kt` oben eintragen, was neu ist.
-2. `./gradlew assembleRelease` mit demselben Schlüssel bauen; die `.ipa` aus dem iOS-Workflow holen.
-3. Auf GitHub ein Release mit dem Tag `v1.4.0` anlegen und APK und `.ipa` anhängen. Der Release-Text
-   erscheint in der App als „Neuerungen“. Auf Android lädt „Aktualisieren“ die angehängte APK direkt,
-   auf dem iPhone öffnet sich die Release-Seite.
+   `shared/…/data/Neuigkeiten.kt` oben eintragen, was neu ist (das erscheint in der App als „Neuerungen“).
+2. `./gradlew assembleRelease` mit **demselben Schlüssel** bauen (sonst lehnt die App das Update ab).
+3. `python3 werkzeuge/update_veroeffentlichen.py --apk app/build/outputs/apk/release/app-release.apk`
+   – kopiert die APK nach `updates/`, entfernt die alte und schreibt `neueste.json` (Version,
+   Prüfsumme, Größe, Neuerungen) und `updates/README.md`.
+4. Committen und pushen. Nach spätestens etwa fünf Minuten finden die Apps die neue Version, laden sie und
+   installieren sie beim nächsten Verlassen der App.
+5. Für das iPhone die `.ipa` aus dem iOS-Workflow holen und mit `--ipa Datei.ipa` genauso eintragen
+   (das iPhone öffnet bei „Aktualisieren“ die Seite des Ordners `updates`).
 
 ## Selbst bauen
 
@@ -179,7 +195,8 @@ Ohne diese Datei wird der Release-Build mit dem Debug-Schlüssel signiert.
 
 prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Statistiken, Excel-Export,
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
-laufenden Einsatzes, das Lesen der GitHub-Antwort bei der Update-Suche, Konto-Regeln und Einladungen,
+laufenden Einsatzes, das Lesen von `neueste.json` und der GitHub-Antwort bei der Update-Suche, den
+Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln und Einladungen,
 Vollständigkeit der Rechtstexte für Android und iPhone.
 Die eigenen Bausteine für ZIP, Deflate, XML, Zahlen und Kalenderwochen werden mit den Ergebnissen der
 Java-Bibliotheken verglichen.
@@ -200,11 +217,13 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung, Rechtstexte |
 | `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz |
 | `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |
-| `  update/` | Suche nach neuen Versionen (GitHub-Releases) |
+| `  update/` | Suche nach neuen Versionen (`updates/neueste.json`, sonst GitHub-Releases) |
 | `  ui/` | Oberfläche mit Compose Multiplatform (Anmeldung, Einsätze, Editor, Statistik, Stammdaten, Mehr) |
-| `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen, Update installieren |
+| `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen, Update laden und installieren |
 | `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen |
-| `app/` | Android-App: Start, Benachrichtigung mit Knöpfen |
+| `app/` | Android-App: Start, Benachrichtigung mit Knöpfen, Hinweis nach dem Update |
+| `updates/` | Veröffentlichte Versionen und `neueste.json` – hier holt sich die App ihre Updates |
+| `werkzeuge/` | `update_veroeffentlichen.py`: neue Version in `updates/` eintragen |
 | `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |
 
 Kotlin · Compose Multiplatform · Material 3 · Android ab 8.0 (minSdk 26, targetSdk 36) · iOS ab 16

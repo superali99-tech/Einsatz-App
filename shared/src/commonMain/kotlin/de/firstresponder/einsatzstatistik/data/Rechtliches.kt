@@ -18,9 +18,14 @@ data class Bibliothek(val name: String, val urheber: String, val lizenz: String,
  */
 object Rechtliches {
 
-    /** Stand der Texte. Ändert er sich, fragt die App nach einem Update erneut nach der Zustimmung. */
+    /**
+     * Stand der Fassung, der zugestimmt wurde. Nur bei wesentlichen Änderungen erhöhen – dann fragt
+     * die App nach einem Update erneut nach der Zustimmung.
+     */
     const val STAND = "2026-12-10"
-    const val STAND_TEXT = "10. Dezember 2026"
+
+    /** Datum der aktuellen Texte (auch kleine Ergänzungen ohne neue Zustimmung). */
+    const val STAND_TEXT = "11. Dezember 2026"
 
     private const val GITHUB_DATENSCHUTZ =
         "https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement"
@@ -94,15 +99,20 @@ object Rechtliches {
                                 "GitHub (GitHub, Inc., USA, ein Unternehmen von Microsoft):",
                         )
                         add(
-                            "• Update-Suche: beim Öffnen der App höchstens zweimal am Tag und wenn du „Nach Updates " +
-                                "suchen“ tippst. Die automatische Suche lässt sich unter Mehr → Einstellungen → " +
-                                "Updates ausschalten.",
+                            "• Update-Suche: beim Öffnen der App höchstens einmal pro Stunde und wenn du „Nach Updates " +
+                                "suchen“ tippst. Die App liest dabei eine kleine Datei mit der neuesten Versionsnummer " +
+                                "aus dem Projekt auf GitHub.",
                         )
                         add(
                             if (ios) {
-                                "• „Aktualisieren“ öffnet die Download-Seite im Browser."
+                                "• „Aktualisieren“ öffnet die Download-Seite im Browser. Die automatische Suche lässt " +
+                                    "sich unter Mehr → Einstellungen → Updates ausschalten."
                             } else {
-                                "• „Aktualisieren“: Erst wenn du es tippst, lädt die App die neue Version von GitHub."
+                                "• Automatische Updates: Gibt es eine neue Version, lädt die App sie von GitHub und " +
+                                    "installiert sie, sobald du die App verlässt – nie während eines laufenden Einsatzes. " +
+                                    "Vorher prüft sie, ob die Datei vollständig, unverändert und mit demselben Schlüssel " +
+                                    "signiert ist wie die installierte App. Unter Mehr → Einstellungen → Updates kannst " +
+                                    "du das ausschalten; dann lädt die App erst, wenn du „Aktualisieren“ tippst."
                             },
                         )
                         add(
@@ -115,7 +125,7 @@ object Rechtliches {
                         add(
                             "Rechtsgrundlage ist das berechtigte Interesse an einer aktuellen und sicheren App " +
                                 "(Art. 6 Abs. 1 lit. f DSGVO). Du kannst jederzeit widersprechen, indem du die " +
-                                "automatische Suche ausschaltest.",
+                                "automatischen Updates ausschaltest.",
                         )
                         add(
                             "Tippst du auf einen Link (z. B. bei den Quellen), öffnet sich die Seite im Browser. " +
@@ -160,8 +170,10 @@ object Rechtliches {
                         listOf(
                             "• Benachrichtigungen: für die Benachrichtigung im Einsatz (ab Android 13 fragt Android vorher).",
                             "• Internet: nur für Updates.",
-                            "• Apps installieren: damit „Aktualisieren“ die neue Version installieren kann. Android " +
-                                "fragt beim ersten Update, ob du das erlaubst.",
+                            "• Apps installieren: damit die App ihre eigenen Updates installieren kann. Android " +
+                                "fragt einmal, ob du das erlaubst. Ab Android 12 installiert die App danach ihre " +
+                                "Updates ohne weitere Nachfrage (Berechtigung „Updates ohne Nachfrage“). Andere Apps " +
+                                "installiert sie damit nicht.",
                             "Die App hat keinen Zugriff auf Standort, Kontakte, Fotos, Kamera, Mikrofon oder " +
                                 "Telefon. Dateien sieht sie nur, wenn du sie selbst auswählst.",
                         )
@@ -195,7 +207,7 @@ object Rechtliches {
                         "• Datenübertragbarkeit (Art. 20 DSGVO): Excel-Export oder Backup unter „Mehr“.",
                         "• Löschung (Art. 17 DSGVO): einzelne Einsätze löschen oder unter Mehr → Dein Profil " +
                             "„Konto und alle Daten löschen“ – oder die App deinstallieren.",
-                        "• Widerspruch (Art. 21 DSGVO): die automatische Update-Suche ausschalten.",
+                        "• Widerspruch (Art. 21 DSGVO): die automatischen Updates ausschalten.",
                         "Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren " +
                             "(Art. 77 DSGVO), zum Beispiel bei der deines Bundeslandes.",
                     ),
@@ -289,6 +301,8 @@ object Rechtliches {
                     listOf(
                         "Es gibt keinen Anspruch auf Updates, Fehlerbehebungen oder eine bestimmte Verfügbarkeit. " +
                             "Die App kann jederzeit geändert oder eingestellt werden.",
+                        "Auf Android installiert die App neue Versionen selbst, solange „Automatisch aktualisieren“ " +
+                            "eingeschaltet ist – nie während eines laufenden Einsatzes. Deine Daten bleiben dabei erhalten.",
                     ),
                 ),
                 RechtsAbschnitt(

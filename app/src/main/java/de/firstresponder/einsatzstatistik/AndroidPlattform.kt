@@ -4,10 +4,18 @@ import android.content.Context
 import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.plattform.AndroidEinstellungen
+import de.firstresponder.einsatzstatistik.plattform.EINSTELLUNGEN_DATEI
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
 import de.firstresponder.einsatzstatistik.plattform.Plattform
-import de.firstresponder.einsatzstatistik.plattform.apkLadenUndInstallieren
+import de.firstresponder.einsatzstatistik.plattform.apkBereit
+import de.firstresponder.einsatzstatistik.plattform.apkInstallationOeffnen
+import de.firstresponder.einsatzstatistik.plattform.apkLaden
+import de.firstresponder.einsatzstatistik.plattform.apkStillInstallieren
+import de.firstresponder.einsatzstatistik.plattform.installierenErlaubenOeffnen
+import de.firstresponder.einsatzstatistik.plattform.installierenErlaubt
+import de.firstresponder.einsatzstatistik.plattform.stillesUpdateMoeglich
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.Path
@@ -22,7 +30,7 @@ class AndroidPlattform(ctx: Context) : Plattform {
     override val datenOrdner: Path = app.filesDir.absolutePath.toPath()
     override val tempOrdner: Path = app.cacheDir.absolutePath.toPath()
     override val einstellungen: Einstellungen =
-        AndroidEinstellungen(app.getSharedPreferences("einstellungen", Context.MODE_PRIVATE))
+        AndroidEinstellungen(app.getSharedPreferences(EINSTELLUNGEN_DATEI, Context.MODE_PRIVATE))
     override val system: String = "android"
     override val versionName: String = BuildConfig.VERSION_NAME
     override val versionNummer: Int = BuildConfig.VERSION_CODE
@@ -40,8 +48,20 @@ class AndroidPlattform(ctx: Context) : Plattform {
 
     override val kannUpdateInstallieren: Boolean = true
 
-    override suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) =
-        apkLadenUndInstallieren(app, url, version, "Einsatz-App/$versionName", fortschritt)
+    override val updateStillMoeglich: Boolean get() = stillesUpdateMoeglich
+
+    override val updateErlaubnisFehlt: Boolean get() = !installierenErlaubt(app)
+
+    override fun updateErlaubnisOeffnen() = installierenErlaubenOeffnen(app)
+
+    override suspend fun updateBereit(update: VerfuegbaresUpdate): Boolean = apkBereit(app, update)
+
+    override suspend fun updateLaden(update: VerfuegbaresUpdate, fortschritt: (Float?) -> Unit) =
+        apkLaden(app, update, "Einsatz-App/$versionName", fortschritt)
+
+    override suspend fun updateInstallieren(update: VerfuegbaresUpdate, still: Boolean) {
+        if (still) apkStillInstallieren(app, update) else apkInstallationOeffnen(app, update)
+    }
 
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = withContext(Dispatchers.IO) {
         val v = URL(url).openConnection() as HttpURLConnection

@@ -94,6 +94,8 @@ class BildschirmTest {
     fun vorbereiten() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         TestEinstellungen.werte.clear()
+        TestUpdate.bereit = false
+        TestUpdate.erlaubnisFehlt = false
         angemeldet()
     }
 
@@ -148,15 +150,19 @@ class BildschirmTest {
     }
 
     private val beispielUpdate = VerfuegbaresUpdate(
-        version = "1.4.0",
-        titel = "Version 1.4.0",
-        hinweise = "Neu in dieser Version:\n• Neue Statistik nach Wochentagen\n• Schnellere Suche in der Einsatzliste\n• Kleine Verbesserungen",
-        seite = "https://github.com/beispiel/app/releases/tag/v1.4.0",
-        download = "https://github.com/beispiel/app/releases/download/v1.4.0/app.apk",
+        version = "1.5.0",
+        titel = "Version 1.5.0",
+        hinweise = "• Neue Statistik nach Wochentagen\n• Schnellere Suche in der Einsatzliste\n• Kleine Verbesserungen",
+        seite = "https://github.com/beispiel/app/tree/HEAD/updates",
+        download = "https://raw.githubusercontent.com/beispiel/app/HEAD/updates/Einsatz-App-1.5.0.apk",
+        sha256 = "ab".repeat(32),
+        groesse = 2_000_000L,
     )
 
+    /** Version 1.5.0 wurde eben gefunden (also nicht gleich wieder im Internet nachsehen). */
     private fun updateGefunden() {
         TestEinstellungen.werte["update_gefunden"] = Aktualisierung.alsJson(beispielUpdate)
+        TestEinstellungen.werte["update_geprueft"] = System.currentTimeMillis()
     }
 
     /** Zeigt Seite [nr] eines [seiten]-mal so hohen Bildschirms – wie nach dem Scrollen. */
@@ -291,7 +297,7 @@ class BildschirmTest {
     fun updateWirdGeladen() {
         updateGefunden()
         val vm = vm()
-        check(vm.update?.version == "1.4.0" && vm.updateDirekt)
+        check(vm.update?.version == "1.5.0" && vm.updateDirekt)
         vm.aktualisieren()
         check(vm.updateLaedt && vm.updateFortschritt == 0.42f)
         paparazzi.snapshot("mehr_update_laedt") {
@@ -299,9 +305,44 @@ class BildschirmTest {
         }
     }
 
+    /** Android 12+ mit Erlaubnis: geladen, kommt beim Verlassen der App von selbst. */
+    @Test
+    fun updateKommtVonSelbst() {
+        updateGefunden()
+        TestUpdate.bereit = true
+        val vm = geladenesVm()
+        vm.appSichtbar()
+        check(vm.updateBereit && vm.updateOhneNachfrage && !vm.updateDialogOffen)
+        paparazzi.snapshot("update_bereit_liste") { Rahmen { EinsatzApp(vm) } }
+        paparazzi.snapshot("mehr_update_bereit") {
+            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        }
+    }
+
+    /** Ohne Erlaubnis „Apps installieren“: einmal fragen, und unter „Mehr“ das Erlauben anbieten. */
+    @Test
+    fun updateMitNachfrage() {
+        updateGefunden()
+        TestUpdate.bereit = true
+        TestUpdate.erlaubnisFehlt = true
+        val vm = geladenesVm()
+        vm.appSichtbar()
+        check(vm.updateBereit && vm.updateDialogOffen && vm.updateErlaubnisZeigen)
+        paparazzi.snapshot("update_bereit_dialog") { Rahmen { EinsatzApp(vm) } }
+        vm.updateDialogSchliessen()
+        paparazzi.snapshot("mehr_update_erlauben") {
+            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        }
+        paparazzi.snapshot("mehr_update_erlauben_2") {
+            Rahmen { Seite(2, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        }
+        vm.neuigkeitenOeffnen()
+        paparazzi.snapshot("neuigkeiten_erlauben") { Rahmen { EinsatzApp(vm) } }
+    }
+
     @Test
     fun rechtliches() {
-        seiten("datenschutz", 4) { RechtsSeiteAnzeige(RechtsSeite.DATENSCHUTZ, "android", "beispiel/einsatz-app") {} }
+        seiten("datenschutz", 5) { RechtsSeiteAnzeige(RechtsSeite.DATENSCHUTZ, "android", "beispiel/einsatz-app") {} }
         seiten("datenschutz_ios", 4, dunkel = false) { RechtsSeiteAnzeige(RechtsSeite.DATENSCHUTZ, "ios", "beispiel/einsatz-app") {} }
         seiten("nutzung", 3) { RechtsSeiteAnzeige(RechtsSeite.NUTZUNG, "android", "beispiel/einsatz-app") {} }
         seiten("lizenzen", 2) { RechtsSeiteAnzeige(RechtsSeite.LIZENZEN, "android", "beispiel/einsatz-app") {} }
@@ -471,12 +512,22 @@ private class TestPlattform(ordner: File) : Plattform {
     override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) = Unit
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = throw IOException("Kein Internet im Test")
 
-    // Wie auf dem Android-Handy: „Aktualisieren“ lädt direkt. Im Test bleibt der Download bei 42 % stehen.
+    // Wie auf einem Android-12-Handy: „Aktualisieren“ lädt direkt. Im Test bleibt der Download bei 42 % stehen.
     override val kannUpdateInstallieren: Boolean = true
-    override suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) {
+    override val updateStillMoeglich: Boolean = true
+    override val updateErlaubnisFehlt: Boolean get() = TestUpdate.erlaubnisFehlt
+    override suspend fun updateBereit(update: VerfuegbaresUpdate): Boolean = TestUpdate.bereit
+    override suspend fun updateLaden(update: VerfuegbaresUpdate, fortschritt: (Float?) -> Unit) {
         fortschritt(0.42f)
         awaitCancellation()
     }
+    override suspend fun updateInstallieren(update: VerfuegbaresUpdate, still: Boolean) = Unit
+}
+
+/** Stand des Updates im Test: schon geladen? Fehlt die Erlaubnis „Apps installieren“? */
+private object TestUpdate {
+    var bereit = false
+    var erlaubnisFehlt = false
 }
 
 private object TestEinstellungen : Einstellungen {

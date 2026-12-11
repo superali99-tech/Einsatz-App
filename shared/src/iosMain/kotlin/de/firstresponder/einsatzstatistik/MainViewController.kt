@@ -36,7 +36,7 @@ fun dateiOeffnen(url: NSURL) {
 
 /** Die App kommt in den Vordergrund (wie onStart auf Android). */
 fun imVordergrund() {
-    IosApp.vm.updateAutomatischPruefen()
+    IosApp.vm.appSichtbar()
 }
 
 /**

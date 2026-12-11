@@ -215,9 +215,27 @@ private fun HauptBereich(
 
     val update = vm.update
     if (update != null && vm.updateDialogOffen) {
-        UpdateDialog(update, vm.updateDirekt, vm.system, onAktualisieren = vm::aktualisieren, onSchliessen = vm::updateDialogSchliessen)
+        UpdateDialog(
+            update,
+            vm.updateDirekt,
+            vm.system,
+            onAktualisieren = vm::aktualisieren,
+            onSchliessen = vm::updateDialogSchliessen,
+            bereit = vm.updateBereit,
+        )
     }
-    if (vm.neuigkeitenZeigen) NeuigkeitenDialog(vm.versionName, vm::neuigkeitenGesehen)
+    if (vm.neuigkeitenZeigen) {
+        // Nach dem Update auf eine Version mit automatischen Updates gleich die Erlaubnis anbieten.
+        val erlauben = if (vm.updateErlaubnisZeigen) {
+            "Updates erlauben" to {
+                vm.neuigkeitenGesehen()
+                vm.updateErlaubnisOeffnen()
+            }
+        } else {
+            null
+        }
+        NeuigkeitenDialog(vm.versionName, vm::neuigkeitenGesehen, erlauben)
+    }
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
 }
 
@@ -240,9 +258,23 @@ private fun EinsaetzeKopf(vm: AppViewModel) {
             merkerEinsatz[0]?.let { LaufenderEinsatzKarte(it, onFortsetzen = vm::neuerEinsatz, modifier = Modifier.padding(top = 4.dp)) }
         }
         AnimatedVisibility(visible = bannerZeigen, enter = rein, exit = raus) {
-            merkerUpdate[0]?.let { UpdateBanner(it, onAnsehen = vm::updateAnsehen, onSpaeter = vm::updateAusblenden, modifier = Modifier.padding(top = 4.dp)) }
+            merkerUpdate[0]?.let {
+                val (titel, text) = updateBannerTexte(vm, it)
+                UpdateBanner(titel, text, onAnsehen = vm::updateAnsehen, onSpaeter = vm::updateAusblenden, modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
+}
+
+/** Überschrift und Zeile des Update-Hinweises – je nachdem, wie weit die neue Version ist. */
+private fun updateBannerTexte(vm: AppViewModel, u: VerfuegbaresUpdate): Pair<String, String> = when {
+    vm.updateLaedt -> "Version ${u.version} wird geladen" to
+        ((vm.updateFortschritt?.let { "${(it * 100).toInt()} %" } ?: "Einen Moment …") +
+            if (vm.updateOhneNachfrage) " – danach kommt sie von selbst" else "")
+    vm.updateWirdInstalliert -> "Version ${u.version} wird installiert" to "Danach die App einfach wieder öffnen"
+    vm.updateBereit && vm.updateOhneNachfrage -> "Version ${u.version} ist bereit" to "Wird installiert, sobald du die App verlässt"
+    vm.updateBereit -> "Version ${u.version} ist bereit" to "Antippen zum Installieren"
+    else -> "Neue Version ${u.version} verfügbar" to "Antippen, um zu sehen, was neu ist"
 }
 
 /**

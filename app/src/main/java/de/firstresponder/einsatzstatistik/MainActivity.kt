@@ -75,9 +75,27 @@ class MainActivity : ComponentActivity() {
         dateiAusIntent(intent)
     }
 
+    /** Hat die App selbst eine andere App geöffnet (Datei wählen, Teilen, Link)? */
+    private var andereAppGeoeffnet = false
+
     override fun onStart() {
         super.onStart()
-        vm.updateAutomatischPruefen()
+        andereAppGeoeffnet = false
+        vm.appSichtbar()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Wer die App verlässt, bekommt ein geladenes Update jetzt installiert – nicht aber, wenn die
+        // App gerade selbst etwas geöffnet hat (Datei wählen, Teilen …) oder sich nur dreht.
+        vm.appVerlassen(extern = andereAppGeoeffnet || isChangingConfigurations)
+    }
+
+    /** Alle Starts anderer Seiten aus der App laufen hier durch (auch Dateiauswahl und Teilen). */
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        andereAppGeoeffnet = true
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     /** Antippen der Einsatz-Benachrichtigung öffnet direkt das Formular. */

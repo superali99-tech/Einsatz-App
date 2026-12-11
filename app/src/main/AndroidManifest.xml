@@ -5,8 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Nur für die Suche nach neuen Versionen und deren Download (GitHub); Einsatzdaten werden nie gesendet -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- „Aktualisieren“: neue Version laden und die Installation öffnen (Android fragt einmal nach) -->
+    <!-- Updates: neue Version laden und installieren (Android fragt einmal, ob die App das darf) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Ab Android 12: eigene Updates ohne weitere Nachfrage installieren, wenn man die App verlässt -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:allowBackup="true"
@@ -49,6 +51,15 @@
         <receiver
             android:name=".benachrichtigung.EinsatzAktionEmpfaenger"
             android:exported="false" />
+
+        <!-- Nach einem automatischen Update: kurzer Hinweis „Einsatz-App aktualisiert“ -->
+        <receiver
+            android:name=".update.NachUpdateEmpfaenger"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -1,6 +1,7 @@
 package de.firstresponder.einsatzstatistik.plattform
 
 import de.firstresponder.einsatzstatistik.data.Entwurf
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import okio.FileSystem
 import okio.Path
 
@@ -61,14 +62,39 @@ interface Plattform {
     /** Lädt eine Internetadresse (nur für die Update-Prüfung). Wirft bei Fehlern. */
     suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort
 
-    /** Kann „Aktualisieren“ die neue Version selbst laden und installieren? (Android ja, iPhone nein) */
+    /** Kann die App neue Versionen selbst laden und installieren? (Android ja, iPhone nein) */
     val kannUpdateInstallieren: Boolean get() = false
 
     /**
-     * Lädt die neue Version von [url] und öffnet die Installation des Systems.
-     * [fortschritt] bekommt 0..1 (null = Größe unbekannt). Wirft bei Fehlern, der Text wird angezeigt.
+     * Kann dieses Gerät eigene Updates grundsätzlich ohne Nachfrage installieren?
+     * (Android ab Version 12, wenn „Apps installieren“ erlaubt ist – siehe [updateErlaubnisFehlt].)
      */
-    suspend fun updateInstallieren(url: String, version: String, fortschritt: (Float?) -> Unit) {
+    val updateStillMoeglich: Boolean get() = false
+
+    /** Fehlt noch die Erlaubnis „Apps installieren“ für diese App? Wird bei jedem Aufruf neu ermittelt. */
+    val updateErlaubnisFehlt: Boolean get() = false
+
+    /** Öffnet die Einstellung, in der man der App „Apps installieren“ erlaubt. */
+    fun updateErlaubnisOeffnen() {}
+
+    /** Ist die Datei für [update] schon vollständig geladen und geprüft? (Lädt nichts.) */
+    suspend fun updateBereit(update: VerfuegbaresUpdate): Boolean = false
+
+    /**
+     * Lädt die neue Version (falls noch nicht geschehen) und prüft sie: richtige App, neuer als die
+     * installierte, gleiche Signatur, Prüfsumme. [fortschritt] bekommt 0..1 (null = Größe unbekannt).
+     * Wirft bei Fehlern, der Text wird angezeigt.
+     */
+    suspend fun updateLaden(update: VerfuegbaresUpdate, fortschritt: (Float?) -> Unit) {
+        throw UnsupportedOperationException("Auf diesem Gerät bitte die Download-Seite benutzen.")
+    }
+
+    /**
+     * Installiert die geladene Version. [still]: ohne Nachfrage, während die App im Hintergrund ist
+     * (nur wenn [updateStillMoeglich] und die Erlaubnis da ist); sonst öffnet sich die Installation
+     * des Systems mit Nachfrage. Wirft, wenn die Installation nicht gestartet werden konnte.
+     */
+    suspend fun updateInstallieren(update: VerfuegbaresUpdate, still: Boolean) {
         throw UnsupportedOperationException("Auf diesem Gerät bitte die Download-Seite benutzen.")
     }
 }

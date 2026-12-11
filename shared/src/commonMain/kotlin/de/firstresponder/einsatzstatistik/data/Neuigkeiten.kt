@@ -5,6 +5,19 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.4.0",
+        listOf(
+            "Android: Neue Versionen kommen jetzt von selbst. Die App lädt sie automatisch und installiert " +
+                "sie, sobald du sie verlässt – nie während eines laufenden Einsatzes. Abschaltbar unter " +
+                "„Mehr → Einstellungen → Updates“.",
+            "Ab Android 12 geht das ganz ohne Nachfrage, wenn du der Einsatz-App einmal „Apps installieren“ " +
+                "erlaubst.",
+            "Ruhige Seitenwechsel: Nichts wackelt mehr. Die Seiten werden nur kurz eingeblendet, " +
+                "die untere Leiste bleibt stehen.",
+            "Deine Einsätze und Einstellungen bleiben bei jedem Update erhalten.",
+        ),
+    ),
+    Neuigkeit(
         "1.3.1",
         listOf(
             "Ruhige Seitenwechsel: Nichts wackelt mehr. Die Seiten werden nur kurz eingeblendet, " +

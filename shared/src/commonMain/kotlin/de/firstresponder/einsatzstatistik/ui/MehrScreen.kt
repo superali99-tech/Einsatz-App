@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -241,7 +245,7 @@ fun MehrScreen(
                         Text(
                             "Alle Einsatzdaten bleiben ausschließlich auf diesem Gerät, auch dein Konto – es gibt keinen " +
                                 "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für Updates genutzt " +
-                                "(automatische Suche abschaltbar). Regelmäßig ein Backup speichern, damit beim Handywechsel " +
+                                "(automatische Updates abschaltbar). Regelmäßig ein Backup speichern, damit beim Handywechsel " +
                                 "nichts verloren geht.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,11 +259,12 @@ fun MehrScreen(
 
 /**
  * Update-Suche: installierte Version und die Suche. Ist eine neue Version da, stehen dort
- * „Aktualisieren“ und ihre Neuerungen.
+ * „Aktualisieren“ und ihre Neuerungen; auf Android auch, ob sie schon geladen ist und wann sie kommt.
  */
 @Composable
 private fun UpdateKarte(vm: AppViewModel) {
     val uri = LocalUriHandler.current
+    val android = vm.system != "ios"
     AbschnittKarte("Updates", icon = Icons.Filled.SystemUpdate) {
         val u = vm.update
         if (u != null) {
@@ -278,8 +283,23 @@ private fun UpdateKarte(vm: AppViewModel) {
                         }
                         Button(
                             onClick = { if (vm.updateDirekt) vm.aktualisieren() else runCatching { uri.openUri(u.seite) } },
-                            enabled = !vm.updateLaedt,
-                        ) { Text("Aktualisieren") }
+                            enabled = !vm.updateLaedt && !vm.updateWirdInstalliert,
+                        ) { Text(if (vm.updateDirekt && vm.updateBereit) "Jetzt installieren" else "Aktualisieren") }
+                    }
+                    updateZustand(vm)?.let { z ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (vm.updateBereit) Icons.Filled.CheckCircle else Icons.Filled.Autorenew,
+                                contentDescription = null,
+                                tint = farbe,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(z, style = MaterialTheme.typography.bodyMedium, color = farbe)
+                        }
+                    }
+                    vm.updateFehler?.let { f ->
+                        Text(f, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     if (vm.updateLaedt) {
                         val f = vm.updateFortschritt
@@ -298,7 +318,7 @@ private fun UpdateKarte(vm: AppViewModel) {
                     Text("Neuerungen", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = farbe)
                     UpdateNeuerungen(u.hinweise, farbe = farbe)
                     Text(
-                        updateHinweis(vm.updateDirekt, vm.system),
+                        updateHinweis(vm.updateDirekt, vm.system, vonSelbst = vm.updateBereit && vm.updateOhneNachfrage),
                         style = MaterialTheme.typography.bodySmall,
                         color = farbe.copy(alpha = 0.8f),
                     )
@@ -324,12 +344,25 @@ private fun UpdateKarte(vm: AppViewModel) {
             links = { Icon(Icons.Filled.Autorenew, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             rechts = { Switch(checked = vm.automatischeUpdates, onCheckedChange = vm::automatischeUpdatesSetzen) },
         ) {
-            Text("Automatisch nachsehen", style = MaterialTheme.typography.bodyLarge)
+            Text(if (android) "Automatisch aktualisieren" else "Automatisch nachsehen", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "Beim Öffnen der App, höchstens zweimal am Tag",
+                if (android) {
+                    "Neue Versionen lädt die App selbst und installiert sie, sobald du sie verlässt – " +
+                        "nie während eines Einsatzes."
+                } else {
+                    "Beim Öffnen der App, höchstens einmal pro Stunde"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (vm.updateErlaubnisZeigen) {
+            Aktion(
+                icon = Icons.Filled.VerifiedUser,
+                titel = "Einmal erlauben: Apps installieren",
+                text = "Dann kommen Updates ganz von selbst, ohne Nachfrage. Die App installiert damit nur ihre eigenen Updates.",
+                aktiv = true,
+            ) { vm.updateErlaubnisOeffnen() }
         }
         Aktion(
             icon = Icons.Filled.AutoAwesome,
@@ -338,6 +371,15 @@ private fun UpdateKarte(vm: AppViewModel) {
             aktiv = true,
         ) { vm.neuigkeitenOeffnen() }
     }
+}
+
+/** Was mit der gefundenen Version gerade passiert (nur Android); null = nichts Besonderes. */
+private fun updateZustand(vm: AppViewModel): String? = when {
+    !vm.updateDirekt || vm.updateLaedt -> null
+    vm.updateWirdInstalliert -> "Wird gerade installiert …"
+    !vm.updateBereit -> null
+    vm.updateOhneNachfrage -> "Geladen. Wird installiert, sobald du die App verlässt."
+    else -> "Geladen und bereit zur Installation."
 }
 
 /** Überschrift zwischen den Karten, z. B. „Einstellungen“. */

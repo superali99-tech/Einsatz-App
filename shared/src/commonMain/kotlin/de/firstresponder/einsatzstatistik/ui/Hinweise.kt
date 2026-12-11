@@ -153,9 +153,9 @@ fun PulsPunkt(farbe: Color) {
     }
 }
 
-/** Hinweis über der Einsatzliste, wenn eine neue Version bereitsteht. */
+/** Hinweis über der Einsatzliste, wenn eine neue Version bereitsteht ([titel] und [text] je nach Stand). */
 @Composable
-fun UpdateBanner(u: VerfuegbaresUpdate, onAnsehen: () -> Unit, onSpaeter: () -> Unit, modifier: Modifier = Modifier) {
+fun UpdateBanner(titel: String, text: String, onAnsehen: () -> Unit, onSpaeter: () -> Unit, modifier: Modifier = Modifier) {
     val vordergrund = MaterialTheme.colorScheme.onTertiaryContainer
     Card(
         onClick = onAnsehen,
@@ -168,13 +168,13 @@ fun UpdateBanner(u: VerfuegbaresUpdate, onAnsehen: () -> Unit, onSpaeter: () -> 
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Neue Version ${u.version} verfügbar",
+                    titel,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = vordergrund,
                 )
                 Text(
-                    "Antippen, um zu sehen, was neu ist",
+                    text,
                     style = MaterialTheme.typography.bodySmall,
                     color = vordergrund.copy(alpha = 0.8f),
                 )
@@ -186,7 +186,10 @@ fun UpdateBanner(u: VerfuegbaresUpdate, onAnsehen: () -> Unit, onSpaeter: () -> 
     }
 }
 
-/** Neue Version gefunden: Neuerungen ansehen und „Aktualisieren“. */
+/**
+ * Neue Version gefunden: Neuerungen ansehen und „Aktualisieren“. [bereit]: Sie ist schon geladen
+ * und wird mit „Jetzt installieren“ installiert.
+ */
 @Composable
 fun UpdateDialog(
     u: VerfuegbaresUpdate,
@@ -194,12 +197,13 @@ fun UpdateDialog(
     system: String,
     onAktualisieren: () -> Unit,
     onSchliessen: () -> Unit,
+    bereit: Boolean = false,
 ) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onSchliessen,
         icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
-        title = { Text("Version ${u.version} ist da") },
+        title = { Text(if (bereit) "Version ${u.version} ist bereit" else "Version ${u.version} ist da") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Neuerungen", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -219,16 +223,18 @@ fun UpdateDialog(
                     runCatching { uri.openUri(u.seite) }
                     onSchliessen()
                 }
-            }) { Text("Aktualisieren") }
+            }) { Text(if (direkt && bereit) "Jetzt installieren" else "Aktualisieren") }
         },
         dismissButton = { TextButton(onClick = onSchliessen) { Text("Später") } },
     )
 }
 
-/** Was nach „Aktualisieren“ passiert – je nach Gerät. */
-fun updateHinweis(direkt: Boolean, system: String): String = when {
-    direkt -> "Die neue Version wird geladen, danach fragt Android, ob die App aktualisiert werden soll. " +
-        "Deine Einsätze bleiben erhalten."
+/** Was nach „Aktualisieren“ passiert – je nach Gerät. [vonSelbst]: Das Update kommt ohnehin beim Verlassen der App. */
+fun updateHinweis(direkt: Boolean, system: String, vonSelbst: Boolean = false): String = when {
+    direkt && vonSelbst -> "Du musst nichts tun. Wer nicht warten will: „Jetzt installieren“ – Android fragt dann " +
+        "kurz nach. Deine Einsätze bleiben erhalten."
+    direkt -> "Android fragt kurz nach – einmal „Aktualisieren“ tippen (beim ersten Mal auch „Apps installieren“ " +
+        "erlauben). Deine Einsätze bleiben erhalten."
     system == "ios" -> "Die Download-Seite öffnet sich. Die neue Datei wie beim ersten Mal mit Sideloadly auf " +
         "das iPhone bringen – deine Einsätze bleiben erhalten."
     else -> "Die Download-Seite öffnet sich im Browser. Die neue Datei laden und antippen – deine Einsätze " +
@@ -269,15 +275,16 @@ fun UpdateNeuerungen(text: String, farbe: Color = Color.Unspecified, maxZeilen: 
     }
 }
 
-/** "Was ist neu" nach einem Update. */
+/** "Was ist neu" nach einem Update. [zusatz]: weiterer Knopf, z. B. „Updates erlauben“. */
 @Composable
-fun NeuigkeitenDialog(version: String, onOk: () -> Unit) {
+fun NeuigkeitenDialog(version: String, onOk: () -> Unit, zusatz: Pair<String, () -> Unit>? = null) {
     AlertDialog(
         onDismissRequest = onOk,
         icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
         title = { Text("Neu in Version ${aktuelleNeuigkeit(version).version}") },
         text = { NeuigkeitenInhalt(version) },
         confirmButton = { TextButton(onClick = onOk) { Text("Alles klar") } },
+        dismissButton = zusatz?.let { (titel, aktion) -> { TextButton(onClick = aktion) { Text(titel) } } },
     )
 }
 

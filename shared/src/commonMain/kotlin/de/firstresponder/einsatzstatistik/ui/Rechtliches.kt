@@ -67,6 +67,7 @@ import de.firstresponder.einsatzstatistik.data.LIZENZ_APACHE_2
 import de.firstresponder.einsatzstatistik.data.LIZENZ_BSD_3_SKIA
 import de.firstresponder.einsatzstatistik.data.RechtsText
 import de.firstresponder.einsatzstatistik.data.Rechtliches
+import de.firstresponder.einsatzstatistik.logik.datumDeutsch
 import de.firstresponder.einsatzstatistik.logik.zeitpunktDeutsch
 
 // ====================================================================== Seiten
@@ -245,7 +246,8 @@ fun RechtlichesKarte(vm: AppViewModel) {
         val k = vm.konto
         if (k != null && k.zugestimmt > 0) {
             Text(
-                "Zugestimmt am ${zeitpunktDeutsch(k.zugestimmt)} (Stand ${Rechtliches.STAND_TEXT})",
+                "Zugestimmt am ${zeitpunktDeutsch(k.zugestimmt)}" +
+                    (if (k.rechtsstand.isNotBlank()) " (Fassung vom ${datumDeutsch(k.rechtsstand)})" else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

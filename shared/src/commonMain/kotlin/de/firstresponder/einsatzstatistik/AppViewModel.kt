@@ -38,9 +38,13 @@ import de.firstresponder.einsatzstatistik.plattform.ganzzahl
 import de.firstresponder.einsatzstatistik.plattform.setzen
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
 import de.firstresponder.einsatzstatistik.update.Pruefergebnis
+import de.firstresponder.einsatzstatistik.update.UpdateSchluessel
+import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -327,6 +331,14 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         updateZuletztGeprueft = 0L
         updateAusgeblendet = null
         automatischeUpdates = true
+        updateBereit = false
+        updateFehler = null
+        updateWirdInstalliert = false
+        updateStillGescheitert = false
+        nachLadenInstallieren = false
+        bereitGezeigt = null
+        ladeFehler = null
+        stillWarten?.cancel()
         darstellung = Darstellung.DUNKEL
         rechtsSeite = null
         meldung("Alle Daten wurden von diesem Handy gelöscht")
@@ -399,6 +411,11 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         private set
     var updateZuletztGeprueft by mutableStateOf(prefs.zahl(P_GEPRUEFT, 0L))
         private set
+
+    /**
+     * Android: neue Versionen selbst laden und installieren. iPhone: nur nachsehen.
+     * (Dieselbe Einstellung wie früher „Automatisch nachsehen“.)
+     */
     var automatischeUpdates by mutableStateOf(prefs.wahr(P_AUTOMATISCH, true))
         private set
 
@@ -408,10 +425,103 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     var neuigkeitenZeigen by mutableStateOf(false)
         private set
 
-    /** Beim Öffnen der App: höchstens zweimal am Tag still nachsehen. */
+    /** Die neue Version wird gerade geladen (Android). */
+    var updateLaedt by mutableStateOf(false)
+        private set
+
+    /** Fortschritt beim Laden, 0..1; null = noch unbekannt. */
+    var updateFortschritt by mutableStateOf<Float?>(null)
+        private set
+
+    /** Die neue Version ist geladen, geprüft und kann installiert werden (Android). */
+    var updateBereit by mutableStateOf(false)
+        private set
+
+    /** Warum Laden oder Installieren zuletzt nicht geklappt hat. */
+    var updateFehler by mutableStateOf<String?>(null)
+        private set
+
+    /** Android: Der App fehlt noch die Erlaubnis „Apps installieren“. */
+    var updateErlaubnisFehlt by mutableStateOf(plattform.kannUpdateInstallieren && plattform.updateErlaubnisFehlt)
+        private set
+
+    /** Die Installation ohne Nachfrage wurde eben gestartet (kurz nach dem Verlassen der App). */
+    var updateWirdInstalliert by mutableStateOf(false)
+        private set
+
+    /**
+     * Die Installation ohne Nachfrage hat für diese Version nicht geklappt (die alte Version läuft
+     * noch) – dann fragt die App, statt es noch einmal still zu versuchen.
+     */
+    var updateStillGescheitert by mutableStateOf(false)
+        private set
+
+    /**
+     * Lädt „Aktualisieren“ die neue Version direkt in der App (Android mit APK)?
+     * Sonst öffnet „Aktualisieren“ die Download-Seite im Browser (iPhone).
+     */
+    val updateDirekt: Boolean get() = plattform.kannUpdateInstallieren && update?.download != null
+
+    /** Kommt die neue Version von selbst, sobald man die App verlässt? (Android 12+, erlaubt, eingeschaltet) */
+    val updateOhneNachfrage: Boolean
+        get() = updateDirekt && automatischeUpdates && plattform.updateStillMoeglich && !updateErlaubnisFehlt &&
+            !updateStillGescheitert
+
+    /** Hinweis „Einmal erlauben“ zeigen? Danach kommen Updates ohne Nachfrage (Android 12+). */
+    val updateErlaubnisZeigen: Boolean
+        get() = plattform.kannUpdateInstallieren && plattform.updateStillMoeglich && automatischeUpdates && updateErlaubnisFehlt
+
+    private var appSichtbar = false
+
+    /** Die App hat selbst eine Seite des Systems geöffnet (Installation, Einstellungen). */
+    private var externOffen = false
+
+    /** Nach dem Laden gleich installieren: „Aktualisieren“ wurde getippt. */
+    private var nachLadenInstallieren = false
+    private var bereitWirdGeprueft = false
+
+    /** Version und Zeitpunkt des letzten fehlgeschlagenen Downloads (nicht ständig neu versuchen). */
+    private var ladeFehler: Pair<String, Long>? = null
+
+    /** Für diese Version wurde „Version … ist bereit“ in dieser Sitzung schon gezeigt. */
+    private var bereitGezeigt: String? = null
+
+    /** Wartet nach dem Start der stillen Installation, ob die neue Version kommt. */
+    private var stillWarten: Job? = null
+
+    /**
+     * Gerade passiert etwas, das ein Neustart der App stören würde: ein Einsatz läuft oder ist
+     * offen, ein Import wartet, eine Datei wird geschrieben, ein Code wird angezeigt …
+     */
+    private val beschaeftigt: Boolean
+        get() = entwurf != null || editorSichtbar || importVorschau != null || einladungVorschau != null ||
+            arbeitet || angezeigterCode != null
+
+    /** Die App ist zu sehen (Android: onStart, iPhone: im Vordergrund). */
+    fun appSichtbar() {
+        appSichtbar = true
+        externOffen = false
+        updateErlaubnisFehlt = plattform.kannUpdateInstallieren && plattform.updateErlaubnisFehlt
+        stillPruefen()
+        updateAutomatischPruefen()
+        bereitPruefen()
+    }
+
+    /**
+     * Die App ist nicht mehr zu sehen (Android: onStop). Ein geladenes Update wird jetzt ohne
+     * Nachfrage installiert – nie während eines Einsatzes. [extern]: Die App hat selbst eine andere
+     * Seite geöffnet (Datei wählen, Teilen, Link); man kommt gleich zurück, also nicht installieren.
+     */
+    fun appVerlassen(extern: Boolean = false) {
+        appSichtbar = false
+        if (extern || externOffen) return
+        stillInstallieren()
+    }
+
+    /** Beim Öffnen der App: höchstens einmal pro Stunde still nachsehen. */
     fun updateAutomatischPruefen() {
         if (!automatischeUpdates) return
-        if (jetztMillis() - updateZuletztGeprueft < 12 * 60 * 60 * 1000L) return
+        if (jetztMillis() - updateZuletztGeprueft < PRUEF_ABSTAND_MS) return
         updatePruefen(still = true)
     }
 
@@ -420,7 +530,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         updateSucht = true
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
-                Aktualisierung.abrufen(plattform.updateRepo, plattform.versionName, plattform.updateDatei) { url, kopf ->
+                Aktualisierung.abrufen(plattform.updateRepo, plattform.versionName, plattform.system, plattform.updateDatei) { url, kopf ->
                     plattform.httpGet(url, kopf)
                 }
             }
@@ -428,14 +538,23 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             val jetzt = jetztMillis()
             when (r) {
                 is Pruefergebnis.Neu -> {
+                    if (update?.version != r.update.version) {
+                        updateBereit = false
+                        updateFehler = null
+                        updateWirdInstalliert = false
+                        updateStillGescheitert = false
+                    }
                     update = r.update
                     updateZuletztGeprueft = jetzt
                     prefs.setzen(P_UPDATE to Aktualisierung.alsJson(r.update), P_GEPRUEFT to jetzt)
                     updateStatus = "Version ${r.update.version} ist verfügbar."
                     if (!still) updateDialogOffen = true
+                    bereitPruefen()
                 }
                 Pruefergebnis.Aktuell -> {
                     update = null
+                    updateBereit = false
+                    updateFehler = null
                     updateZuletztGeprueft = jetzt
                     prefs.setzen(P_UPDATE to null, P_GEPRUEFT to jetzt)
                     updateStatus = "Du hast die neueste Version."
@@ -452,39 +571,84 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     fun automatischeUpdatesSetzen(an: Boolean) {
         automatischeUpdates = an
         prefs.setzen(P_AUTOMATISCH to an)
-        if (an) updateAutomatischPruefen()
+        if (an) {
+            updateAutomatischPruefen()
+            bereitPruefen()
+        }
     }
 
     fun updateAnsehen() {
         if (update != null) updateDialogOffen = true
     }
 
-    /** Die neue Version wird gerade geladen (Android). */
-    var updateLaedt by mutableStateOf(false)
-        private set
-
-    /** Fortschritt beim Laden, 0..1; null = noch unbekannt. */
-    var updateFortschritt by mutableStateOf<Float?>(null)
-        private set
+    /** Android: Einstellung „Apps installieren“ öffnen – danach kommen Updates ohne Nachfrage. */
+    fun updateErlaubnisOeffnen() {
+        externOffen = true
+        plattform.updateErlaubnisOeffnen()
+    }
 
     /**
-     * Lädt „Aktualisieren“ die neue Version direkt in der App (Android mit angehängter APK)?
-     * Sonst öffnet „Aktualisieren“ die Download-Seite im Browser (iPhone).
+     * „Aktualisieren“ / „Jetzt installieren“ (Android): die neue Version laden, falls nötig, und die
+     * Installation von Android öffnen (dort einmal bestätigen, danach „Öffnen“).
      */
-    val updateDirekt: Boolean get() = plattform.kannUpdateInstallieren && update?.download != null
-
-    /** „Aktualisieren“ (Android): neue Version laden und die Installation von Android öffnen. */
     fun aktualisieren() {
         val u = update ?: return
-        val apk = u.download ?: return
-        if (!plattform.kannUpdateInstallieren || updateLaedt) return
+        if (!updateDirekt) return
         updateDialogOffen = false
+        when {
+            updateBereit -> mitNachfrageInstallieren(u)
+            updateLaedt -> {
+                nachLadenInstallieren = true
+                meldung("Version ${u.version} wird geladen …")
+            }
+            else -> {
+                nachLadenInstallieren = true
+                laden(u, still = false)
+            }
+        }
+    }
+
+    /** Liegt die neue Version schon geladen bereit? Sonst – wenn eingeschaltet – im Hintergrund laden. */
+    private fun bereitPruefen() {
+        val u = update ?: return
+        if (!updateDirekt || updateLaedt || bereitWirdGeprueft) return
+        if (updateBereit) {
+            dialogPruefen()
+            return
+        }
+        bereitWirdGeprueft = true
+        viewModelScope.launch {
+            val bereit = try {
+                plattform.updateBereit(u)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (_: Exception) {
+                false
+            }
+            bereitWirdGeprueft = false
+            if (update?.version != u.version || updateLaedt) return@launch
+            updateBereit = bereit
+            val f = ladeFehler
+            when {
+                bereit -> if (appSichtbar) dialogPruefen() else stillInstallieren()
+                !automatischeUpdates -> Unit
+                // Nach einem Fehler höchstens einmal pro Stunde neu versuchen (z. B. ohne Internet).
+                f != null && f.first == u.version && jetztMillis() - f.second < PRUEF_ABSTAND_MS -> Unit
+                else -> laden(u, still = true)
+            }
+        }
+    }
+
+    /** Lädt die neue Version. [still]: automatisch im Hintergrund (ohne Meldung). */
+    private fun laden(u: VerfuegbaresUpdate, still: Boolean) {
+        if (updateLaedt) return
         updateLaedt = true
         updateFortschritt = null
-        meldung("Version ${u.version} wird geladen …")
+        updateFehler = null
+        if (!still) meldung("Version ${u.version} wird geladen …")
         viewModelScope.launch {
             val fehler = try {
-                plattform.updateInstallieren(apk, u.version) { f -> viewModelScope.launch { updateFortschritt = f } }
+                plattform.updateLaden(u) { f -> viewModelScope.launch { updateFortschritt = f } }
                 null
             } catch (ex: CancellationException) {
                 throw ex
@@ -493,8 +657,122 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             }
             updateLaedt = false
             updateFortschritt = null
-            meldung(fehler ?: "Jetzt bei Android auf „Aktualisieren“ tippen – deine Daten bleiben erhalten")
+            if (update?.version != u.version) return@launch
+            if (fehler != null) {
+                updateFehler = fehler
+                ladeFehler = u.version to jetztMillis()
+                if (nachLadenInstallieren) meldung(fehler)
+                nachLadenInstallieren = false
+                return@launch
+            }
+            ladeFehler = null
+            updateBereit = true
+            when {
+                nachLadenInstallieren -> {
+                    nachLadenInstallieren = false
+                    mitNachfrageInstallieren(u)
+                }
+                appSichtbar -> dialogPruefen()
+                else -> stillInstallieren()
+            }
         }
+    }
+
+    /** Öffnet die Installation von Android (mit Nachfrage). */
+    private fun mitNachfrageInstallieren(u: VerfuegbaresUpdate) {
+        externOffen = true
+        viewModelScope.launch {
+            val fehler = try {
+                plattform.updateInstallieren(u, still = false)
+                null
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ex.message?.takeIf { it.isNotBlank() } ?: "Die Installation konnte nicht geöffnet werden."
+            }
+            if (fehler != null) {
+                externOffen = false
+                updateFehler = fehler
+                // Datei weg oder kaputt? Dann beim nächsten Mal neu prüfen und laden.
+                updateBereit = false
+                meldung(fehler)
+            } else {
+                meldung("Jetzt bei Android auf „Aktualisieren“ tippen – deine Daten bleiben erhalten")
+            }
+        }
+    }
+
+    /** Beim Verlassen der App: die geladene Version ohne Nachfrage installieren – nie während eines Einsatzes. */
+    private fun stillInstallieren() {
+        val u = update ?: return
+        if (appSichtbar || !updateBereit || updateLaedt) return
+        updateErlaubnisFehlt = plattform.kannUpdateInstallieren && plattform.updateErlaubnisFehlt
+        if (!updateOhneNachfrage || beschaeftigt) return
+        // Pro Version nur ein Versuch; klappt er nicht, fragt die App beim nächsten Öffnen.
+        if (prefs.text(UpdateSchluessel.STILL, "") == u.version) return
+        prefs.setzen(
+            UpdateSchluessel.STILL to u.version,
+            UpdateSchluessel.STILL_ZEIT to jetztMillis(),
+            UpdateSchluessel.STILL_FEHLER to null,
+        )
+        updateWirdInstalliert = true
+        viewModelScope.launch {
+            try {
+                plattform.updateInstallieren(u, still = true)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val grund = ex.message?.takeIf { it.isNotBlank() } ?: "unbekannter Fehler"
+                prefs.setzen(UpdateSchluessel.STILL_FEHLER to "${u.version}|$grund")
+                stillPruefen()
+            }
+        }
+    }
+
+    /**
+     * Lief die Installation ohne Nachfrage schon, aber die alte Version ist noch da? Kurz danach
+     * („wird installiert“) abwarten, später gilt sie als gescheitert – dann fragt die App.
+     */
+    private fun stillPruefen() {
+        val u = update
+        val versucht = prefs.text(UpdateSchluessel.STILL, "")
+        if (u == null || versucht != u.version) {
+            updateWirdInstalliert = false
+            updateStillGescheitert = false
+            // Eintrag von einem Update, das inzwischen installiert ist: aufräumen.
+            if (versucht.isNotEmpty() && !Aktualisierung.istNeuer(versucht, plattform.versionName)) {
+                prefs.setzen(UpdateSchluessel.STILL to null, UpdateSchluessel.STILL_ZEIT to null, UpdateSchluessel.STILL_FEHLER to null)
+            }
+            return
+        }
+        val fehler = prefs.text(UpdateSchluessel.STILL_FEHLER, "").takeIf { it.substringBefore('|') == u.version }
+        val seit = jetztMillis() - prefs.zahl(UpdateSchluessel.STILL_ZEIT, 0L)
+        stillWarten?.cancel()
+        if (fehler == null && seit in 0L until STILL_WARTEN_MS) {
+            updateWirdInstalliert = true
+            updateStillGescheitert = false
+            stillWarten = viewModelScope.launch {
+                delay(STILL_WARTEN_MS - seit)
+                stillPruefen()
+                dialogPruefen()
+            }
+            return
+        }
+        updateWirdInstalliert = false
+        updateStillGescheitert = true
+        updateFehler = "Die automatische Installation hat nicht geklappt" +
+            (fehler?.substringAfter('|', "")?.trim()?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "") +
+            ". Tippe auf „Jetzt installieren“."
+    }
+
+    /** Kommt das Update nicht von selbst, einmal pro Sitzung fragen: „Version … ist bereit“. */
+    private fun dialogPruefen() {
+        val u = update ?: return
+        if (!appSichtbar || !updateBereit || updateDialogOffen || !automatischeUpdates) return
+        if (updateOhneNachfrage || updateWirdInstalliert || bereitGezeigt == u.version) return
+        if (beschaeftigt || neuigkeitenZeigen || zustimmungNoetig || !angemeldet || listeWaehlen) return
+        bereitGezeigt = u.version
+        updateDialogOffen = true
     }
 
     fun updateDialogSchliessen() {
@@ -526,6 +804,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     fun neuigkeitenGesehen() {
         neuigkeitenZeigen = false
         prefs.setzen(P_GESEHEN to plattform.versionNummer)
+        dialogPruefen()
     }
 
     private fun aendern(transform: (AppDaten) -> AppDaten) {
@@ -891,6 +1170,13 @@ private const val P_DARSTELLUNG = "darstellung"
 /** Was „Konto und alle Daten löschen“ zurücksetzt ("Was ist neu" gesehen bleibt – das ist kein Inhalt). */
 private val GELOESCHTE_EINSTELLUNGEN = listOf(
     P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
+    UpdateSchluessel.STILL, UpdateSchluessel.STILL_ZEIT, UpdateSchluessel.STILL_FEHLER,
 )
+
+/** Automatische Update-Suche höchstens so oft (und nach einem Ladefehler erst so spät wieder). */
+private const val PRUEF_ABSTAND_MS = 60 * 60 * 1000L
+
+/** So lange gilt eine eben gestartete Installation ohne Nachfrage als „läuft noch“. */
+private const val STILL_WARTEN_MS = 60 * 1000L
 
 const val ZUSTIMMUNG_FEHLT = "Bitte stimme der Datenschutzerklärung und den Nutzungsbedingungen zu."

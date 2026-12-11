@@ -11,5 +11,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/teilen_pfade" />
         </provider>
+
+        <!-- Ergebnis eines Updates, das die App ohne Nachfrage installiert (ab Android 12) -->
+        <receiver
+            android:name="de.firstresponder.einsatzstatistik.plattform.UpdateStatusEmpfaenger"
+            android:exported="false" />
     </application>
 </manifest>
