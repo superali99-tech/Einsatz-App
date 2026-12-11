@@ -4,6 +4,10 @@
 
 Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw file“) und die Datei antippen. Wer die App schon hat, muss nichts tun: Sie aktualisiert sich selbst.
 
+**iPhone:** [Einsatz-App-1.4.0.ipa](Einsatz-App-1.4.0.ipa) – Version 1.4.0
+
+Am Computer herunterladen und mit Sideloadly auf das iPhone bringen (Anleitung im [README](https://github.com/superali99-tech/Einsatz-App#installation-auf-dem-iphone-ohne-apple-entwicklerkonto)).
+
 ## Neu in Version 1.4.0
 
 - Android: Neue Versionen kommen jetzt von selbst. Die App lädt sie automatisch und installiert sie, sobald du sie verlässt – nie während eines laufenden Einsatzes. Abschaltbar unter „Mehr → Einstellungen → Updates“.

@@ -14,5 +14,19 @@
     "datei": "Einsatz-App-1.4.0.apk",
     "sha256": "e04bd98423a204e9e4678301d221a33f4e1bdd27ae646aea8913f4bd96bfb6df",
     "groesse": 1984666
+  },
+  "iphone": {
+    "version": "1.4.0",
+    "versionsnummer": 6,
+    "titel": "Version 1.4.0",
+    "neuerungen": [
+      "Android: Neue Versionen kommen jetzt von selbst. Die App lädt sie automatisch und installiert sie, sobald du sie verlässt – nie während eines laufenden Einsatzes. Abschaltbar unter „Mehr → Einstellungen → Updates“.",
+      "Ab Android 12 geht das ganz ohne Nachfrage, wenn du der Einsatz-App einmal „Apps installieren“ erlaubst.",
+      "Ruhige Seitenwechsel: Nichts wackelt mehr. Die Seiten werden nur kurz eingeblendet, die untere Leiste bleibt stehen.",
+      "Deine Einsätze und Einstellungen bleiben bei jedem Update erhalten."
+    ],
+    "datei": "Einsatz-App-1.4.0.ipa",
+    "sha256": "9fe1c8c6d262fa57afd5382da8227289766a8577585a119b05eae4500dc50ff3",
+    "groesse": 14813520
   }
 }
