@@ -3,24 +3,15 @@ package de.firstresponder.einsatzstatistik.ui
 import androidx.compose.animation.AnimatedContent
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
 import de.firstresponder.einsatzstatistik.RechtsSeite
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +55,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.firstresponder.einsatzstatistik.AppViewModel
@@ -112,15 +102,8 @@ fun EinsatzApp(vm: AppViewModel) {
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = phase,
-            transitionSpec = {
-                if (initialState == Phase.LADEN) {
-                    // Ladebildschirm: kurz und schnell ausblenden
-                    fadeIn(tween(220)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 1.08f))
-                } else {
-                    (fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f))
-                        .togetherWith(fadeOut(tween(160)))
-                }
-            },
+            // Ladebildschirm, Anmeldung und App: ruhig überblenden, ohne Zoomen oder Federn.
+            transitionSpec = { seitenWechsel() },
             label = "Phase",
             modifier = if (rechtsSeite != null) Modifier.clearAndSetSemantics { } else Modifier,
         ) { p ->
@@ -132,11 +115,11 @@ fun EinsatzApp(vm: AppViewModel) {
             }
         }
 
-        // Datenschutz, Nutzungsbedingungen und Lizenzen: eigene Seite über allem, federt herein.
+        // Datenschutz, Nutzungsbedingungen und Lizenzen: eigene Seite über allem, ruhig eingeblendet.
         AnimatedVisibility(
             visible = rechtsSeite != null,
-            enter = seiteRein(vorwaerts = true),
-            exit = slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it / 4 } + fadeOut(tween(180)),
+            enter = seiteRein(),
+            exit = seiteRaus(),
         ) {
             letzteRechtsSeite[0]?.let { s ->
                 RechtsSeiteAnzeige(s, vm.system, vm.projekt, onZurueck = vm::rechtsSeiteSchliessen)
@@ -215,12 +198,11 @@ private fun HauptBereich(
                 Bereich.MEHR -> MehrScreen(vm, daten, snackbar)
             }
         }
+        // Einsatz-Editor: wie jede Seite ruhig ein- und ausblenden.
         AnimatedVisibility(
             visible = editorZeigen,
-            enter = slideInVertically(
-                spring(dampingRatio = 0.78f, stiffness = 380f, visibilityThreshold = IntOffset.VisibilityThreshold),
-            ) { it / 7 } + fadeIn(tween(180)),
-            exit = slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it / 7 } + fadeOut(tween(180)),
+            enter = seiteRein(),
+            exit = seiteRaus(),
         ) {
             val e = vm.entwurf ?: letzterEntwurf[0]
             if (e != null) EinsatzEditor(vm, daten, e, snackbar)
@@ -250,7 +232,8 @@ private fun EinsaetzeKopf(vm: AppViewModel) {
     val merkerUpdate = remember { arrayOfNulls<VerfuegbaresUpdate>(1) }
     if (e != null) merkerEinsatz[0] = e
     if (u != null) merkerUpdate[0] = u
-    val rein = expandVertically(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(200))
+    // Ohne Nachfedern: die Liste darunter rutscht nur einmal ruhig nach unten.
+    val rein = expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(200))
     val raus = shrinkVertically(tween(220)) + fadeOut(tween(160))
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AnimatedVisibility(visible = geparkt, enter = rein, exit = raus) {
@@ -263,8 +246,8 @@ private fun EinsaetzeKopf(vm: AppViewModel) {
 }
 
 /**
- * Grundgerüst der App: untere Leiste und die vier Bereiche mit weichem, leicht federndem
- * Übergang. Jeder Bereich behält beim Wechseln seinen Zustand (z. B. die Scrollposition).
+ * Grundgerüst der App: untere Leiste und die vier Bereiche mit ruhigem Übergang (kurzes
+ * Einblenden, nichts wackelt). Jeder Bereich behält beim Wechseln seinen Zustand (z. B. die Scrollposition).
  */
 @Composable
 fun AppGeruest(
@@ -296,9 +279,8 @@ fun AppGeruest(
     }
 }
 
-/** Neuer Bereich gleitet aus der Tipp-Richtung herein und federt nach; die Leiste bleibt ruhig. */
-private fun AnimatedContentTransitionScope<Bereich>.bereichsWechsel(): ContentTransform =
-    seitenWechsel(vorwaerts = targetState.ordinal > initialState.ordinal)
+/** Neuer Bereich wird ruhig eingeblendet – nichts schiebt, zoomt oder wackelt; die Leiste bleibt stehen. */
+private fun AnimatedContentTransitionScope<Bereich>.bereichsWechsel(): ContentTransform = seitenWechsel()
 
 /** Untere Leiste: bleibt beim Seitenwechsel ruhig stehen – nur die Seiten bewegen sich. */
 @Composable

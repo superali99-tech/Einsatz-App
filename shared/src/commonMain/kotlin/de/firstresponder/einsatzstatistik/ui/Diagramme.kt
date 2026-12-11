@@ -1,7 +1,8 @@
 package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -112,7 +113,7 @@ fun HeroZahl(label: String, wert: String, zusatz: String? = null) {
 // ============================================================================ Einblenden
 
 /**
- * Diagramme wachsen beim Erscheinen federnd auf ihre Größe (0 → 1).
+ * Diagramme wachsen beim Erscheinen ruhig auf ihre Größe (0 → 1), ohne Nachfedern.
  * In Vorschauen und Bildschirmfotos sind sie sofort fertig.
  */
 @Composable
@@ -120,7 +121,7 @@ private fun einblendFortschritt(): State<Float> {
     val vorschau = LocalInspectionMode.current
     val fortschritt = remember { Animatable(if (vorschau) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!vorschau) fortschritt.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 110f))
+        if (!vorschau) fortschritt.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
     }
     return fortschritt.asState()
 }

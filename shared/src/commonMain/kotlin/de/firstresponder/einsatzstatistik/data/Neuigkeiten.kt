@@ -5,9 +5,10 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
-        "1.3.0",
+        "1.3.1",
         listOf(
-            "Die untere Leiste bleibt jetzt ruhig – nur die Seiten federn beim Wechseln weich hinein.",
+            "Ruhige Seitenwechsel: Nichts wackelt mehr. Die Seiten werden nur kurz eingeblendet, " +
+                "die untere Leiste bleibt stehen.",
             "Unter „Mehr → Einstellungen“ kannst du selbst nach Updates suchen. Gibt es eine neue Version, " +
                 "stehen dort „Aktualisieren“ und die Neuerungen.",
             "Android: „Aktualisieren“ lädt die neue Version direkt in der App, du bestätigst nur noch. " +

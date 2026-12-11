@@ -2,12 +2,8 @@ package de.firstresponder.einsatzstatistik.ui
 
 import de.firstresponder.einsatzstatistik.logik.monatNummer
 import de.firstresponder.einsatzstatistik.logik.wochentagNummer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +49,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,25 +205,11 @@ fun EinsaetzeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EinsatzKarte(e: Einsatz, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Beim Drücken gibt die Karte federnd ein wenig nach.
-    val quelle = remember { MutableInteractionSource() }
-    val gedrueckt by quelle.collectIsPressedAsState()
-    val skala by animateFloatAsState(
-        targetValue = if (gedrueckt) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f),
-        label = "Kartendruck",
-    )
     Card(
         onClick = onClick,
-        interactionSource = quelle,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = skala
-                scaleY = skala
-            },
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

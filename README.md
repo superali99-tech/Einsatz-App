@@ -69,7 +69,7 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
   (*Mehr → Infos & Rechtliches*); bei der Registrierung wird zugestimmt
 - **Konto und alle Daten löschen** (*Mehr → Dein Profil*)
-- Ruhige untere Leiste; die Seiten federn beim Wechseln weich hinein, Diagramme wachsen
+- Ruhige Bedienung: Seiten wechseln ohne Wackeln (nur kurzes Einblenden), die untere Leiste bleibt stehen
 
 ## Datenschutz
 
@@ -91,7 +91,7 @@ mit Name und Anschrift ergänzen.
 
 ## Installation auf Android
 
-1. Die Datei `Einsatz-App-1.3.0.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
+1. Die Datei `Einsatz-App-1.3.1.apk` aufs Handy laden (z. B. per Download, Mail oder USB).
 2. Antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen –
    für den Browser bzw. Dateimanager erlauben.
 3. „Installieren“ antippen. Mindestens Android 8.0 nötig.
@@ -106,7 +106,7 @@ wiederherstellen.
 
 ## Installation auf dem iPhone (ohne Apple-Entwicklerkonto)
 
-Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.3.0.ipa`. Ohne kostenpflichtiges
+Die iPhone-App ist eine unsignierte Datei `Einsatz-App-1.3.1.ipa`. Ohne kostenpflichtiges
 Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Computer installiert:
 
 1. Auf einem **Windows-PC oder Mac** [Sideloadly](https://sideloadly.io) installieren

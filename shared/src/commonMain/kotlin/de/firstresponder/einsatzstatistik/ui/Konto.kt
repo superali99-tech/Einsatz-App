@@ -6,13 +6,12 @@ import de.firstresponder.einsatzstatistik.RechtsSeite
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,7 +161,7 @@ fun AnmeldeBereich(vm: AppViewModel, snackbar: SnackbarHostState, startSeite: St
     }
     AnimatedContent(
         targetState = seite,
-        transitionSpec = { seitenWechsel(vorwaerts = targetState.ordinal > initialState.ordinal) },
+        transitionSpec = { seitenWechsel() },
         label = "KontoSeite",
     ) { s ->
         when (s) {
@@ -445,8 +444,7 @@ private fun Anmelden(vm: AppViewModel, snackbar: SnackbarHostState, vorbelegt: K
 private fun CodeHinweis(code: String?, onSchliessen: (() -> Unit)?) {
     AnimatedVisibility(
         visible = code != null,
-        enter = expandVertically(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) +
-            scaleIn(initialScale = 0.92f) + fadeIn(),
+        enter = expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
         val merker = remember { arrayOfNulls<String>(1) }

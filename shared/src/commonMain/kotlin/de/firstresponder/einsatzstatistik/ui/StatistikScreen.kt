@@ -126,11 +126,10 @@ fun StatistikScreen(daten: AppDaten, startBereich: Int = 0) {
                     Tab(selected = bereich == i, onClick = { bereich = i }, text = { Text(titel) })
                 }
             }
-            // Reiterwechsel: Inhalt gleitet aus der Richtung des Reiters herein und federt nach,
-            // die Reiter selbst bleiben ruhig.
+            // Reiterwechsel: der neue Inhalt wird ruhig eingeblendet, die Reiter bleiben stehen.
             AnimatedContent(
                 targetState = bereich,
-                transitionSpec = { seitenWechsel(vorwaerts = targetState > initialState) },
+                transitionSpec = { seitenWechsel() },
                 label = "Statistikbereich",
                 modifier = Modifier.fillMaxSize().clipToBounds(),
             ) { b ->
