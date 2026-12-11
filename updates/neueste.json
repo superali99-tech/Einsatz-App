@@ -21,17 +21,22 @@
     "groesse": 2095506
   },
   "iphone": {
-    "version": "1.4.0",
-    "versionsnummer": 6,
-    "titel": "Version 1.4.0",
+    "version": "1.5.0",
+    "versionsnummer": 7,
+    "titel": "Version 1.5.0",
     "neuerungen": [
-      "Android: Neue Versionen kommen jetzt von selbst. Die App lädt sie automatisch und installiert sie, sobald du sie verlässt – nie während eines laufenden Einsatzes. Abschaltbar unter „Mehr → Einstellungen → Updates“.",
-      "Ab Android 12 geht das ganz ohne Nachfrage, wenn du der Einsatz-App einmal „Apps installieren“ erlaubst.",
-      "Ruhige Seitenwechsel: Nichts wackelt mehr. Die Seiten werden nur kurz eingeblendet, die untere Leiste bleibt stehen.",
-      "Deine Einsätze und Einstellungen bleiben bei jedem Update erhalten."
+      "Schnellstart: App-Symbol gedrückt halten für „Neuer Einsatz“, „Status 3“, „Status 4“ oder „Einsatzende“. Auf Android gibt es dazu ein Widget für den Startbildschirm.",
+      "GPS: Kilometer & Ort – das Handy misst die Anfahrt von Status 3 bis Status 4 und trägt Kilometer und Ort ein.",
+      "App-Sperre mit Fingerabdruck oder Face ID.",
+      "Android: Alarm-App koppeln – ein Alarm von DIVERA 24/7 oder Alamos legt sofort einen Einsatz mit Alarmzeit und Stichwort an.",
+      "Dienste & Stunden: Bereitschaftsdienste eintragen und Stunden je Monat und Jahr sehen. Fahrzeug und Besatzung kommen automatisch in neue Einsätze.",
+      "Bericht als PDF für einen Monat oder ein Jahr, automatische Sicherung und Einsätze im Kalender.",
+      "Notiz zum Einsatz, Erinnerung bei fehlenden Angaben und Bestwerte in der Statistik.",
+      "Excel-Import: Einsätze, die schon da sind, werden übersprungen.",
+      "Die neuen Handy-Funktionen schaltest du unter „Mehr“ ein. Die Datenschutzerklärung ist dazu ergänzt – bitte einmal bestätigen."
     ],
-    "datei": "Einsatz-App-1.4.0.ipa",
-    "sha256": "9fe1c8c6d262fa57afd5382da8227289766a8577585a119b05eae4500dc50ff3",
-    "groesse": 14813520
+    "datei": "Einsatz-App-1.5.0.ipa",
+    "sha256": "17b1e5b85abcced2021eb303f996247b16b6a66e54ecce6804aa4874deffebac",
+    "groesse": 15381873
   }
 }
