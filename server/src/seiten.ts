@@ -48,7 +48,8 @@ export function html(inhalt: string, status = 200, kopf?: Headers): Response {
   return new Response(inhalt, { status, headers: h });
 }
 
-export function startseite(origin: string): string {
+/** [nurEu]: Die Konten liegen nur in Rechenzentren in der EU (DATENORT "eu"). */
+export function startseite(origin: string, nurEu: boolean): string {
   return seite(
     "Einsatz-App Server",
     `<h1>🚑 Einsatz-App Server</h1>
@@ -60,7 +61,9 @@ export function startseite(origin: string): string {
 <li><b>ChatGPT:</b> Einstellungen → Apps &amp; Konnektoren → (Entwicklermodus) → Neue App/Konnektor → Adresse oben, Anmeldung „OAuth“.</li>
 <li>Beim Verbinden fragt diese Seite nach einem <b>Kopplungscode</b>. Den zeigt die Einsatz-App unter <i>Mehr → Cloud &amp; KI → KI verbinden</i>.</li>
 </ul>
-<p class="leise">Ohne Konto in der App gibt es hier nichts zu sehen. Daten anderer Konten sind getrennt gespeichert.</p>`,
+<p class="leise">Ohne Konto in der App gibt es hier nichts zu sehen. Daten anderer Konten sind getrennt gespeichert${
+      nurEu ? ", und zwar nur in Rechenzentren in der EU" : ""
+    }. ${DATENSCHUTZ_HINWEIS}</p>`,
   );
 }
 
@@ -70,6 +73,9 @@ export interface KoppelSeite {
   fehler?: string;
   schreibenAn: boolean;
 }
+
+const DATENSCHUTZ_HINWEIS =
+  "Was mit den Daten passiert, steht in der Einsatz-App unter <i>Mehr → Infos &amp; Rechtliches → Datenschutzerklärung</i> (Abschnitt 6).";
 
 const RECHTE_TEXT: Record<string, string> = {
   "einsaetze:lesen": "Einsätze, Dienste, Vorlagen und Stammdaten lesen, Statistiken berechnen",
@@ -99,7 +105,8 @@ ${i.redirectIsLoopback ? `<p class="karte warnung"><b>Achtung:</b> Die Freigabe 
 <label class="haken"><input type="checkbox" name="schreiben" value="1"${s.schreibenAn ? " checked" : ""}>
 <span>${esc(name)} darf auch <b>anlegen, ändern und löschen</b>. Ohne Haken nur lesen.</span></label>
 <p class="leise">Patientendaten (Geschlecht, Altersgruppe), Adresse und Notizen sieht die KI nur, wenn du das in der App erlaubst.
-Jede Änderung durch die KI steht im KI-Protokoll der App. Trennen kannst du die Verbindung jederzeit in der App.</p>
+Jede Änderung durch die KI steht im KI-Protokoll der App. Trennen kannst du die Verbindung jederzeit in der App.
+Was die KI liest, verarbeitet ihr Anbieter nach seinen eigenen Datenschutzregeln. ${DATENSCHUTZ_HINWEIS}</p>
 <div class="knoepfe"><button type="submit" name="aktion" value="ablehnen">Ablehnen</button>
 <button type="submit" name="aktion" value="erlauben" class="haupt">Verbinden</button></div>
 </form>`,

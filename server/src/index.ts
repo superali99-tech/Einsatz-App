@@ -22,7 +22,7 @@ import { SERVER_VERSION } from "./ki";
 import { Konto } from "./konto";
 import { gueltigeZeitzone } from "./logik";
 import { fehlerSeite, html, koppelSeite, startseite } from "./seiten";
-import { kontoVon, verzeichnisVon, type KiProps, type Umgebung } from "./umgebung";
+import { jurisdiktion, kontoVon, verzeichnisVon, type KiProps, type Umgebung } from "./umgebung";
 import { Verzeichnis } from "./verzeichnis";
 import { appToken, fehler, gleich, json, jsonKoerper, neueKontoId, neuesGeheimnis, quelleVon, sha256, tokenLesen } from "./werkzeug";
 
@@ -65,7 +65,7 @@ const standardHandler = {
   async fetch(request: Request, env: Umgebung): Promise<Response> {
     const url = new URL(request.url);
     const pfad = url.pathname;
-    if (pfad === "/" && request.method === "GET") return html(startseite(url.origin));
+    if (pfad === "/" && request.method === "GET") return html(startseite(url.origin, jurisdiktion(env) === "eu"));
     if (pfad === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
     if (pfad === "/authorize") return autorisieren(request, env);
     if (pfad.startsWith("/api/v1/")) return app(request, env, pfad);
