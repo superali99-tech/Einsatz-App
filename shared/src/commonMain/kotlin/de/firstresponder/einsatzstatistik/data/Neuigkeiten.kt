@@ -5,6 +5,24 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.8.0",
+        listOf(
+            "Neu und freiwillig: „Cloud & KI“ unter „Mehr“. Mit einem Verbindungslink gleicht die App Einsätze, " +
+                "Dienste, Vorlagen und Stammdaten automatisch mit einem Server ab.",
+            "ChatGPT oder Claude verbinden: Mit einem Kopplungscode aus der App kann eine KI deine Einsätze " +
+                "suchen und auswerten – und wenn du es erlaubst, Einsätze, Dienste, Vorlagen und Stammdaten anlegen, " +
+                "ändern und löschen. Jede Änderung steht im KI-Protokoll.",
+            "Datenschutz: Gespeichert wird bei Cloudflare nur in Rechenzentren in der EU. Patientendaten, Adresse " +
+                "und Notiz sieht eine KI nur, wenn du das freigibst. Ohne Verbindung bleibt alles wie bisher nur " +
+                "auf dem Handy.",
+            "Weiteres eigenes Gerät, z. B. ein Tablet: mit dem Gerätelink verbinden – dann haben beide dieselben Daten.",
+            "Das Konto auf dem Server löschst du jederzeit unter „Cloud & KI“; „Alle Daten löschen“ löscht es mit. " +
+                "Datenschutzerklärung und Nutzungsbedingungen sind dafür ergänzt – die App fragt einmal neu nach " +
+                "deiner Zustimmung.",
+            "Einladungscodes in sehr langen Nachrichten werden schneller erkannt.",
+        ),
+    ),
+    Neuigkeit(
         "1.7.0",
         listOf(
             "Kollegen einladen mit Code: „Einladung senden“ verschickt eine Nachricht mit Einladungscode – " +

@@ -3,7 +3,9 @@
 App für **Android und iPhone**, die die Excel-Arbeitsmappe **„FIRST RESPONDER / EINSATZSTATISTIK“** ersetzt:
 Einsätze erfassen, Stammdaten pflegen und alle Auswertungen automatisch sehen – direkt auf dem Handy.
 Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um nach neuen Versionen zu suchen
-(und, wenn „GPS: Kilometer & Ort“ eingeschaltet ist, damit das Handy den Ortsnamen findet).
+(und, wenn „GPS: Kilometer & Ort“ eingeschaltet ist, damit das Handy den Ortsnamen findet). Wer möchte,
+verbindet sie mit einem eigenen Server (**Cloud & KI**, ab 1.8.0): Abgleich zwischen eigenen Geräten und
+Zugriff für ChatGPT und Claude.
 
 ![Vorschau der App](docs/vorschau.png)
 
@@ -14,8 +16,8 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Registrieren mit Vorname, Nachname, E-Mail und Telefonnummer; „Code senden“ zeigt einen
   sechsstelligen Bestätigungscode direkt in der App an (es wird keine SMS verschickt)
 - Anmelden mit Telefonnummer und Code; Profil bearbeiten und Abmelden unter *Mehr*
-- Das Konto liegt nur auf diesem Handy – es gibt keinen Server. Der Code ist deshalb eine
-  Bestätigung, kein Schutz vor anderen Personen, die das entsperrte Handy benutzen
+- Das Konto liegt nur auf diesem Handy (auch mit Cloud & KI kommt das Profil nie auf den Server). Der
+  Code ist deshalb eine Bestätigung, kein Schutz vor anderen Personen, die das entsperrte Handy benutzen
 - Nach der ersten Anmeldung: mit einer **leeren Liste**, mit der **Vorlage** oder mit dem
   **Einladungscode eines Kollegen** starten
 
@@ -27,7 +29,7 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Der Kollege kopiert die ganze Nachricht und fügt sie bei **„Einladungscode eingeben“** ein (unter
   *Mehr → Kollegen einladen* oder beim ersten Start); die App zeigt sofort, was erkannt wurde. Auf
   Android geht es auch über „Teilen“ an die Einsatz-App
-- Es gibt keinen Server: Der Code trägt die Liste selbst (komprimiert, Crockford-Base32 mit Prüfsumme,
+- Ohne Server: Der Code trägt die Liste selbst (komprimiert, Crockford-Base32 mit Prüfsumme,
   beginnt mit „EA1“). Einträge aus der Vorlage werden nur als Verweis gespeichert – mit der Vorlage ist
   der Code rund 75 Zeichen lang, eine typische eigene Liste einige Hundert. Kleinbuchstaben,
   Leerzeichen, Zeilenumbrüche und Bindestriche beim Weiterleiten stören nicht; ein abgeschnittener
@@ -147,10 +149,34 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - **Konto und alle Daten löschen** (*Mehr → Dein Profil*)
 - Ruhige Bedienung: Seiten wechseln ohne Wackeln (nur kurzes Einblenden), die untere Leiste bleibt stehen
 
+## Cloud & KI (ab 1.8.0, freiwillig)
+
+- Unter *Mehr → Cloud & KI* den **Verbindungslink** des Servers einfügen. Danach gleicht die App
+  Einsätze, Papierkorb, Dienste, Vorlagen, Auswahllisten, Besatzung und Stichwörter automatisch ab: nach
+  jeder Änderung, beim Öffnen und jede Minute, solange die App offen ist. Ohne Internet wartet sie und
+  holt den Abgleich nach
+- **Weiteres eigenes Gerät:** „Gerätelink holen“ auf dem ersten Gerät, auf dem zweiten einfügen – beide
+  haben dann dieselben Daten. Gleichzeitige Änderungen werden zusammengeführt (Listen Eintrag für Eintrag,
+  sonst gewinnt die neuere Änderung)
+- **KI verbinden (ChatGPT, Claude):** Die App zeigt die MCP-Adresse des Servers und einen
+  **Kopplungscode** (8 Ziffern, 10 Minuten, einmal). Bei der KI die Adresse als Konnektor eintragen,
+  auf der Seite des Servers den Code eingeben und wählen, ob die KI auch ändern darf. Die KI kann dann
+  alles, was man in der App macht: Einsätze suchen, auswerten, anlegen, ändern und löschen, Papierkorb,
+  Statistik, Stammdaten, Dienste, Vorlagen und Daten-Check. Jede Änderung steht im **KI-Protokoll**;
+  Verbindungen lassen sich in der App trennen
+- **Patientendaten, Adresse und Notiz** sieht eine KI nur, wenn man das in der App freigibt
+- **Konto auf dem Server löschen** (oder *Konto und alle Daten löschen*) löscht alles auf dem Server und
+  trennt alle KI-Verbindungen; ohne Internet holt die App das nach
+- Den Server richtet man einmal bei Cloudflare ein (kostenloser Tarif, Daten nur in EU-Rechenzentren):
+  siehe [`server/README.md`](server/README.md)
+
 ## Datenschutz
 
-Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät – es gibt keinen
-Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups,
+Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät, und die App
+funktioniert ohne Internet – außer man richtet **Cloud & KI** ein: Dann liegt eine Kopie der Einsätze,
+Dienste, Vorlagen und Stammdaten auf dem Server (Cloudflare, Speicherung nur in der EU), und verbundene
+KI-Assistenten bekommen, was sie abfragen (Patientendaten, Adresse und Notiz nur mit Freigabe). Das Profil
+kommt nie auf den Server. Geteilt wird sonst nur, was du selbst teilst: Exporte, Backups,
 Einladungscodes (ohne Einsätze, nur verpackt, nicht verschlüsselt) und Einsätze an die Besatzung (ohne Adresse und Notiz). Internet nutzt die App nur für Updates: Sie liest
 bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
@@ -276,7 +302,9 @@ Ohne diese Datei wird der Release-Build mit dem Debug-Schlüssel signiert.
 prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Statistiken, Excel-Export,
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
 laufenden Einsatzes, das Lesen von `neueste.json` und der GitHub-Antwort bei der Update-Suche, den
-Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln, Einladungen und
+Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln, den
+Cloud-Abgleich mit einem nachgebauten Server (zwei Geräte, Zusammenführen, Papierkorb, Löschen ohne
+Internet), die Seite „Cloud & KI“ mit Kopplungscode, Einladungen und
 Einladungscodes (auch abgeschnitten, verändert oder beim Weiterleiten umformatiert),
 Vollständigkeit der Rechtstexte für Android und iPhone, Dienste und Stunden, Bestwerte, GPS-Strecke und
 Ortsvorschlag, das Erkennen von Alarmtexten, Kalendertermine, Erinnerungen, App-Sperre, automatische
@@ -286,6 +314,9 @@ Die eigenen Bausteine für ZIP, Deflate, XML, Zahlen und Kalenderwochen werden m
 Java-Bibliotheken verglichen.
 Mit `EINSATZ_VORLAGE=/pfad/zur/Arbeitsmappe.xlsx` wird zusätzlich der Import einer echten Arbeitsmappe
 geprüft.
+
+Der Server hat eigene Tests (`cd server && npm test`). Ein Ende-zu-Ende-Test (zwei Handys und eine KI
+über OAuth und MCP gegen einen echten Server) steht in [`server/README.md`](server/README.md).
 
 Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 
@@ -303,6 +334,7 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | `  bericht/` | PDF-Bericht ohne Zusatzbibliothek (eigener PDF-Schreiber) |
 | `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |
 | `  update/` | Suche nach neuen Versionen (`updates/neueste.json`, sonst GitHub-Releases) |
+| `  abgleich/` | Cloud-Abgleich mit dem Server: Datensätze, Zusammenführen, Stand auf dem Gerät, Server-Schnittstelle |
 | `  ui/` | Oberfläche mit Compose Multiplatform (Anmeldung, Einsätze, Editor, Statistik, Stammdaten, Mehr) |
 | `shared/src/androidMain/` | Android-Anteile: Dateien speichern/öffnen, Teilen, Berechtigungen, Update laden und installieren |
 | `shared/src/iosMain/` | iPhone-Anteile: Einstellungen, Teilen-Menü, Dateiauswahl, Mitteilungen, Standort, Kalender, Face ID |
@@ -310,5 +342,6 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | `updates/` | Veröffentlichte Versionen und `neueste.json` – hier holt sich die App ihre Updates |
 | `werkzeuge/` | `update_veroeffentlichen.py`: neue Version in `updates/` eintragen |
 | `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |
+| `server/` | Server für Cloud & KI (Cloudflare Workers, Durable Objects, MCP und OAuth für ChatGPT und Claude) |
 
 Kotlin · Compose Multiplatform · Material 3 · Android ab 8.0 (minSdk 26, targetSdk 36) · iOS ab 16
