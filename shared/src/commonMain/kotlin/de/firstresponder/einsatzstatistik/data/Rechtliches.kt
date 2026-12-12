@@ -12,9 +12,10 @@ data class Bibliothek(val name: String, val urheber: String, val lizenz: String,
 /**
  * Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen der App.
  *
- * Die Texte beschreiben, was die App wirklich tut: Alles bleibt auf dem Gerät, ins Internet geht
- * sie selbst nur für Updates (GitHub); mit GPS fragt das Handy seinen Kartendienst nach dem Ortsnamen. [system] ist „android“ oder „ios“, [projekt] das GitHub-Projekt
- * („besitzer/projekt“).
+ * Die Texte beschreiben, was die App wirklich tut: Alles bleibt auf dem Gerät – außer mit „Cloud & KI“
+ * (Server bei Cloudflare in der EU, verbundene KI-Assistenten). Ins Internet geht sie sonst nur für
+ * Updates (GitHub); mit GPS fragt das Handy seinen Kartendienst nach dem Ortsnamen. [system] ist
+ * „android“ oder „ios“, [projekt] das GitHub-Projekt („besitzer/projekt“).
  */
 object Rechtliches {
 
@@ -22,7 +23,7 @@ object Rechtliches {
      * Stand der Fassung, der zugestimmt wurde. Nur bei wesentlichen Änderungen erhöhen – dann fragt
      * die App nach einem Update erneut nach der Zustimmung.
      */
-    const val STAND = "2026-12-11"
+    const val STAND = "2026-12-12"
 
     /** Datum der aktuellen Texte (auch kleine Ergänzungen ohne neue Zustimmung). */
     const val STAND_TEXT = "12. Dezember 2026"
@@ -39,14 +40,18 @@ object Rechtliches {
         return RechtsText(
             titel = "Datenschutzerklärung",
             kurzGesagt = listOf(
-                "Alles, was du einträgst, bleibt auf deinem Handy. Es gibt keinen Server und kein Online-Konto.",
-                "Ins Internet geht die App selbst nur für Updates (GitHub) – ohne Einsatz- oder Kontodaten. Ist GPS an, " +
+                "Alles, was du einträgst, bleibt auf deinem Handy – außer du richtest „Cloud & KI“ ein. Dann liegt " +
+                    "eine Kopie deiner Einsätze, Dienste, Vorlagen und Stammdaten auf einem Server bei Cloudflare in " +
+                    "der EU.",
+                "Eine KI wie ChatGPT oder Claude bekommt Daten nur, wenn du sie selbst verbindest – Patientendaten, " +
+                    "Adresse und Notiz nur, wenn du das zusätzlich erlaubst.",
+                "Sonst geht die App nur für Updates ins Internet (GitHub) – ohne Einsatz- oder Kontodaten. Ist GPS an, " +
                     "fragt das Handy außerdem seinen Kartendienst nach dem Ortsnamen.",
-                "Keine Werbung, kein Tracking, keine Analyse, keine Weitergabe von Daten.",
-                "GPS, Kalender, " + (if (ios) "" else "Alarm-App, ") + "App-Sperre und automatische Sicherung sind aus, " +
-                    "bis du sie einschaltest.",
-                "Daten verlassen das Handy nur, wenn du selbst etwas teilst, exportierst, sicherst oder in einen " +
-                    "Kalender einträgst.",
+                "Keine Werbung, kein Tracking, keine Analyse, kein Verkauf von Daten.",
+                "GPS, Kalender, " + (if (ios) "" else "Alarm-App, ") + "App-Sperre, automatische Sicherung und Cloud & KI " +
+                    "sind aus, bis du sie einschaltest.",
+                "Daten verlassen das Handy nur, wenn du selbst etwas teilst, exportierst, sicherst, in einen " +
+                    "Kalender einträgst oder Cloud & KI nutzt.",
             ),
             abschnitte = listOf(
                 RechtsAbschnitt(
@@ -54,14 +59,15 @@ object Rechtliches {
                     listOf(
                         "Die Einsatz-App ist ein privates, nicht-kommerzielles Projekt. Herausgeber ist der Betreiber " +
                             "des Projekts „Einsatz-App“ auf GitHub, Kontakt über $seite.",
-                        "Für die Daten, die du in der App einträgst, bist du selbst verantwortlich – sie liegen nur " +
-                            "bei dir. Der Herausgeber bekommt diese Daten nie zu sehen und kann sie auch nicht " +
-                            "wiederherstellen. Nutzt du die App für eine Organisation (z. B. Hilfsorganisation oder " +
-                            "Feuerwehr), gelten zusätzlich deren Datenschutzregeln.",
+                        "Für die Daten, die du in der App einträgst, bist du selbst verantwortlich – sie liegen bei " +
+                            "dir. Der Herausgeber bekommt diese Daten nicht zu sehen und kann sie nicht " +
+                            "wiederherstellen – außer du nutzt „Cloud & KI“ mit seinem Server (Abschnitt 6). Nutzt du " +
+                            "die App für eine Organisation (z. B. Hilfsorganisation oder Feuerwehr), gelten zusätzlich " +
+                            "deren Datenschutzregeln.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "2. Was die App speichert – nur auf deinem Handy",
+                    "2. Was die App auf deinem Handy speichert",
                     listOf(
                         "• Dein Konto: Vorname, Nachname, E-Mail-Adresse, Telefonnummer und Zeitpunkt der " +
                             "Registrierung. Sie dienen nur der Anmeldung auf diesem Handy, der Begrüßung und als " +
@@ -76,8 +82,8 @@ object Rechtliches {
                             "Adresse, Notiz oder Angaben zum Patienten.",
                         "• Deine Stammdaten: Fahrzeuge, Orte, Krankenhäuser, Stichwörter sowie Namen und " +
                             "Qualifikation der Besatzung.",
-                        "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen und deine Zustimmung " +
-                            "zu diesen Texten.",
+                        "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen, die Verbindung zum " +
+                            "Server von Cloud & KI (Adresse und Zugangsschlüssel) und deine Zustimmung zu diesen Texten.",
                         "Zweck ist allein deine persönliche Einsatzdokumentation und -statistik. Die Daten liegen im " +
                             "geschützten Speicher der App, auf den andere Apps nicht zugreifen können. Sie bleiben, " +
                             "bis du sie löschst: einzelne Einsätze, „Konto und alle Daten löschen“ oder die App " +
@@ -86,6 +92,7 @@ object Rechtliches {
                             "$PAPIERKORB_TAGE Tage auf diesem Handy, damit du sie zurückholen kannst, und werden danach " +
                             "endgültig entfernt – sofort, wenn du sie im Papierkorb löschst, ihn leerst oder „Konto und " +
                             "alle Daten löschen“ wählst. Der Papierkorb kommt nicht in Backups.",
+                        "Mit „Cloud & KI“ liegt zusätzlich eine Kopie auf dem Server – siehe Abschnitt 6.",
                     ),
                 ),
                 RechtsAbschnitt(
@@ -94,7 +101,8 @@ object Rechtliches {
                         "Angaben wie Einsatzart, Geschlecht und Altersgruppe sind Gesundheitsdaten, sobald sich " +
                             "erkennen lässt, um wen es geht. Trage deshalb keine Namen, Geburtsdaten, Telefonnummern " +
                             "oder genauen Adressen von Patienten ein – beim Einsatzort reichen Ort und Straße ohne " +
-                            "Hausnummer. Das gilt auch für die Notiz: Sie erscheint in der Suche und im Excel-Export. " +
+                            "Hausnummer. Das gilt auch für die Notiz: Sie erscheint in der Suche, im Excel-Export und – " +
+                            "mit „Cloud & KI“ – auf dem Server. " +
                             "Die Schweigepflicht und die Vorgaben deiner Organisation gelten auch in der App.",
                     ),
                 ),
@@ -102,16 +110,17 @@ object Rechtliches {
                     "4. Daten deiner Kollegen",
                     listOf(
                         "Namen in der Besatzung sind Daten anderer Menschen. Trage sie nur ein und gib sie mit " +
-                            "Einladungen, Berichten oder geteilten Einsätzen nur weiter, wenn deine Kollegen damit " +
-                            "einverstanden sind.",
+                            "Einladungen, Berichten, geteilten Einsätzen oder über „Cloud & KI“ nur weiter, wenn deine " +
+                            "Kollegen damit einverstanden sind. Eine verbundene KI sieht die Namen der Besatzung.",
                     ),
                 ),
                 RechtsAbschnitt(
                     "5. Internet: Updates und Ortsnamen",
                     buildList {
                         add(
-                            "Die App funktioniert komplett ohne Internet. Selbst verbindet sie sich nur für Updates " +
-                                "mit GitHub (GitHub, Inc., USA, ein Unternehmen von Microsoft):",
+                            "Die App funktioniert komplett ohne Internet. Selbst verbindet sie sich nur mit dem Server " +
+                                "von „Cloud & KI“, wenn du ihn einrichtest (Abschnitt 6), und für Updates mit GitHub " +
+                                "(GitHub, Inc., USA, ein Unternehmen von Microsoft):",
                         )
                         add(
                             "• Update-Suche: beim Öffnen der App höchstens einmal pro Stunde und wenn du „Nach Updates " +
@@ -133,7 +142,7 @@ object Rechtliches {
                         add(
                             "Dabei werden nur technisch nötige Daten übertragen: deine IP-Adresse, Datum und Uhrzeit " +
                                 "sowie die Versionsnummer der App. Einsatzdaten, Kontodaten oder Kennungen deines " +
-                                "Geräts werden nie gesendet. GitHub verarbeitet diese Verbindungsdaten in eigener " +
+                                "Geräts bekommt GitHub nie. GitHub verarbeitet diese Verbindungsdaten in eigener " +
                                 "Verantwortung, auch in den USA, und stützt sich dafür nach eigenen Angaben auf das " +
                                 "EU-US Data Privacy Framework. Mehr dazu: $GITHUB_DATENSCHUTZ",
                         )
@@ -156,7 +165,59 @@ object Rechtliches {
                     },
                 ),
                 RechtsAbschnitt(
-                    "6. Handy-Funktionen",
+                    "6. Cloud & KI – nur wenn du es einrichtest",
+                    listOf(
+                        "„Cloud & KI“ unter „Mehr“ ist aus, bis du dein Konto mit einem Verbindungslink mit einem " +
+                            "Einsatz-App-Server verbindest. Dann gleicht die App deine Daten automatisch mit dem Server " +
+                            "ab – auf Wunsch auch mit weiteren eigenen Geräten –, und du kannst KI-Assistenten wie " +
+                            "ChatGPT oder Claude damit arbeiten lassen.",
+                        "• Verantwortlich für die Daten auf dem Server ist, wer den Server betreibt und dir den " +
+                            "Verbindungslink gegeben hat – in der Regel der Herausgeber. Technisch kann er über sein " +
+                            "Cloudflare-Konto auf die gespeicherten Daten zugreifen. Er nutzt sie nur für den Abgleich " +
+                            "und die KI-Verbindungen und gibt sie nicht weiter.",
+                        "• Der Server läuft bei Cloudflare, Inc. (USA) als Auftragsverarbeiter. Gespeichert werden " +
+                            "deine Einsatzdaten nur in Rechenzentren in der EU, verschlüsselt (AES-256). Die Verbindung " +
+                            "ist verschlüsselt (HTTPS) und läuft über das Rechenzentrum von Cloudflare, das dir – oder " +
+                            "der KI – am nächsten liegt; dabei verarbeitet Cloudflare technisch bedingt die IP-Adresse. " +
+                            "Für Übermittlungen in die USA stützt sich Cloudflare auf das EU-US Data Privacy Framework " +
+                            "und EU-Standardvertragsklauseln.",
+                        "• Auf den Server kommen: deine Einsätze mit allen Angaben – auch Geschlecht und Altersgruppe " +
+                            "des Patienten, Adresse und Notiz –, der Papierkorb, Dienste, Vorlagen, Auswahllisten, die " +
+                            "Besatzung (Namen und Qualifikation) und Stichwörter. Dazu speichert der Server, wann das " +
+                            "Konto angelegt und zuletzt benutzt wurde, deine Zeitzone und den Zugangsschlüssel (nur als " +
+                            "Prüfsumme). Dein Profil (Name, E-Mail, Telefon), deine Einstellungen und Passwörter bleiben " +
+                            "auf dem Handy. Zugriffsprotokolle führt der Server nicht; IP-Adressen speichert er nur als " +
+                            "Prüfsumme und höchstens eine Stunde, um das Durchprobieren von Codes zu bremsen.",
+                        "• KI verbinden: Du trägst die Adresse des Servers bei der KI ein und bestätigst auf der " +
+                            "Seite des Servers mit einem Kopplungscode aus der App (8 Ziffern, 10 Minuten gültig, nur " +
+                            "einmal). Dabei legst du fest, ob die KI nur lesen oder auch ändern darf. Eine verbundene KI " +
+                            "kann auf deine Anfrage hin Einsätze, Dienste, Vorlagen, Stammdaten (auch die Namen der " +
+                            "Besatzung) und Statistiken lesen und – wenn erlaubt – anlegen, ändern und löschen. " +
+                            "Geschlecht und Altersgruppe des Patienten, Adresse und Notiz bekommt sie nur, wenn du unter " +
+                            "Cloud & KI „Patientendaten, Adresse und Notiz freigeben“ einschaltest.",
+                        "• Was die KI liest, verarbeitet ihr Anbieter (z. B. OpenAI bei ChatGPT, Anthropic bei Claude) " +
+                            "in eigener Verantwortung nach seinen Datenschutzregeln, in der Regel auch in den USA. Ob " +
+                            "deine Chats gespeichert oder zum Trainieren genutzt werden, stellst du dort ein.",
+                        "• Je KI-Verbindung merkt sich der Server den Namen der KI-App, wann sie verbunden wurde und " +
+                            "ob sie ändern darf. Ihre Zugangsschlüssel liegen nur als Prüfsumme oder verschlüsselt in " +
+                            "einem Speicher von Cloudflare, der nicht auf die EU beschränkt ist – ohne Einsatzdaten. " +
+                            "Jede Änderung einer KI steht mit dem Stand vorher und nachher im KI-Protokoll, höchstens " +
+                            "90 Tage lang. Verbindungen trennst du in der App; ungenutzte laufen nach 30 Tagen ab.",
+                        "• Löschen: „Konto auf dem Server löschen“ unter Cloud & KI oder „Konto und alle Daten " +
+                            "löschen“ löscht dein Konto auf dem Server mit allen Daten und trennt alle KI-Verbindungen – " +
+                            "ohne Internet holt die App das nach, sobald sie wieder online ist. „Dieses Handy trennen“ " +
+                            "beendet nur den Abgleich auf diesem Handy; die Daten auf dem Server bleiben. Gelöschte " +
+                            "Einsätze bleiben wie in der App $PAPIERKORB_TAGE Tage im Papierkorb, danach bleibt nur ein " +
+                            "Vermerk ohne Inhalt, damit alle Geräte vom Löschen erfahren. Konten, die ein Jahr lang " +
+                            "weder ein Gerät noch eine KI benutzt hat, löscht der Server von selbst. In den technischen " +
+                            "Sicherungen von Cloudflare können gelöschte Daten noch bis zu 30 Tage stecken.",
+                        "Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO): Du richtest Cloud & KI " +
+                            "selbst ein und kannst die Einwilligung jederzeit widerrufen, indem du das Konto auf dem " +
+                            "Server löschst. Bis dahin bleibt die Verarbeitung rechtmäßig.",
+                    ),
+                ),
+                RechtsAbschnitt(
+                    "7. Handy-Funktionen",
                     buildList {
                         add("Diese Funktionen schaltest du unter „Mehr“ ein und aus:")
                         add(
@@ -249,7 +310,7 @@ object Rechtliches {
                     },
                 ),
                 RechtsAbschnitt(
-                    "7. Teilen, Export, Bericht und Backup – nur wenn du es willst",
+                    "8. Teilen, Export, Bericht und Backup – nur wenn du es willst",
                     listOf(
                         "• Einladung: dein Name als Absender und deine Stammdaten (Fahrzeuge, Orte, Krankenhäuser, " +
                             "Alarmierungsarten, Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze oder " +
@@ -281,7 +342,7 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "8. Benachrichtigung im Einsatz",
+                    "9. Benachrichtigung im Einsatz",
                     listOf(
                         "Während eines laufenden Einsatzes zeigt die App eine Benachrichtigung mit Datum, Alarmzeit, " +
                             "Fahrzeug und Dauer. Sie entsteht nur auf dem Handy, es gibt keinen Push-Dienst. " +
@@ -294,7 +355,7 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "9. Berechtigungen",
+                    "10. Berechtigungen",
                     if (ios) {
                         listOf(
                             "• Mitteilungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken. Das " +
@@ -310,7 +371,7 @@ object Rechtliches {
                         listOf(
                             "• Benachrichtigungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken " +
                                 "(ab Android 13 fragt Android vorher).",
-                            "• Internet: nur für Updates.",
+                            "• Internet: für Updates und – wenn du es einrichtest – für Cloud & KI.",
                             "• Apps installieren: damit die App ihre eigenen Updates installieren kann. Android " +
                                 "fragt einmal, ob du das erlaubst. Ab Android 12 installiert die App danach ihre " +
                                 "Updates ohne weitere Nachfrage (Berechtigung „Updates ohne Nachfrage“). Andere Apps " +
@@ -329,7 +390,7 @@ object Rechtliches {
                     },
                 ),
                 RechtsAbschnitt(
-                    "10. Sicherung durch das Handy",
+                    "11. Sicherung durch das Handy",
                     listOf(
                         if (ios) {
                             "Nutzt du iCloud-Backup oder Sicherungen am Computer, sind die Daten der App darin " +
@@ -342,38 +403,47 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "11. Keine Werbung, kein Tracking",
+                    "12. Keine Werbung, kein Tracking",
                     listOf(
                         "Die App enthält keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Absturzberichte " +
-                            "und keine Cookies. Daten werden weder verkauft noch weitergegeben.",
+                            "und keine Cookies. Daten werden weder verkauft noch an andere weitergegeben – an eine KI " +
+                            "nur, wenn du sie selbst verbindest.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "12. Deine Rechte",
+                    "13. Deine Rechte",
                     listOf(
-                        "Weil alle Daten bei dir liegen, übst du deine Rechte direkt in der App aus:",
-                        "• Auskunft und Berichtigung (Art. 15, 16 DSGVO): Einsätze, Dienste und Profil ansehen und ändern.",
+                        "Deine Rechte übst du direkt in der App aus – auch für die Kopie auf dem Server, denn die App " +
+                            "gleicht sie ab:",
+                        "• Auskunft und Berichtigung (Art. 15, 16 DSGVO): Einsätze, Dienste und Profil ansehen und " +
+                            "ändern; was eine KI geändert hat, zeigt das KI-Protokoll unter Cloud & KI.",
                         "• Datenübertragbarkeit (Art. 20 DSGVO): Excel-Export oder Backup unter „Mehr“.",
                         "• Löschung (Art. 17 DSGVO): einzelne Einsätze oder Dienste löschen (Einsätze danach auch im " +
-                            "Papierkorb) oder unter Mehr → Dein Profil „Konto und alle Daten löschen“ – oder die App " +
-                            "deinstallieren. Sicherungsdateien, geteilte Dateien und Kalendertermine löschst du dort, " +
-                            "wo sie liegen.",
-                        "• Widerspruch (Art. 21 DSGVO): die automatischen Updates oder die Handy-Funktionen ausschalten.",
+                            "Papierkorb) oder unter Mehr → Dein Profil „Konto und alle Daten löschen“ (auch auf dem " +
+                            "Server) – oder die App deinstallieren; ein Konto auf dem Server bleibt dann bestehen, bis " +
+                            "du es löschen lässt oder es ein Jahr lang nicht benutzt wurde. Sicherungsdateien, geteilte " +
+                            "Dateien und Kalendertermine löschst du dort, wo sie liegen.",
+                        "• Widerspruch und Widerruf (Art. 21, Art. 7 Abs. 3 DSGVO): die automatischen Updates oder die " +
+                            "Handy-Funktionen ausschalten, eine KI trennen oder das Konto auf dem Server löschen.",
+                        "Zu den Daten auf dem Server kannst du dich auch an dessen Betreiber wenden.",
                         "Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren " +
                             "(Art. 77 DSGVO), zum Beispiel bei der deines Bundeslandes.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "13. Sicherheit",
+                    "14. Sicherheit",
                     listOf(
                         "Schütze dein Handy mit einer Displaysperre. Zusätzlich kannst du unter „Mehr“ die App-Sperre " +
                             "einschalten. Der Code beim Anmelden schützt nur vor versehentlicher Nutzung – er ersetzt " +
                             "keine Displaysperre, weil er in der App selbst angezeigt wird. Backups kannst du unter " +
                             "„Mehr“ mit einem Passwort verschlüsseln.",
+                        "Der Gerätelink unter Cloud & KI enthält den Zugang zu deinem Konto auf dem Server: Wer ihn " +
+                            "hat, kann alle Daten dort lesen und ändern. Gib ihn nur in deine eigenen Geräte ein und " +
+                            "erlaube einer KI das Ändern nur, wenn du es brauchst.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "14. Änderungen",
+                    "15. Änderungen",
                     listOf(
                         "Ändert sich diese Erklärung, weist die App nach einem Update darauf hin. " +
                             "Stand: $STAND_TEXT.",
@@ -392,7 +462,8 @@ object Rechtliches {
                 "Die App ist kostenlos und für deine persönliche Einsatzstatistik gedacht.",
                 "Sie ist kein Alarmierungssystem, keine offizielle Dokumentation und kein Medizinprodukt.",
                 "Du achtest auf Schweigepflicht und Datenschutz – keine Patientennamen oder genauen Adressen.",
-                "Deine Daten liegen nur bei dir – sichere sie regelmäßig.",
+                "Deine Daten liegen bei dir – sichere sie regelmäßig. „Cloud & KI“ ist freiwillig und ersetzt keine Sicherung.",
+                "Was eine KI anlegt, ändert oder löscht, prüfst du – sie kann sich irren.",
             ),
             abschnitte = listOf(
                 RechtsAbschnitt(
@@ -413,6 +484,9 @@ object Rechtliches {
                         "Die Handy-Funktionen sind Hilfen ohne Gewähr: Die Kopplung mit einer Alarm-App ersetzt " +
                             "keine Alarmierung und kann einen Alarm auch einmal nicht erkennen; per GPS gemessene " +
                             "Kilometer und vorgeschlagene Orte können ungenau sein. Prüfe die Angaben vor dem Speichern.",
+                        "Eine verbundene KI kann sich irren und Einsätze, Dienste, Vorlagen oder Stammdaten falsch " +
+                            "anlegen, ändern oder löschen. Prüfe ihre Änderungen (KI-Protokoll unter Mehr → Cloud & KI) " +
+                            "und erlaube das Ändern nur, wenn du es brauchst.",
                     ),
                 ),
                 RechtsAbschnitt(
@@ -433,14 +507,18 @@ object Rechtliches {
                         "• Bediene die App nicht, während du ein Fahrzeug fährst.",
                         "• Schütze dein Handy mit einer Displaysperre und sichere deine Daten regelmäßig " +
                             "(Mehr → Backup speichern oder automatische Sicherung).",
+                        "• Gib den Gerätelink von Cloud & KI nicht weiter und verbinde nur KI-Assistenten, deren " +
+                            "Bedingungen du akzeptierst.",
                     ),
                 ),
                 RechtsAbschnitt(
                     "5. Deine Daten",
                     buildList {
                         add(
-                            "Deine Daten liegen nur auf deinem Gerät. Der Herausgeber hat keinen Zugriff darauf und " +
-                                "kann verlorene Daten nicht wiederherstellen. Für Sicherungen bist du selbst verantwortlich.",
+                            "Deine Daten liegen auf deinem Gerät und – wenn du „Cloud & KI“ nutzt – als Kopie auf dem " +
+                                "Server. Der Abgleich ist keine Sicherung: Was auf einem Gerät oder durch eine KI " +
+                                "geändert oder gelöscht wird, ändert sich auf allen verbundenen Geräten. Verlorene Daten " +
+                                "kann der Herausgeber nicht wiederherstellen; für Sicherungen bist du selbst verantwortlich.",
                         )
                         if (ios) {
                             add(
@@ -452,7 +530,17 @@ object Rechtliches {
                     },
                 ),
                 RechtsAbschnitt(
-                    "6. Updates und Verfügbarkeit",
+                    "6. Cloud & KI",
+                    listOf(
+                        "„Cloud & KI“ ist ein freiwilliges Zusatzangebot ohne Anspruch auf Verfügbarkeit. Wer einen " +
+                            "Server betreibt, entscheidet, wer dort ein Konto bekommt, und kann ihn jederzeit " +
+                            "einschränken oder einstellen; die Daten auf deinen Geräten bleiben davon unberührt. " +
+                            "Konten, die ein Jahr lang nicht benutzt wurden, werden gelöscht.",
+                        "Für ChatGPT, Claude und andere KI-Assistenten gelten zusätzlich die Bedingungen ihrer Anbieter.",
+                    ),
+                ),
+                RechtsAbschnitt(
+                    "7. Updates und Verfügbarkeit",
                     listOf(
                         "Es gibt keinen Anspruch auf Updates, Fehlerbehebungen oder eine bestimmte Verfügbarkeit. " +
                             "Die App kann jederzeit geändert oder eingestellt werden.",
@@ -461,31 +549,31 @@ object Rechtliches {
                     ),
                 ),
                 RechtsAbschnitt(
-                    "7. Haftung",
+                    "8. Haftung",
                     listOf(
                         "Die App wird unentgeltlich überlassen. Der Herausgeber haftet nur für Vorsatz und grobe " +
                             "Fahrlässigkeit. Das gilt nicht für Schäden aus der Verletzung von Leben, Körper oder " +
                             "Gesundheit und nicht, soweit das Gesetz zwingend etwas anderes vorschreibt (z. B. das " +
                             "Produkthaftungsgesetz).",
-                        "Für die Richtigkeit und Vollständigkeit von Berechnungen, Statistiken und Vorlagen wird " +
-                            "keine Gewähr übernommen.",
+                        "Für die Richtigkeit und Vollständigkeit von Berechnungen, Statistiken, Vorlagen sowie " +
+                            "Antworten und Änderungen einer KI wird keine Gewähr übernommen.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "8. Open-Source",
+                    "9. Open-Source",
                     listOf(
                         "Die App ist mit freien Bibliotheken gebaut. Deren Lizenzen gelten zusätzlich, siehe " +
                             "„Open-Source-Lizenzen“.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "9. Änderungen",
+                    "10. Änderungen",
                     listOf(
                         "Ändern sich diese Bedingungen, fragt die App nach einem Update erneut nach deiner Zustimmung.",
                     ),
                 ),
                 RechtsAbschnitt(
-                    "10. Schlussbestimmungen",
+                    "11. Schlussbestimmungen",
                     listOf(
                         "Es gilt das Recht der Bundesrepublik Deutschland. Zwingende Verbraucherschutzvorschriften " +
                             "des Staates, in dem du wohnst, bleiben unberührt. Ist eine Bestimmung unwirksam, " +

@@ -298,15 +298,16 @@ fun ZustimmungDialog(erneut: Boolean, onLesen: (RechtsSeite) -> Unit, onZustimme
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     if (erneut) {
-                        "Datenschutzerklärung und Nutzungsbedingungen sind für die neuen Funktionen ergänzt. Kurz gesagt:"
+                        "Datenschutzerklärung und Nutzungsbedingungen sind für die neuen Funktionen (Cloud & KI) ergänzt. Kurz gesagt:"
                     } else {
                         "Die App hat eine Datenschutzerklärung und Nutzungsbedingungen. Kurz gesagt:"
                     },
                 )
-                Punkt("Alles bleibt auf deinem Handy – die App lädt nichts hoch.")
-                Punkt("Internet nur für Updates – und, wenn GPS an ist, für den Ortsnamen.")
+                Punkt("Alles bleibt auf deinem Handy – außer du richtest „Cloud & KI“ ein (Server bei Cloudflare in der EU).")
+                Punkt("Eine KI wie ChatGPT oder Claude bekommt Daten nur, wenn du sie verbindest – Patientendaten, Adresse und Notiz nur mit deiner Freigabe.")
+                Punkt("Sonst Internet nur für Updates – und, wenn GPS an ist, für den Ortsnamen.")
                 Punkt("Keine Werbung, kein Tracking.")
-                Punkt("GPS, Kalender, App-Sperre und Sicherung bleiben aus, bis du sie einschaltest.")
+                Punkt("GPS, Kalender, App-Sperre, Sicherung und Cloud & KI bleiben aus, bis du sie einschaltest.")
                 Punkt("Keine Patientennamen oder genauen Adressen eintragen.")
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

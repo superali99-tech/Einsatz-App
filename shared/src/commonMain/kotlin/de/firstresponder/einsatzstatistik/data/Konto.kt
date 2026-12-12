@@ -5,8 +5,8 @@ import kotlinx.serialization.json.put
 import kotlin.random.Random
 
 /**
- * Das Konto auf diesem Handy. Es gibt keinen Server: Registrierung und Anmeldung finden
- * nur auf dem Gerät statt, der Bestätigungscode wird in der App angezeigt.
+ * Das Konto auf diesem Handy. Registrierung und Anmeldung finden nur auf dem Gerät statt, der
+ * Bestätigungscode wird in der App angezeigt. Das Profil kommt auch mit „Cloud & KI“ nie auf den Server.
  */
 data class Konto(
     val vorname: String,

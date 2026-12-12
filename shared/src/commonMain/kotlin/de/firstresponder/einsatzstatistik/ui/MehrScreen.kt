@@ -251,11 +251,12 @@ fun MehrScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Alle Einsatzdaten bleiben auf diesem Gerät, auch dein Konto – es gibt keinen " +
-                                "Server. Die App funktioniert komplett ohne Internet; Internet wird nur für Updates (automatische " +
-                                "Updates abschaltbar) und, wenn GPS an ist, für den Ortsnamen genutzt. Regelmäßig ein Backup " +
-                                "speichern oder die automatische Sicherung einschalten, damit beim Handywechsel " +
-                                "nichts verloren geht.",
+                            "Alle Einsatzdaten bleiben auf diesem Gerät, auch dein Konto – außer du richtest „Cloud & KI“ " +
+                                "ein: Dann liegt eine Kopie auf dem Server (bei Cloudflare in der EU), und verbundene " +
+                                "KI-Assistenten können damit arbeiten. Die App funktioniert komplett ohne Internet; Internet " +
+                                "wird sonst nur für Updates (automatische Updates abschaltbar) und, wenn GPS an ist, für den " +
+                                "Ortsnamen genutzt. Regelmäßig ein Backup speichern oder die automatische Sicherung " +
+                                "einschalten, damit beim Handywechsel nichts verloren geht – der Abgleich ersetzt keine Sicherung.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

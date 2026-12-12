@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Pin
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SmartToy
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.CloudSteuerung
+import de.firstresponder.einsatzstatistik.RechtsSeite
 import de.firstresponder.einsatzstatistik.abgleich.KiEintrag
 import de.firstresponder.einsatzstatistik.abgleich.KiVerbindung
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
@@ -149,7 +151,7 @@ fun CloudSeite(vm: AppViewModel, snackbar: SnackbarHostState, onZurueck: () -> U
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (c.zugang == null) {
-                CloudErklaerung()
+                CloudErklaerung(onDatenschutz = { vm.rechtsSeiteOeffnen(RechtsSeite.DATENSCHUTZ) })
                 VerbindenKarte(c, onEinfuegen = { zwischenablage.getText()?.text })
             } else {
                 AbgleichKarte(c)
@@ -291,13 +293,13 @@ internal fun cloudUntertitel(c: CloudSteuerung): String {
 }
 
 @Composable
-private fun CloudErklaerung() {
+private fun CloudErklaerung(onDatenschutz: () -> Unit) {
     AbschnittKarte("Was ist Cloud & KI?", icon = Icons.Filled.Cloud) {
         ErklaerZeile(
             Icons.Filled.Sync,
             "Automatischer Abgleich",
-            "Einsätze, Papierkorb, Dienste, Vorlagen, Besatzung, Stichwörter und Auswahllisten werden mit deinem " +
-                "eigenen Server abgeglichen – auf all deinen Geräten gleich.",
+            "Einsätze, Papierkorb, Dienste, Vorlagen, Besatzung, Stichwörter und Auswahllisten werden mit dem " +
+                "Server aus deinem Verbindungslink abgeglichen – auf all deinen Geräten gleich.",
         )
         ErklaerZeile(
             Icons.Filled.SmartToy,
@@ -308,14 +310,20 @@ private fun CloudErklaerung() {
         ErklaerZeile(
             Icons.Filled.Shield,
             "Datenschutz",
-            "Patientendaten (Geschlecht, Altersgruppe), Adresse und Notiz sieht eine KI nur, wenn du es erlaubst. " +
-                "Profil, Einstellungen und Passwörter bleiben immer auf dem Handy.",
+            "Gespeichert wird bei Cloudflare nur in der EU. Patientendaten (Geschlecht, Altersgruppe), Adresse und " +
+                "Notiz sieht eine KI nur, wenn du es erlaubst. Profil, Einstellungen und Passwörter bleiben immer " +
+                "auf dem Handy.",
         )
         ErklaerZeile(
             Icons.Filled.CloudOff,
             "Freiwillig",
             "Ohne Verbindung bleibt alles wie bisher nur auf diesem Handy.",
         )
+        TextButton(onClick = onDatenschutz) {
+            Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Datenschutzerklärung lesen (Abschnitt 6)")
+        }
     }
 }
 

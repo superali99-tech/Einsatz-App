@@ -12,7 +12,7 @@ import okio.use
 /**
  * Einladung als Code in einer Nachricht (WhatsApp, SMS, E-Mail …) – ohne Datei und ohne Server.
  *
- * Die App hat bewusst keinen Server. Deshalb steckt die Liste im Code selbst: Einträge, die genauso in
+ * Einladungen brauchen keinen Server. Deshalb steckt die Liste im Code selbst: Einträge, die genauso in
  * der Vorlage der App stehen, nur als Verweis („Einträge 0 bis 128 der Vorlage“), alles andere als Text –
  * und das Ganze komprimiert. Aufbau:
  *

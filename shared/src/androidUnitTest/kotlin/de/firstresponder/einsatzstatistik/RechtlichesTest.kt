@@ -59,6 +59,32 @@ class RechtlichesTest {
     }
 
     @Test
+    fun abschnitteSindDurchnummeriert() {
+        for (system in listOf("android", "ios")) {
+            for (t in listOf(Rechtliches.datenschutz(system, "beispiel/app"), Rechtliches.nutzungsbedingungen(system, "beispiel/app"))) {
+                t.abschnitte.forEachIndexed { i, a -> assertTrue("${t.titel}: ${a.ueberschrift}", a.ueberschrift.startsWith("${i + 1}. ")) }
+            }
+        }
+    }
+
+    @Test
+    fun cloudUndKiSindBeschrieben() {
+        for (system in listOf("android", "ios")) {
+            val datenschutz = Rechtliches.datenschutz(system, "beispiel/app")
+            val text = datenschutz.ganzerText()
+            for (stichwort in listOf(
+                "Cloudflare", "in der EU", "OpenAI", "Anthropic", "„Patientendaten, Adresse und Notiz freigeben“",
+                "Art. 6 Abs. 1 lit. a", "„Konto auf dem Server löschen“", "„Dieses Handy trennen“", "Gerätelink",
+            )) {
+                assertTrue(stichwort, stichwort in text)
+            }
+            // Die Kurzfassung behauptet nicht mehr, es gäbe keinen Server.
+            assertFalse(datenschutz.kurzGesagt.any { "keinen Server" in it || "keine Weitergabe" in it })
+            assertTrue("Cloud & KI" in Rechtliches.nutzungsbedingungen(system, "beispiel/app").ganzerText())
+        }
+    }
+
+    @Test
     fun standIstEinDatum() {
         assertTrue(Rechtliches.STAND.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
     }
