@@ -5,6 +5,19 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.7.0",
+        listOf(
+            "Kollegen einladen mit Code: „Einladung senden“ verschickt eine Nachricht mit Einladungscode – " +
+                "per WhatsApp, SMS oder E-Mail. Eine Datei ist nicht mehr nötig.",
+            "Einladung bekommen? Nachricht kopieren und bei „Einladungscode eingeben“ einfügen – unter " +
+                "„Mehr → Kollegen einladen“ oder gleich beim ersten Start. Die App zeigt sofort, was drin ist.",
+            "Auf Android geht es auch über „Teilen“ direkt an die Einsatz-App. Die App-Datei (APK) schickst du " +
+                "mit einem eigenen Knopf.",
+            "„Meine Listen ersetzen“ behält deine Besatzung, wenn die Einladung keine enthält.",
+            "Ältere Einladungsdateien lassen sich weiter öffnen. Die Datenschutzerklärung erklärt den Einladungscode.",
+        ),
+    ),
+    Neuigkeit(
         "1.6.0",
         listOf(
             "Einsatz-Cockpit: Beim laufenden Einsatz große Knöpfe für Status 3, Status 4 und Einsatzende, " +

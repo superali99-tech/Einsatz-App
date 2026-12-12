@@ -69,7 +69,7 @@
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </intent-filter>
-            <!-- Alarmtext per "Teilen" (z. B. aus der Alarm-App oder einer SMS): legt einen Einsatz an -->
+            <!-- Text per "Teilen": Einladung von Kollegen (Einladungscode) oder Alarmtext (z. B. aus der Alarm-App oder einer SMS) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

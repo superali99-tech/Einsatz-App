@@ -10,6 +10,7 @@ import de.firstresponder.einsatzstatistik.bericht.BerichtZeitraum
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einladung
+import de.firstresponder.einsatzstatistik.data.EinladungsCode
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.EinsatzPaket
 import de.firstresponder.einsatzstatistik.data.Entwurf
@@ -402,6 +403,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         laufendHinweis = false
         importVorschau = null
         einladungVorschau = null
+        einladungsCodeDialog = null
         _daten.value = AppDaten.mitVorgaben()
         val temp = plattform.tempOrdner
         Schreiber.ausfuehren(fehler = { ex -> meldung("Löschen fehlgeschlagen: ${ex.message}") }) {
@@ -462,23 +464,66 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         meldung(if (start == ListenStart.LEER) "Deine leere Liste ist bereit" else "Deine Liste mit Vorlage ist bereit")
     }
 
-    /** Einladung zum Teilen: eigene Stammdaten, niemals Einsätze. */
-    fun einladungErstellen(mitBesatzung: Boolean): String =
-        Einladung.schreiben(konto?.name.orEmpty(), _daten.value, mitBesatzung)
+    /** Einladungscode für die eigenen Stammdaten – niemals Einsätze oder Dienste. */
+    fun einladungsCode(mitBesatzung: Boolean): String =
+        EinladungsCode.erstellen(konto?.name.orEmpty(), _daten.value, mitBesatzung)
 
-    fun einladungsText(): String {
+    /** Nachricht zum Teilen oder Kopieren: kurze Anleitung, darunter der Einladungscode. */
+    fun einladungsNachricht(mitBesatzung: Boolean): String {
         val von = konto?.vorname?.let { " von $it" }.orEmpty()
         val link = if (plattform.updateRepo.isNotBlank()) {
-            "\nDie App gibt es hier: ${Aktualisierung.ordnerSeite(plattform.updateRepo)}"
+            " – hier gibt es sie: ${Aktualisierung.ordnerSeite(plattform.updateRepo)}"
         } else {
             ""
         }
         return "Einladung$von zur Einsatz-App (First Responder · Einsatzstatistik).\n" +
             "1. App installieren$link\n" +
-            "2. Registrieren (Telefonnummer, der Code erscheint in der App)\n" +
-            "3. Die angehängte Datei „${Einladung.DATEINAME}“ mit der Einsatz-App öffnen – " +
-            "dann hast du dieselben Fahrzeuge, Orte, Krankenhäuser und Stichwörter.\n" +
-            "Einsätze werden nicht geteilt, die bleiben bei jedem auf dem eigenen Handy."
+            "2. Registrieren – die App zeigt dir dabei einen Bestätigungscode.\n" +
+            "3. Diese Nachricht kopieren und in der App bei „Einladungscode eingeben“ einfügen. " +
+            "Dann hast du dieselben Fahrzeuge, Orte, Krankenhäuser und Stichwörter.\n" +
+            "Einsätze werden nicht geteilt – die bleiben bei jedem auf dem eigenen Handy.\n\n" +
+            "Einladungscode:\n" + einladungsCode(mitBesatzung)
+    }
+
+    /** Dialog „Einladungscode eingeben“: null = zu, sonst der vorbelegte Text. */
+    var einladungsCodeDialog by mutableStateOf<String?>(null)
+        private set
+
+    fun einladungsCodeOeffnen(text: String = "") {
+        einladungsCodeDialog = text
+    }
+
+    fun einladungsCodeSchliessen() {
+        einladungsCodeDialog = null
+    }
+
+    /** Sucht im Text (Code allein oder ganze Nachricht) einen Einladungscode. */
+    fun einladungsCodeLesen(text: String): EinladungsCode.Ergebnis = EinladungsCode.lesen(text)
+
+    /** Code erkannt: weiter zur Vorschau, dort wird ergänzt oder ersetzt. Liefert false ohne gültigen Code. */
+    fun einladungsCodeUebernehmen(text: String): Boolean {
+        val r = EinladungsCode.lesen(text) as? EinladungsCode.Ergebnis.Gelesen ?: return false
+        einladungsCodeDialog = null
+        einladungVorschau = r.einladung
+        return true
+    }
+
+    /**
+     * Text, der per „Teilen“ an die App geschickt wurde (Android): Eine Einladung öffnet die Vorschau
+     * (ein kaputter Code den Dialog mit Hinweis), alles andere „Alarmtext einfügen“.
+     * Der Text selbst wird nicht gespeichert.
+     */
+    fun textEmpfangen(text: String) {
+        when (val r = EinladungsCode.lesen(text)) {
+            is EinladungsCode.Ergebnis.Gelesen -> einladungVorschau = r.einladung
+            is EinladungsCode.Ergebnis.Fehler ->
+                if (text.contains("Einladungscode", ignoreCase = true)) {
+                    einladungsCodeDialog = text
+                } else {
+                    alarmTextOeffnen(text.take(ALARMTEXT_HOECHSTENS_ZEICHEN))
+                }
+            EinladungsCode.Ergebnis.KeinCode -> alarmTextOeffnen(text.take(ALARMTEXT_HOECHSTENS_ZEICHEN))
+        }
     }
 
     fun einladungUebernehmen(ersetzen: Boolean) {
@@ -597,7 +642,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
      */
     private val beschaeftigt: Boolean
         get() = entwurf != null || editorSichtbar || importVorschau != null || einladungVorschau != null ||
-            arbeitet || angezeigterCode != null
+            einladungsCodeDialog != null || arbeitet || angezeigterCode != null
 
     /** Die App ist zu sehen (Android: onStart, iPhone: im Vordergrund). */
     fun appSichtbar() {
@@ -2272,6 +2317,8 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     }
 }
 
+/** Längster Alarmtext, der aus „Teilen“ übernommen wird. */
+private const val ALARMTEXT_HOECHSTENS_ZEICHEN = 4000
 private const val P_UPDATE = "update_gefunden"
 private const val P_GEPRUEFT = "update_geprueft"
 private const val P_AUTOMATISCH = "update_automatisch"

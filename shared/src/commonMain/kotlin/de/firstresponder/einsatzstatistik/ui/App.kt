@@ -157,6 +157,14 @@ fun EinsatzApp(vm: AppViewModel) {
     }
 
     if (phase == Phase.APP || phase == Phase.LISTE) {
+        vm.einladungsCodeDialog?.let { start ->
+            EinladungsCodeDialog(
+                start = start,
+                lesen = vm::einladungsCodeLesen,
+                onWeiter = { vm.einladungsCodeUebernehmen(it) },
+                onAbbrechen = vm::einladungsCodeSchliessen,
+            )
+        }
         vm.einladungVorschau?.let { e ->
             EinladungDialog(
                 e = e,

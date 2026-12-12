@@ -25,7 +25,7 @@ object Rechtliches {
     const val STAND = "2026-12-11"
 
     /** Datum der aktuellen Texte (auch kleine Ergänzungen ohne neue Zustimmung). */
-    const val STAND_TEXT = "11. Dezember 2026"
+    const val STAND_TEXT = "12. Dezember 2026"
 
     private const val GITHUB_DATENSCHUTZ =
         "https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement"
@@ -252,8 +252,14 @@ object Rechtliches {
                     "7. Teilen, Export, Bericht und Backup – nur wenn du es willst",
                     listOf(
                         "• Einladung: dein Name als Absender und deine Stammdaten (Fahrzeuge, Orte, Krankenhäuser, " +
-                            "Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze oder Dienste." +
-                            if (ios) "" else " Auf Wunsch wird die App-Datei mitgeschickt.",
+                            "Alarmierungsarten, Stichwörter), auf Wunsch auch die Besatzung – niemals Einsätze oder " +
+                            "Dienste. Sie stecken im Einladungscode der Nachricht, die du verschickst oder kopierst. Der " +
+                            "Code ist nur verpackt, nicht verschlüsselt: Wer die Nachricht hat, kann ihn mit der " +
+                            "Einsatz-App lesen – schicke sie nur an Kollegen." +
+                            (if (ios) "" else " Die App-Datei schickst du auf Wunsch getrennt.") +
+                            " Einen Einladungscode, den du einfügst" +
+                            (if (ios) "" else " oder per „Teilen“ an die App schickst") +
+                            ", liest die App nur auf dem Handy; übernommen wird erst, wenn du es bestätigst.",
                         "• Einsätze an die Besatzung: die Einsätze, die du auswählst, mit Nummer, Datum, Uhrzeiten, " +
                             "Alarmierung, Einsatzart, Sonderrechten, Geschlecht und Altersgruppe des Patienten, " +
                             "Fahrzeugen, Ort, Kilometern, Besatzung mit Qualifikation, Transport, Krankenhaus, RTH und " +
@@ -269,7 +275,7 @@ object Rechtliches {
                         "• Bericht als PDF: dein Name, Kennzahlen, Diagramme, Ranglisten (auch der Besatzung), " +
                             "Bestwerte, Dienststunden und die Liste der Einsätze mit Nummer, Datum, Uhrzeit, " +
                             "Alarmierung, Einsatzart, Ort und Stichwort – ohne Adressen, Notizen und Patientenangaben.",
-                        "Wohin die Datei geht (z. B. Messenger, E-Mail, Cloud), entscheidest du. Dort gelten die " +
+                        "Wohin die Nachricht oder Datei geht (z. B. Messenger, SMS, E-Mail, Cloud), entscheidest du. Dort gelten die " +
                             "Bedingungen des jeweiligen Dienstes. Bewahre Backups sicher auf – sie enthalten deine " +
                             "Einsätze.",
                     ),

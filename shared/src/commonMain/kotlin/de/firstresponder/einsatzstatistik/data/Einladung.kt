@@ -71,8 +71,14 @@ data class Einladung(
             return neu.copy(besatzung = besatzung, stichworte = stichworte)
         }
 
-        /** Ersetzt die Stammdaten von [d] durch die der Einladung; Einsätze bleiben. */
-        fun ersetzen(d: AppDaten, e: AppDaten): AppDaten =
-            d.copy(listen = e.listen, besatzung = e.besatzung, stichworte = e.stichworte)
+        /**
+         * Ersetzt die Stammdaten von [d] durch die der Einladung; Einsätze bleiben. Enthält die Einladung
+         * keine Besatzung (nicht mitgeschickt), bleibt die eigene.
+         */
+        fun ersetzen(d: AppDaten, e: AppDaten): AppDaten = d.copy(
+            listen = e.listen,
+            besatzung = e.besatzung.ifEmpty { d.besatzung },
+            stichworte = e.stichworte,
+        )
     }
 }

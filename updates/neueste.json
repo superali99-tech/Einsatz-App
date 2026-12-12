@@ -2,26 +2,19 @@
   "format": 1,
   "seite": "https://github.com/superali99-tech/Einsatz-App/tree/HEAD/updates",
   "android": {
-    "version": "1.6.0",
-    "versionsnummer": 8,
-    "titel": "Version 1.6.0",
+    "version": "1.7.0",
+    "versionsnummer": 9,
+    "titel": "Version 1.7.0",
     "neuerungen": [
-      "Einsatz-Cockpit: Beim laufenden Einsatz große Knöpfe für Status 3, Status 4 und Einsatzende, dazu die Zeit seit dem Alarm. Der Bildschirm bleibt an.",
-      "Alarmtext einfügen: Alarm-Nachricht kopieren und in der Einsatzliste unter ⋮ einfügen – Stichwort, Alarmierung, Einsatznummer und Alarmzeit werden erkannt. Auf Android geht es auch über „Teilen“.",
-      "Vorlagen für Einsätze, die oft gleich sind (z. B. Sanitätsdienst): im Formular unter ⋮ speichern, in der Liste unter ⋮ „Neuer Einsatz aus Vorlage“.",
-      "In den Auswahllisten stehen deine häufigsten Fahrzeuge, Orte und Stichwörter ganz oben.",
-      "Statistik: Jahresrückblick zum Durchwischen, Einsatz-Uhr (wann am Tag die Einsätze kommen), Vergleich zum Vorjahr im gleichen Zeitraum und ein Filter nach Fahrzeug, Einsatzart, Stichwort, Ort und Alarmierung.",
-      "Papierkorb: Gelöschte Einsätze lassen sich 30 Tage lang zurückholen – direkt nach dem Löschen auch mit „Rückgängig“.",
-      "Backup mit Passwort: Backups werden auf Wunsch verschlüsselt (AES-256).",
-      "Daten-Check unter „Mehr“: findet doppelte Einsätze, unlogische Zeiten, fehlende Angaben und unterschiedliche Schreibweisen und behebt sie mit einem Tipp.",
-      "Einsätze an die Besatzung schicken: Wer mitgefahren ist, übernimmt sie mit einem Tipp. Adresse und Notiz bleiben auf deinem Handy.",
-      "Einsatzliste: Filter und Sortierung, nach rechts wischen zum Kopieren, nach links zum Löschen, lange drücken für mehrere auf einmal.",
-      "Farbe und Schriftgröße wählst du unter „Mehr → Darstellung“. Und alles ist schneller, auch mit Tausenden Einsätzen.",
-      "Die Datenschutzerklärung erklärt jetzt auch Papierkorb, Vorlagen, Backup mit Passwort, Alarmtext und das Teilen von Einsätzen."
+      "Kollegen einladen mit Code: „Einladung senden“ verschickt eine Nachricht mit Einladungscode – per WhatsApp, SMS oder E-Mail. Eine Datei ist nicht mehr nötig.",
+      "Einladung bekommen? Nachricht kopieren und bei „Einladungscode eingeben“ einfügen – unter „Mehr → Kollegen einladen“ oder gleich beim ersten Start. Die App zeigt sofort, was drin ist.",
+      "Auf Android geht es auch über „Teilen“ direkt an die Einsatz-App. Die App-Datei (APK) schickst du mit einem eigenen Knopf.",
+      "„Meine Listen ersetzen“ behält deine Besatzung, wenn die Einladung keine enthält.",
+      "Ältere Einladungsdateien lassen sich weiter öffnen. Die Datenschutzerklärung erklärt den Einladungscode."
     ],
-    "datei": "Einsatz-App-1.6.0.apk",
-    "sha256": "b9eda830312301c39b617997fb9bc7cd23930b29ce32e6e00dfcd963a91f5618",
-    "groesse": 2288542
+    "datei": "Einsatz-App-1.7.0.apk",
+    "sha256": "56849d977881338ecce9a6a2c9a1b59f0a2b449a5ecb15533176ccc0bba5b241",
+    "groesse": 2304926
   },
   "iphone": {
     "version": "1.6.0",

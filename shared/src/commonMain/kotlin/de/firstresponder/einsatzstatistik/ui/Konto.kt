@@ -39,14 +39,19 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Smartphone
@@ -57,6 +62,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,9 +89,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -97,11 +108,11 @@ import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.ListenStart
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einladung
+import de.firstresponder.einsatzstatistik.data.EinladungsCode
 import de.firstresponder.einsatzstatistik.data.Konto
 import de.firstresponder.einsatzstatistik.data.KontoRegeln
 import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.plattform.KANN_APP_MITSENDEN
-import de.firstresponder.einsatzstatistik.plattform.TeilDatei
 import de.firstresponder.einsatzstatistik.plattform.Teilen
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
 import de.firstresponder.einsatzstatistik.plattform.rememberDateiOeffnen
@@ -583,10 +594,15 @@ fun ListeWaehlenScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                     "Fahrzeuge, Krankenhäuser, Orte und Stichwörter aus der Excel-Vorlage. Du kannst alles ändern.",
                 ) { vm.listeStarten(ListenStart.VORLAGE) }
                 StartKarte(
-                    Icons.Filled.FolderOpen,
-                    "Einladung eines Kollegen öffnen",
-                    "Du hast eine Einladungsdatei bekommen (z. B. per WhatsApp)? Dann übernimmst du dessen Liste.",
-                ) { oeffnen() }
+                    Icons.Filled.Key,
+                    "Einladungscode eingeben",
+                    "Ein Kollege hat dir eine Einladung geschickt? Code einfügen – dann hast du seine Liste.",
+                ) { vm.einladungsCodeOeffnen() }
+                TextButton(onClick = { oeffnen() }) {
+                    Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Einladung als Datei bekommen? Datei öffnen")
+                }
                 Text(
                     "Alles lässt sich später unter „Stammdaten“ anpassen. Einsätze erfasst jeder für sich.",
                     style = MaterialTheme.typography.bodySmall,
@@ -621,6 +637,106 @@ private fun StartKarte(icon: ImageVector, titel: String, text: String, onClick: 
 
 // ====================================================================== Einladung
 
+/**
+ * „Einladungscode eingeben“: Code oder gleich die ganze Nachricht einfügen (oder abtippen). Zeigt sofort,
+ * ob und was erkannt wird; „Weiter“ führt zur Vorschau.
+ */
+@Composable
+fun EinladungsCodeDialog(
+    start: String,
+    lesen: (String) -> EinladungsCode.Ergebnis,
+    onWeiter: (String) -> Unit,
+    onAbbrechen: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(start) }
+    val ergebnis = remember(text) { lesen(text) }
+    val zwischenablage = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = onAbbrechen,
+        icon = { Icon(Icons.Filled.Key, contentDescription = null) },
+        title = { Text("Einladungscode eingeben") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Kopiere die Nachricht mit der Einladung (z. B. in WhatsApp: Nachricht lange drücken → Kopieren) " +
+                        "und füge sie hier ein. Der Code allein reicht auch.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Einladungscode oder Nachricht") },
+                    placeholder = { Text("EA1…") },
+                    minLines = 3,
+                    maxLines = 6,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = { zwischenablage.getText()?.text?.let { text = it } }) {
+                    Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Aus der Zwischenablage einfügen")
+                }
+                val hinweis = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                when (ergebnis) {
+                    is EinladungsCode.Ergebnis.Gelesen -> Row(hinweis, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            einladungErkannt(ergebnis.einladung),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    is EinladungsCode.Ergebnis.Fehler -> Text(
+                        ergebnis.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = hinweis,
+                    )
+                    EinladungsCode.Ergebnis.KeinCode -> if (text.isNotBlank()) {
+                        Text(
+                            "Noch kein Einladungscode erkannt. Er beginnt mit „EA1“.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = hinweis,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onWeiter(text) }, enabled = ergebnis is EinladungsCode.Ergebnis.Gelesen) { Text("Weiter") }
+        },
+        dismissButton = { TextButton(onClick = onAbbrechen) { Text("Abbrechen") } },
+    )
+}
+
+/** „Einladung von Max erkannt: 39 Fahrzeuge, 5 Orte, 129 Stichwörter, 3 Personen“ */
+private fun einladungErkannt(e: Einladung): String {
+    val d = e.daten
+    fun anzahl(n: Int, eins: String, mehr: String) = if (n == 0) null else "$n ${if (n == 1) eins else mehr}"
+    val teile = listOfNotNull(
+        anzahl(d.liste(ListenTyp.DRK).size + d.liste(ListenTyp.HLR).size, "Fahrzeug", "Fahrzeuge"),
+        anzahl(d.liste(ListenTyp.ORTE).size, "Ort", "Orte"),
+        anzahl(d.liste(ListenTyp.KLINIKEN).size, "Krankenhaus", "Krankenhäuser"),
+        anzahl(d.liste(ListenTyp.RTH).size, "RTH/ITH", "RTH/ITH"),
+        anzahl(d.liste(ListenTyp.ALARMIERUNG).size, "Alarmierungsart", "Alarmierungsarten"),
+        anzahl(d.stichworte.size, "Stichwort", "Stichwörter"),
+        anzahl(d.besatzung.size, "Person", "Personen"),
+    )
+    val von = if (e.von.isNotBlank()) "Einladung von ${e.von} erkannt" else "Einladung erkannt"
+    return if (teile.isEmpty()) "$von – noch ohne Einträge." else "$von: ${teile.joinToString(", ")}."
+}
+
 /** Vorschau einer Einladung: was übernommen wird, und ob ergänzt oder ersetzt wird. */
 @Composable
 fun EinladungDialog(e: Einladung, aktuell: AppDaten, onUebernehmen: (ersetzen: Boolean) -> Unit, onAbbrechen: () -> Unit) {
@@ -643,7 +759,15 @@ fun EinladungDialog(e: Einladung, aktuell: AppDaten, onUebernehmen: (ersetzen: B
                 if (hatEigene) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     Auswahl("Zu meiner Liste hinzufügen", "Nur Neues wird ergänzt.", !ersetzen) { ersetzen = false }
-                    Auswahl("Meine Listen ersetzen", "Fahrzeuge, Orte, Krankenhäuser, Besatzung und Stichwörter.", ersetzen) { ersetzen = true }
+                    Auswahl(
+                        "Meine Listen ersetzen",
+                        if (e.daten.besatzung.isEmpty()) {
+                            "Fahrzeuge, Orte, Krankenhäuser und Stichwörter – deine Besatzung bleibt."
+                        } else {
+                            "Fahrzeuge, Orte, Krankenhäuser, Besatzung und Stichwörter."
+                        },
+                        ersetzen,
+                    ) { ersetzen = true }
                 }
                 Text(
                     "Deine Einsätze bleiben unverändert. Mit der Einladung werden nie Einsätze geteilt.",
@@ -840,20 +964,23 @@ private fun ProfilDialog(vm: AppViewModel, onSchliessen: () -> Unit) {
     )
 }
 
-/** Kollegen einladen: eigene Liste (ohne Einsätze) per WhatsApp, E-Mail … teilen. */
+/**
+ * Kollegen einladen: eine Nachricht mit Einladungscode (eigene Liste, niemals Einsätze) teilen oder
+ * kopieren – und selbst einen Einladungscode eingeben.
+ */
 @Composable
 fun KollegenKarte(vm: AppViewModel, daten: AppDaten) {
     var mitBesatzung by rememberSaveable { mutableStateOf(true) }
-    var mitApp by rememberSaveable { mutableStateOf(true) }
     val teilen = rememberTeilen { vm.meldung(it) }
+    val zwischenablage = LocalClipboardManager.current
     AbschnittKarte(
         "Kollegen einladen",
         icon = Icons.Filled.Group,
         untertitel = "Deine Liste teilen – Einsätze bleiben privat",
     ) {
         Text(
-            "Deine Kollegen bekommen eine Nachricht mit einer Einladungsdatei. Öffnen sie die Datei mit der " +
-                "Einsatz-App, haben sie dieselben Fahrzeuge (${daten.liste(ListenTyp.DRK).size + daten.liste(ListenTyp.HLR).size}), " +
+            "Deine Kollegen bekommen eine Nachricht mit einem Einladungscode. Fügen sie ihn in der Einsatz-App bei " +
+                "„Einladungscode eingeben“ ein, haben sie dieselben Fahrzeuge (${daten.liste(ListenTyp.DRK).size + daten.liste(ListenTyp.HLR).size}), " +
                 "Orte (${daten.liste(ListenTyp.ORTE).size}), Krankenhäuser (${daten.liste(ListenTyp.KLINIKEN).size}) " +
                 "und Stichwörter (${daten.stichworte.size}).",
             style = MaterialTheme.typography.bodyMedium,
@@ -869,29 +996,13 @@ fun KollegenKarte(vm: AppViewModel, daten: AppDaten) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (KANN_APP_MITSENDEN) {
-            Zeile(
-                onClick = { mitApp = !mitApp },
-                rechts = { Switch(checked = mitApp, onCheckedChange = { mitApp = it }) },
-            ) {
-                Text("App mitsenden", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Die Installationsdatei (APK) für Android-Handys",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         Button(
             onClick = {
                 teilen(
                     Teilen(
                         betreff = "Einladung zur Einsatz-App",
-                        text = vm.einladungsText(),
-                        dateien = listOf(
-                            TeilDatei(Einladung.DATEINAME, "application/json", vm.einladungErstellen(mitBesatzung).encodeToByteArray()),
-                        ),
-                        appMitsenden = KANN_APP_MITSENDEN && mitApp,
+                        text = vm.einladungsNachricht(mitBesatzung),
+                        dateien = emptyList(),
                     ),
                 )
             },
@@ -901,9 +1012,48 @@ fun KollegenKarte(vm: AppViewModel, daten: AppDaten) {
             Spacer(Modifier.width(8.dp))
             Text("Einladung senden")
         }
+        OutlinedButton(
+            onClick = {
+                zwischenablage.setText(AnnotatedString(vm.einladungsNachricht(mitBesatzung)))
+                vm.meldung("Einladung kopiert – jetzt im Chat einfügen")
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Filled.ContentCopy, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Einladung kopieren")
+        }
+        if (KANN_APP_MITSENDEN) {
+            OutlinedButton(
+                onClick = {
+                    teilen(
+                        Teilen(
+                            betreff = "Einsatz-App für Android",
+                            text = "Die Einsatz-App für Android: Datei antippen und installieren. Danach registrieren " +
+                                "und bei „Einladungscode eingeben“ die Einladung einfügen.",
+                            dateien = emptyList(),
+                            appMitsenden = true,
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Android, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("App-Datei (APK) senden")
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Text("Eine Einladung bekommen?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        FilledTonalButton(onClick = { vm.einladungsCodeOeffnen() }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Key, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Einladungscode eingeben")
+        }
         Text(
-            "Eine Einladung bekommen? Unter „Daten sichern & austauschen“ → „Excel, Backup oder Einladung öffnen“, " +
-                "oder die Datei direkt mit der Einsatz-App öffnen.",
+            "Die Nachricht im Chat lange drücken → Kopieren, dann hier einfügen." +
+                (if (KANN_APP_MITSENDEN) " Bietet die Chat-App „Teilen“ an, geht auch: Teilen → Einsatz-App." else "") +
+                " Ältere Einladungsdateien öffnest du unter „Daten sichern & austauschen“.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

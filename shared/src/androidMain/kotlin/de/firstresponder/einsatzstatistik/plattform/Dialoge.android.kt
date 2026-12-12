@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -108,7 +109,10 @@ actual fun rememberTeilen(fehler: (String) -> Unit): (Teilen) -> Unit {
             scope.launch {
                 try {
                     val intent = withContext(Dispatchers.IO) { teilenIntent(ctx, t) }
-                    ctx.startActivity(Intent.createChooser(intent, t.betreff))
+                    // Die App nimmt selbst Texte und Dateien an – im Teilen-Menü soll sie sich nicht selbst anbieten.
+                    val auswahl = Intent.createChooser(intent, t.betreff)
+                        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(ctx, EIGENE_AKTIVITAET)))
+                    ctx.startActivity(auswahl)
                 } catch (ex: Exception) {
                     aktuellerFehler("Teilen nicht möglich: ${ex.message ?: ex::class.simpleName}")
                 }
@@ -116,6 +120,9 @@ actual fun rememberTeilen(fehler: (String) -> Unit): (Teilen) -> Unit {
         }
     }
 }
+
+/** Die Aktivität der App, die geteilte Texte und Dateien annimmt (gleicher Name in Debug und Release). */
+private const val EIGENE_AKTIVITAET = "de.firstresponder.einsatzstatistik.MainActivity"
 
 private fun teilenIntent(ctx: Context, t: Teilen): Intent {
     val ordner = File(ctx.cacheDir, "teilen")

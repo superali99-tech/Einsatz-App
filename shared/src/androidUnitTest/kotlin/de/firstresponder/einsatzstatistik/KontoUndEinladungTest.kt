@@ -132,5 +132,11 @@ class KontoUndEinladungTest {
         assertEquals(eigene.einsaetze, ersetzt.einsaetze)
         assertEquals(daten.liste(ListenTyp.ORTE), ersetzt.liste(ListenTyp.ORTE))
         assertEquals(daten.besatzung, ersetzt.besatzung)
+
+        // Ohne mitgeschickte Besatzung bleibt beim Ersetzen die eigene.
+        val ohne = Einladung.lesen(Einladung.schreiben("Kollege", daten, mitBesatzung = false))!!.daten
+        val ersetztOhne = Einladung.ersetzen(eigene, ohne)
+        assertEquals(eigene.besatzung, ersetztOhne.besatzung)
+        assertEquals(daten.liste(ListenTyp.ORTE), ersetztOhne.liste(ListenTyp.ORTE))
     }
 }

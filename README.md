@@ -16,15 +16,26 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 - Anmelden mit Telefonnummer und Code; Profil bearbeiten und Abmelden unter *Mehr*
 - Das Konto liegt nur auf diesem Handy – es gibt keinen Server. Der Code ist deshalb eine
   Bestätigung, kein Schutz vor anderen Personen, die das entsperrte Handy benutzen
-- Nach der ersten Anmeldung: mit einer **leeren Liste**, mit der **Vorlage** oder mit der
-  **Einladung eines Kollegen** starten
+- Nach der ersten Anmeldung: mit einer **leeren Liste**, mit der **Vorlage** oder mit dem
+  **Einladungscode eines Kollegen** starten
 
 **Kollegen einladen**
-- Unter *Mehr → Kollegen einladen* die eigene Liste teilen (WhatsApp, Mail, …): Fahrzeuge, Orte,
-  Krankenhäuser, Stichwörter und auf Wunsch die Besatzung – **nie Einsätze**
-- Auf Android kann die App (APK) gleich mitgeschickt werden
-- Die Einladungsdatei mit der Einsatz-App öffnen: Vorschau, dann zur eigenen Liste hinzufügen
-  (ohne Doppelte) oder die eigenen Listen ersetzen
+- Unter *Mehr → Kollegen einladen* „Einladung senden“ oder „Einladung kopieren“: eine Nachricht mit
+  kurzer Anleitung und **Einladungscode** (WhatsApp, SMS, Mail, …). Der Code enthält die eigene Liste –
+  Fahrzeuge, Orte, Krankenhäuser, Alarmierungsarten, Stichwörter und auf Wunsch die Besatzung, **nie
+  Einsätze**
+- Der Kollege kopiert die ganze Nachricht und fügt sie bei **„Einladungscode eingeben“** ein (unter
+  *Mehr → Kollegen einladen* oder beim ersten Start); die App zeigt sofort, was erkannt wurde. Auf
+  Android geht es auch über „Teilen“ an die Einsatz-App
+- Es gibt keinen Server: Der Code trägt die Liste selbst (komprimiert, Crockford-Base32 mit Prüfsumme,
+  beginnt mit „EA1“). Einträge aus der Vorlage werden nur als Verweis gespeichert – mit der Vorlage ist
+  der Code rund 75 Zeichen lang, eine typische eigene Liste einige Hundert. Kleinbuchstaben,
+  Leerzeichen, Zeilenumbrüche und Bindestriche beim Weiterleiten stören nicht; ein abgeschnittener
+  oder veränderter Code wird erkannt
+- Danach Vorschau: zur eigenen Liste hinzufügen (ohne Doppelte) oder die eigenen Listen ersetzen
+  (ohne mitgeschickte Besatzung bleibt die eigene)
+- Auf Android lässt sich die App (APK) mit einem eigenen Knopf verschicken; ältere Einladungsdateien
+  öffnet *Mehr → Excel, Backup oder Einladung öffnen*
 - **Einsätze an die Besatzung schicken:** In der Einsatzliste lange drücken, Einsätze auswählen und
   teilen. Wer mitgefahren ist, öffnet die Datei mit der Einsatz-App und übernimmt sie mit einem Tipp
   (ohne Doppelte, mit Besatzung und Qualifikation). Adresse und Notiz bleiben beim Absender
@@ -140,7 +151,7 @@ Die App funktioniert komplett **ohne Internet**; Internet braucht sie nur, um na
 
 Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät – es gibt keinen
 Server, und die App funktioniert ohne Internet. Geteilt wird nur, was du selbst teilst: Exporte, Backups,
-Einladungen (ohne Einsätze) und Einsätze an die Besatzung (ohne Adresse und Notiz). Internet nutzt die App nur für Updates: Sie liest
+Einladungscodes (ohne Einsätze, nur verpackt, nicht verschlüsselt) und Einsätze an die Besatzung (ohne Adresse und Notiz). Internet nutzt die App nur für Updates: Sie liest
 bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
 Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens
@@ -265,7 +276,8 @@ Ohne diese Datei wird der Release-Build mit dem Debug-Schlüssel signiert.
 prüft Berechnungen (Zeiten, Kalenderwochen, deutsche Datumsangaben), alle Statistiken, Excel-Export,
 -Import und Backup, die Texte und Knöpfe der Einsatz-Benachrichtigung, das sofortige Sichern des
 laufenden Einsatzes, das Lesen von `neueste.json` und der GitHub-Antwort bei der Update-Suche, den
-Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln und Einladungen,
+Ablauf der automatischen Updates (laden, warten bis zum Verlassen, nie im Einsatz), Konto-Regeln, Einladungen und
+Einladungscodes (auch abgeschnitten, verändert oder beim Weiterleiten umformatiert),
 Vollständigkeit der Rechtstexte für Android und iPhone, Dienste und Stunden, Bestwerte, GPS-Strecke und
 Ortsvorschlag, das Erkennen von Alarmtexten, Kalendertermine, Erinnerungen, App-Sperre, automatische
 Sicherung, den Import ohne Doppelte und den PDF-Bericht (gültiger Aufbau, keine Adressen oder Notizen).
@@ -286,7 +298,7 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | Ordner | Inhalt |
 |---|---|
 | `shared/src/commonMain/` | Gemeinsamer Code für Android und iPhone (Kotlin Multiplatform) |
-| `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung, Rechtstexte |
+| `  data/` | Datenmodell, Vorgaben aus der Excel-Vorlage, Speicherung (JSON, atomar), Konto, Einladung und Einladungscode, Rechtstexte |
 | `  logik/` | Berechnungen wie die Excel-Formeln, alle Auswertungen, laufender Einsatz, Dienste, Bestwerte, GPS-Strecke, Alarmtext |
 | `  bericht/` | PDF-Bericht ohne Zusatzbibliothek (eigener PDF-Schreiber) |
 | `  excel/` | Lesen und Schreiben von .xlsx ohne Zusatzbibliothek (eigenes ZIP, Deflate, XML) |

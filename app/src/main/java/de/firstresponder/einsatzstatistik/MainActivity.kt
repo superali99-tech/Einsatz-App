@@ -23,8 +23,8 @@ import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
 
 private const val SCHNELL_PRAEFIX = "de.firstresponder.einsatzstatistik.SCHNELL_"
 
-/** Längster Alarmtext, der per „Teilen“ übernommen wird (genug für jede Alarmmeldung). */
-private const val ALARMTEXT_HOECHSTENS_ZEICHEN = 4000
+/** Längster Text, der aus „Teilen“ angenommen wird (eine Einladung kann ein paar Tausend Zeichen haben). */
+private const val TEXT_HOECHSTENS_ZEICHEN = 200_000
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels {
@@ -132,14 +132,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Alarmtext, der per „Teilen“ an die App geschickt wurde (z. B. aus der Alarm-App oder einer SMS):
-     * öffnet „Alarmtext einfügen“ mit dem Text. Der Text selbst wird nicht gespeichert.
+     * Text, der per „Teilen“ an die App geschickt wurde: eine Einladung (mit Einladungscode, z. B. aus
+     * WhatsApp) oder ein Alarmtext (z. B. aus der Alarm-App oder einer SMS). Der Text selbst wird nicht
+     * gespeichert.
      */
     private fun textAusIntent(intent: Intent?): Boolean {
         if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/plain") != true) return false
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return false
-        vm.alarmTextOeffnen(text.take(ALARMTEXT_HOECHSTENS_ZEICHEN))
+        vm.textEmpfangen(text.take(TEXT_HOECHSTENS_ZEICHEN))
         intent.action = null
         return true
     }

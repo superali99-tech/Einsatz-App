@@ -8,6 +8,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -57,6 +58,7 @@ import de.firstresponder.einsatzstatistik.ui.EinsatzCockpit
 import de.firstresponder.einsatzstatistik.ui.EinsatzEditor
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
 import de.firstresponder.einsatzstatistik.ui.Jahresrueckblick
+import de.firstresponder.einsatzstatistik.ui.KollegenKarte
 import de.firstresponder.einsatzstatistik.ui.LadeBildschirm
 import de.firstresponder.einsatzstatistik.ui.ListeWaehlenScreen
 import de.firstresponder.einsatzstatistik.ui.MehrScreen
@@ -620,6 +622,28 @@ class BildschirmTest {
     fun listeWaehlen() {
         val vm = vm()
         paparazzi.snapshot("liste_waehlen") { Rahmen { ListeWaehlenScreen(vm, SnackbarHostState()) } }
+    }
+
+    @Test
+    fun einladenMitCode() {
+        val vm = geladenesVm()
+        paparazzi.snapshot("v17_kollegen_karte") {
+            Rahmen {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(16.dp)) { KollegenKarte(vm, daten) }
+                }
+            }
+        }
+        val nachricht = vm.einladungsNachricht(mitBesatzung = true)
+        vm.einladungsCodeOeffnen()
+        paparazzi.snapshot("v17_code_leer") { Rahmen { EinsatzApp(vm) } }
+        vm.einladungsCodeOeffnen(nachricht)
+        paparazzi.snapshot("v17_code_erkannt") { Rahmen { EinsatzApp(vm) } }
+        vm.einladungsCodeOeffnen(nachricht.dropLast(8))
+        paparazzi.snapshot("v17_code_fehler") { Rahmen(dunkel = false) { EinsatzApp(vm) } }
+        vm.einladungsCodeSchliessen()
+        check(vm.einladungsCodeUebernehmen(vm.einladungsNachricht(mitBesatzung = false)))
+        paparazzi.snapshot("v17_vorschau") { Rahmen { EinsatzApp(vm) } }
     }
 
     @Test
