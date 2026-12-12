@@ -247,6 +247,11 @@ function optionen(origin: string): OAuthProviderOptions<Umgebung> {
     refreshTokenTTL: 30 * 24 * 3600,
     refreshTokenIdleTTL: 30 * 24 * 3600,
     clientIdMetadataDocumentEnabled: true,
+    // Der Provider hebt bei der Registrierung eine Kopie der Anfrage für diesen Rückruf auf. Ungelesen
+    // meldet workerd sonst nach der Antwort „Can't read from request stream after response has been sent“.
+    clientRegistrationCallback: async ({ request }) => {
+      await request.body?.cancel().catch(() => undefined);
+    },
   };
 }
 
