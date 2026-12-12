@@ -192,6 +192,12 @@ function einsatzKurz(e: Einsatz) {
   });
 }
 
+/** „2026-12-10T18:00“ → „10.12.2026 18:00“ (für Protokoll und Meldungen auf Deutsch). */
+function zeitpunktText(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(iso);
+  return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}` : iso.replace("T", " ");
+}
+
 function einsatzBezeichnung(e: Einsatz): string {
   const d = datumWert(e);
   return `Einsatz ${e.nummer.trim() || "ohne Nummer"}${d ? ` vom ${alsDeutsch(d)}` : ""}`;
@@ -1148,7 +1154,7 @@ export function kiServer(s: Speicher, zugang: KiZugang): McpServer {
         const ob = o.ende.trim() === "" ? jetzt : zeitpunktAus(o.ende);
         return oa !== null && ob !== null && a0 < minutenIndex(ob) && minutenIndex(oa) < b0;
       });
-      if (ueberschneidung) abbruch(`Überschneidet sich mit dem Dienst vom ${ueberschneidung.beginn.replace("T", " ")} (id=${ueberschneidung.id}).`);
+      if (ueberschneidung) abbruch(`Überschneidet sich mit dem Dienst vom ${zeitpunktText(ueberschneidung.beginn)} (id=${ueberschneidung.id}).`);
       let besatzung = alt?.besatzung ?? [];
       if (a.besatzung !== undefined) {
         besatzung = [];
@@ -1171,7 +1177,7 @@ export function kiServer(s: Speicher, zugang: KiZugang): McpServer {
         erstellt: alt?.erstellt ?? jetztMs,
         geaendert: jetztMs,
       };
-      const wann = dienst.beginn.replace("T", " ");
+      const wann = zeitpunktText(dienst.beginn);
       s.schreiben(
         [dienstAuftrag(dienst)],
         "dienst_speichern",
@@ -1188,7 +1194,7 @@ export function kiServer(s: Speicher, zugang: KiZugang): McpServer {
     (a) => {
       const dienst = s.daten().dienste.find((x) => x.id === a.id.trim());
       if (!dienst) abbruch(`Kein Dienst mit der ID „${a.id}“.`);
-      s.schreiben([{ schluessel: `dienst:${dienst.id}`, daten: null, geloescht: s.jetztMs() }], "dienst_loeschen", `Dienst vom ${dienst.beginn.replace("T", " ")} gelöscht`);
+      s.schreiben([{ schluessel: `dienst:${dienst.id}`, daten: null, geloescht: s.jetztMs() }], "dienst_loeschen", `Dienst vom ${zeitpunktText(dienst.beginn)} gelöscht`);
       return antwort({ geloescht: dienst.id });
     },
   );

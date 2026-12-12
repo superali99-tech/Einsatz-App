@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
@@ -124,6 +127,8 @@ fun MehrScreen(
             KontoKarte(vm)
 
             KollegenKarte(vm, daten)
+
+            CloudKarte(vm)
 
             AbschnittKarte("Daten sichern & austauschen") {
                 Text(
@@ -384,6 +389,30 @@ private fun updateZustand(vm: AppViewModel): String? = when {
     !vm.updateBereit -> null
     vm.updateOhneNachfrage -> "Geladen. Wird installiert, sobald du die App verlässt."
     else -> "Geladen und bereit zur Installation."
+}
+
+/** „Cloud & KI“: Stand des Abgleichs; öffnet die eigene Seite. */
+@Composable
+private fun CloudKarte(vm: AppViewModel) {
+    val c = vm.cloud
+    val verbunden = c.zugang != null
+    AbschnittKarte(
+        "Cloud & KI",
+        icon = Icons.Filled.Cloud,
+        untertitel = if (verbunden) cloudUntertitel(c) else "Abgleich und KI-Assistenten (ChatGPT, Claude)",
+    ) {
+        Aktion(
+            icon = if (verbunden) Icons.Filled.SmartToy else Icons.Filled.CloudSync,
+            titel = if (verbunden) "Abgleich und KI verwalten" else "Einrichten",
+            text = if (verbunden) {
+                "KI verbinden, Kopplungscode, verbundene Assistenten, Protokoll und Freigabe der Patientendaten."
+            } else {
+                "Daten mit deinem eigenen Server abgleichen und ChatGPT oder Claude Einsätze erfassen und auswerten " +
+                    "lassen. Ohne Verbindung bleibt alles nur auf diesem Handy."
+            },
+            aktiv = true,
+        ) { vm.cloudSeiteOeffnen() }
+    }
 }
 
 /** Überschrift zwischen den Karten, z. B. „Einstellungen“. */

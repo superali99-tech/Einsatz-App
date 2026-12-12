@@ -24,6 +24,7 @@ import de.firstresponder.einsatzstatistik.data.jsonObjekt
 import de.firstresponder.einsatzstatistik.data.liste
 import de.firstresponder.einsatzstatistik.data.objekte
 import de.firstresponder.einsatzstatistik.data.text
+import de.firstresponder.einsatzstatistik.data.wahr
 import de.firstresponder.einsatzstatistik.data.zahlLong
 import de.firstresponder.einsatzstatistik.logik.vorlagenWerte
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
@@ -487,6 +488,19 @@ class NachgebauterServer(private val uhr: () -> Long) {
     private class Konto(val token: String) {
         var zaehler = 0L
         val zeilen = LinkedHashMap<String, Zeile>()
+        var kiSensibel = false
+
+        /** Verbundene KI-Assistenten: ID → Name. */
+        val ki = LinkedHashMap<String, String>()
+    }
+
+    /** So lange gilt ein neuer Kopplungscode (negativ: schon abgelaufen). */
+    var codeGueltigMs = 600_000L
+
+    /** Eine KI hat den Kopplungscode eingelöst (wie nach dem OAuth-Ablauf auf dem echten Server). */
+    fun kiVerbinden(name: String) {
+        val k = konten.values.single()
+        k.ki["g${k.ki.size + 1}"] = name
     }
 
     private val konten = HashMap<String, Konto>()
@@ -532,8 +546,25 @@ class NachgebauterServer(private val uhr: () -> Long) {
         val token = kopf["Authorization"]?.removePrefix("Bearer ").orEmpty()
         val konto = konten.values.firstOrNull { it.token == token }
             ?: return antwort(401, """{"fehler":"nicht_angemeldet","meldung":"Unbekanntes Konto"}""")
+        if (methode == "DELETE" && pfad.startsWith("/api/v1/ki/verbindungen/")) {
+            val weg = konto.ki.remove(pfad.substringAfterLast('/')) != null
+            return if (weg) antwort(200, """{"getrennt":true}""") else antwort(404, """{"fehler":"unbekannt","meldung":"Keine solche Verbindung"}""")
+        }
+        val kontoJson = { """{"konto":"x","ki_sensibel":${konto.kiSensibel},"zeitzone":"Europe/Berlin","anzahl":{"einsaetze":0}}""" }
         return when ("$methode $pfad") {
-            "GET /api/v1/konto" -> antwort(200, """{"konto":"x","ki_sensibel":false,"zeitzone":"Europe/Berlin","anzahl":{"einsaetze":0}}""")
+            "GET /api/v1/konto" -> antwort(200, kontoJson())
+            "PUT /api/v1/konto/einstellungen" -> {
+                konto.kiSensibel = jsonObjekt(inhalt.orEmpty()).wahr("ki_sensibel", konto.kiSensibel)
+                antwort(200, kontoJson())
+            }
+            "POST /api/v1/ki/kopplungscode" -> antwort(200, """{"code":"12345678","gueltig_bis":${uhr() + codeGueltigMs}}""")
+            "GET /api/v1/ki/verbindungen" -> antwort(
+                200,
+                """{"verbindungen":[""" + konto.ki.entries.joinToString(",") { (id, name) ->
+                    """{"id":"$id","client":"$name","schreiben":true,"erstellt":${uhr()},"ablauf":null}"""
+                } + "]}",
+            )
+            "GET /api/v1/ki/protokoll" -> antwort(200, """{"eintraege":[]}""")
             "POST /api/v1/abgleich" -> antwort(200, abgleich(konto, jsonObjekt(inhalt.orEmpty())).toString())
             "DELETE /api/v1/konto" -> {
                 konten.values.remove(konto)

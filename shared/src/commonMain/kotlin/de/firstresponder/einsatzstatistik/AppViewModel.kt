@@ -456,6 +456,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         cockpitOffen = false
         papierkorbOffen = false
         datenCheckOffen = false
+        cloudSeiteOffen = false
         rechtsSeite = null
         meldung("Alle Daten wurden von diesem Handy gelöscht")
     }
@@ -1131,6 +1132,20 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             1 -> meldung("Einsatz ${zurueck[0].nummer} ist wieder da")
             else -> meldung("${zurueck.size} Einsätze sind wieder da")
         }
+    }
+
+    /** Seite „Cloud & KI“ offen? */
+    var cloudSeiteOffen by mutableStateOf(false)
+        private set
+
+    fun cloudSeiteOeffnen() {
+        cloudSeiteOffen = true
+        cloud.kiLaden()
+    }
+
+    fun cloudSeiteSchliessen() {
+        cloudSeiteOffen = false
+        cloud.kiCodeAusblenden()
     }
 
     /** Seite „Papierkorb“ offen? */

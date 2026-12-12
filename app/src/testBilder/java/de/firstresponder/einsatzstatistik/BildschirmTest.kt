@@ -49,6 +49,7 @@ import de.firstresponder.einsatzstatistik.plattform.Plattform
 import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
+import de.firstresponder.einsatzstatistik.ui.CloudSeite
 import de.firstresponder.einsatzstatistik.ui.Bereich
 import de.firstresponder.einsatzstatistik.ui.DatenCheckSeite
 import de.firstresponder.einsatzstatistik.ui.DiensteSeite
@@ -112,6 +113,7 @@ class BildschirmTest {
         TestEinstellungen.werte.clear()
         TestUpdate.bereit = false
         TestUpdate.erlaubnisFehlt = false
+        TestServer.an = false
         angemeldet()
     }
 
@@ -165,17 +167,22 @@ class BildschirmTest {
         )
     }
 
+    /** Eine Version über der installierten – sonst gäbe es kein Update. */
+    private val neuereVersion: String = BuildConfig.VERSION_NAME.split('.').let { t ->
+        "${t[0]}.${(t.getOrNull(1)?.toIntOrNull() ?: 0) + 1}.0"
+    }
+
     private val beispielUpdate = VerfuegbaresUpdate(
-        version = "1.6.0",
-        titel = "Version 1.6.0",
+        version = neuereVersion,
+        titel = "Version $neuereVersion",
         hinweise = "• Neue Statistik nach Wochentagen\n• Schnellere Suche in der Einsatzliste\n• Kleine Verbesserungen",
         seite = "https://github.com/beispiel/app/tree/HEAD/updates",
-        download = "https://raw.githubusercontent.com/beispiel/app/HEAD/updates/Einsatz-App-1.6.0.apk",
+        download = "https://raw.githubusercontent.com/beispiel/app/HEAD/updates/Einsatz-App-$neuereVersion.apk",
         sha256 = "ab".repeat(32),
         groesse = 2_000_000L,
     )
 
-    /** Version 1.6.0 wurde eben gefunden (also nicht gleich wieder im Internet nachsehen). */
+    /** Die neuere Version wurde eben gefunden (also nicht gleich wieder im Internet nachsehen). */
     private fun updateGefunden() {
         TestEinstellungen.werte["update_gefunden"] = Aktualisierung.alsJson(beispielUpdate)
         TestEinstellungen.werte["update_geprueft"] = System.currentTimeMillis()
@@ -183,7 +190,11 @@ class BildschirmTest {
 
     /** Zeigt Seite [nr] eines [seiten]-mal so hohen Bildschirms – wie nach dem Scrollen. */
     @Composable
-    private fun Seite(nr: Int, seiten: Int, inhalt: @Composable () -> Unit) {
+    private fun Seite(nr: Int, seiten: Int, inhalt: @Composable () -> Unit) = Seite(nr.toFloat(), seiten, inhalt)
+
+    /** Wie oben, aber auch zwischen zwei Seiten (z. B. 2.85 = kurz vor Seite 3). */
+    @Composable
+    private fun Seite(nr: Float, seiten: Int, inhalt: @Composable () -> Unit) {
         val hoehe = LocalConfiguration.current.screenHeightDp.dp
         Box(
             Modifier
@@ -313,11 +324,11 @@ class BildschirmTest {
     fun updateWirdGeladen() {
         updateGefunden()
         val vm = vm()
-        check(vm.update?.version == "1.6.0" && vm.updateDirekt)
+        check(vm.update?.version == neuereVersion && vm.updateDirekt)
         vm.aktualisieren()
         check(vm.updateLaedt && vm.updateFortschritt == 0.42f)
         paparazzi.snapshot("mehr_update_laedt") {
-            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
         }
     }
 
@@ -331,7 +342,7 @@ class BildschirmTest {
         check(vm.updateBereit && vm.updateOhneNachfrage && !vm.updateDialogOffen)
         paparazzi.snapshot("update_bereit_liste") { Rahmen { EinsatzApp(vm) } }
         paparazzi.snapshot("mehr_update_bereit") {
-            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
         }
     }
 
@@ -347,10 +358,10 @@ class BildschirmTest {
         paparazzi.snapshot("update_bereit_dialog") { Rahmen { EinsatzApp(vm) } }
         vm.updateDialogSchliessen()
         paparazzi.snapshot("mehr_update_erlauben") {
-            Rahmen { Seite(1, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
         }
         paparazzi.snapshot("mehr_update_erlauben_2") {
-            Rahmen { Seite(2, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+            Rahmen { Seite(3.6f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
         }
         vm.neuigkeitenOeffnen()
         paparazzi.snapshot("neuigkeiten_erlauben") { Rahmen { EinsatzApp(vm) } }
@@ -660,6 +671,33 @@ class BildschirmTest {
         paparazzi.snapshot("erster_start_liste") { Rahmen { EinsatzApp(vm) } }
     }
 
+    /** „Cloud & KI“: noch nicht verbunden, dann verbunden mit zwei KI-Assistenten und angezeigtem Kopplungscode. */
+    @Test
+    fun cloudUndKi() {
+        val vm = geladenesVm()
+        seiten("v18_cloud", 2) { CloudSeite(vm, SnackbarHostState()) {} }
+
+        TestServer.an = true
+        vm.cloud.verbinden("https://einsatz.beispiel.de/#beispiel-schluessel-1234")
+        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && !vm.cloud.laeuft }
+        check(vm.cloud.verbindenFehler == null) { vm.cloud.verbindenFehler!! }
+        vm.cloud.kiLaden()
+        warten("KI geladen") { vm.cloud.kiProtokoll != null && !vm.cloud.arbeitet }
+        vm.cloud.kiCodeAnfordern()
+        warten("Kopplungscode") { vm.cloud.kiCode != null && !vm.cloud.arbeitet }
+        check(vm.cloud.stand.ausstehend == 0 && vm.cloud.stand.fehler == null) { vm.cloud.stand.toString() }
+        seiten("v18_cloud_verbunden", 3) { CloudSeite(vm, SnackbarHostState()) {} }
+        paparazzi.snapshot("v18_mehr_cloud") {
+            Rahmen { Seite(1, 11) { Geruest(Bereich.MEHR) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        }
+    }
+
+    private fun warten(was: String, bedingung: () -> Boolean) {
+        val bis = System.currentTimeMillis() + 10_000
+        while (!bedingung() && System.currentTimeMillis() < bis) Thread.sleep(10)
+        check(bedingung()) { "Nicht erreicht: $was" }
+    }
+
     @Test
     fun wasIstNeu() {
         paparazzi.snapshot("neuigkeiten") {
@@ -685,6 +723,8 @@ private class TestPlattform(ordner: File) : Plattform {
     override val istUpdate: Boolean = false
     override fun entwurfGeaendert(entwurf: Entwurf?, erzwingen: Boolean) = Unit
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort = throw IOException("Kein Internet im Test")
+    override suspend fun http(methode: String, url: String, kopfzeilen: Map<String, String>, inhalt: String?): HttpAntwort =
+        TestServer.antwort(methode, url, inhalt)
 
     // Wie auf einem Android-12-Handy: „Aktualisieren“ lädt direkt. Im Test bleibt der Download bei 42 % stehen.
     override val kannUpdateInstallieren: Boolean = true
@@ -703,6 +743,41 @@ private class TestPlattform(ordner: File) : Plattform {
     override val widgetMoeglich: Boolean = true
     override val kalenderMoeglich: Boolean = true
     override val sicherungStandardOrt: String = "Download › Einsatz-App"
+}
+
+/** Antwortet wie der eigene Server – nur was die Seite „Cloud & KI“ braucht. Aus: kein Internet. */
+private object TestServer {
+    var an = false
+    private var version = 0L
+
+    fun antwort(methode: String, url: String, inhalt: String?): HttpAntwort {
+        if (!an) throw IOException("Kein Internet im Test")
+        val pfad = "/" + url.substringAfter("://").substringAfter('/', "")
+        val tag = 86_400_000L
+        val heute = LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val text = when (pfad) {
+            "/api/v1/konten" -> """{"konto":"kbeispielkontoabcdefghijkl","token":"ea_kbeispielkontoabcdefghijkl_${"A".repeat(43)}"}"""
+            "/api/v1/abgleich" -> {
+                val angenommen = Regex("\"schluessel\":\"([^\"]+)\"").findAll(inhalt.orEmpty()).joinToString(",") {
+                    version++
+                    """{"schluessel":"${it.groupValues[1]}","version":$version}"""
+                }
+                """{"stand":$version,"angenommen":[$angenommen],"abgelehnt":[],"datensaetze":[],"mehr":false}"""
+            }
+            "/api/v1/konto" -> """{"konto":"kbeispielkontoabcdefghijkl","ki_sensibel":false,"zeitzone":"Europe/Berlin","anzahl":{"einsaetze":240}}"""
+            "/api/v1/ki/verbindungen" -> """{"verbindungen":[""" +
+                """{"id":"g1","client":"Claude","schreiben":true,"erstellt":${heute - 12 * tag},"ablauf":null},""" +
+                """{"id":"g2","client":"ChatGPT","schreiben":false,"erstellt":${heute - 3 * tag},"ablauf":null}]}"""
+            "/api/v1/ki/protokoll" -> """{"eintraege":[""" +
+                """{"nr":4,"zeit":${heute + 9 * 3_600_000L + 12 * 60_000L},"ki":"Claude","werkzeug":"einsatz_aendern","text":"Einsatz 241 geändert: kilometer, transport"},""" +
+                """{"nr":3,"zeit":${heute + 8 * 3_600_000L + 55 * 60_000L},"ki":"Claude","werkzeug":"einsatz_anlegen","text":"Einsatz 241 angelegt"},""" +
+                """{"nr":2,"zeit":${heute - tag + 19 * 3_600_000L},"ki":"Claude","werkzeug":"dienst_speichern","text":"Dienst 10.12.2026 18:00 eingetragen"},""" +
+                """{"nr":1,"zeit":${heute - 2 * tag + 7 * 3_600_000L},"ki":"Claude","werkzeug":"stammdaten_aendern","text":"Besatzung: Carla Fremd hinzugefügt"}]}"""
+            "/api/v1/ki/kopplungscode" -> """{"code":"48213906","gueltig_bis":${System.currentTimeMillis() + 10 * 60_000L}}"""
+            else -> return HttpAntwort(404, """{"fehler":"nicht_gefunden","meldung":"$methode $pfad"}""")
+        }
+        return HttpAntwort(200, text)
+    }
 }
 
 /** Stand des Updates im Test: schon geladen? Fehlt die Erlaubnis „Apps installieren“? */

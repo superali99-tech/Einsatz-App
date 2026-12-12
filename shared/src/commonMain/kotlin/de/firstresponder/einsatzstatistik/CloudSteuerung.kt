@@ -16,6 +16,7 @@ import de.firstresponder.einsatzstatistik.abgleich.KiEintrag
 import de.firstresponder.einsatzstatistik.abgleich.KiVerbindung
 import de.firstresponder.einsatzstatistik.abgleich.Kopplungscode
 import de.firstresponder.einsatzstatistik.data.AppDaten
+import de.firstresponder.einsatzstatistik.logik.jetztMillis
 import de.firstresponder.einsatzstatistik.plattform.Plattform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,7 @@ class CloudSteuerung(
     private val meldung: (String) -> Unit,
     /** Sind die Daten geladen? Vorher darf nie abgeglichen werden. */
     private val bereit: () -> Boolean,
+    private val jetzt: () -> Long = { jetztMillis() },
 ) {
     private val http: Http = { m, u, k, i -> plattform.http(m, u, k, i) }
 
@@ -94,6 +96,7 @@ class CloudSteuerung(
     private var sichtbar = false
     private var warten: Job? = null
     private var schleife: Job? = null
+    private var codeWarten: Job? = null
 
     val mcpAdresse: String? get() = zugang?.let { CloudApi.mcpAdresse(it.server) }
 
@@ -287,7 +290,7 @@ class CloudSteuerung(
         abgleicher.trennen()
         stand = abgleicher.stand()
         konto = null
-        kiCode = null
+        kiCodeAusblenden()
         kiVerbindungen = null
         kiProtokoll = null
     }
@@ -297,11 +300,49 @@ class CloudSteuerung(
 
     // ------------------------------------------------------------ KI
 
-    /** Kopplungscode für eine KI anzeigen (gilt 10 Minuten, einmal). */
-    fun kiCodeAnfordern() = mitServer("Code konnte nicht geholt werden") { kiCode = it.kopplungscode() }
+    /**
+     * Kopplungscode für eine KI anzeigen (gilt 10 Minuten, einmal). Solange er zu sehen ist, schaut
+     * die App nach, ob sich damit eine KI verbunden hat, und meldet das sofort.
+     */
+    fun kiCodeAnfordern() = mitServer("Code konnte nicht geholt werden") { api ->
+        val vorher = api.verbindungen()
+        kiVerbindungen = vorher
+        val code = api.kopplungscode()
+        kiCode = code
+        codeBeobachten(api, code, vorher.map { it.id }.toSet())
+    }
 
     fun kiCodeAusblenden() {
         kiCode = null
+        codeWarten?.cancel()
+        codeWarten = null
+    }
+
+    private fun codeBeobachten(api: CloudApi, code: Kopplungscode, vorher: Set<String>) {
+        codeWarten?.cancel()
+        codeWarten = scope.launch {
+            while (kiCode == code && jetzt() < code.gueltigBis) {
+                delay(CODE_PRUEFEN_MS)
+                val liste = try {
+                    api.verbindungen()
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (_: Exception) {
+                    continue
+                }
+                val dazu = liste.filter { it.id !in vorher }
+                if (dazu.isNotEmpty() && kiCode == code) {
+                    kiVerbindungen = liste
+                    kiCode = null
+                    meldung("„${dazu.first().name}“ ist jetzt verbunden")
+                    return@launch
+                }
+            }
+            if (kiCode == code) {
+                kiCode = null
+                meldung("Der Kopplungscode ist abgelaufen – bei Bedarf einen neuen anzeigen")
+            }
+        }
     }
 
     /** Konto, verbundene KI-Assistenten und Protokoll neu laden. */
@@ -344,5 +385,8 @@ class CloudSteuerung(
 
         /** So oft wird abgeglichen, solange die App zu sehen ist. */
         const val ABSTAND_MS = 60_000L
+
+        /** So oft wird nachgesehen, ob der angezeigte Kopplungscode benutzt wurde. */
+        const val CODE_PRUEFEN_MS = 4_000L
     }
 }

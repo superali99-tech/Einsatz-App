@@ -893,6 +893,7 @@ private fun AllesLoeschenDialog(vm: AppViewModel, onSchliessen: () -> Unit) {
                 Text(
                     "Gelöscht werden dein Konto, " + (if (anzahl == 1) "1 Einsatz" else "$anzahl Einsätze") +
                         ", deine Listen, die Besatzung und alle Einstellungen – auf diesem Handy. " +
+                        (if (vm.cloud.zugang != null) "Auch dein Konto auf dem Server (Cloud & KI) wird mit allen Daten gelöscht, verbundene KI-Assistenten werden getrennt. " else "") +
                         "Das lässt sich nicht rückgängig machen.",
                 )
                 Text(

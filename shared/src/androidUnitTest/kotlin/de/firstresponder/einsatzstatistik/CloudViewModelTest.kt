@@ -10,7 +10,9 @@ import de.firstresponder.einsatzstatistik.plattform.Einstellungen
 import de.firstresponder.einsatzstatistik.plattform.HttpAntwort
 import de.firstresponder.einsatzstatistik.plattform.Plattform
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -124,6 +126,61 @@ class CloudViewModelTest {
         val neu = AppViewModel(geraet)
         warten("geladen und abgeglichen") { neu.geladen && neu.daten.value.einsaetze.any { it.id == "ki7" } }
         assertNotNull(neu.cloud.zugang)
+    }
+
+    @Test
+    fun kiVerbindenMitKopplungscode() {
+        val vm = vm(CloudGeraet(server), startDaten())
+        val meldungen = Collections.synchronizedList(mutableListOf<String>())
+        val sammler = CoroutineScope(Dispatchers.Unconfined).launch { vm.meldungen.collect { meldungen += it } }
+        try {
+            vm.cloud.verbinden("https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
+            warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet }
+            vm.cloudSeiteOeffnen()
+            assertTrue(vm.cloudSeiteOffen)
+            warten("KI-Daten geladen") { vm.cloud.kiVerbindungen != null && vm.cloud.kiProtokoll != null && vm.cloud.konto != null && !vm.cloud.arbeitet }
+            assertTrue(vm.cloud.kiVerbindungen!!.isEmpty())
+            assertFalse(vm.cloud.konto!!.kiSensibel)
+
+            // Code anzeigen: Solange niemand ihn benutzt, bleibt er stehen.
+            vm.cloud.kiCodeAnfordern()
+            warten("Code da") { vm.cloud.kiCode != null && !vm.cloud.arbeitet }
+            assertEquals("12345678", vm.cloud.kiCode!!.code)
+            planer.advanceTimeBy(CloudSteuerung.CODE_PRUEFEN_MS + 100)
+            assertNotNull(vm.cloud.kiCode)
+
+            // Die KI löst den Code ein: Die App merkt es von selbst und meldet es.
+            server.kiVerbinden("Claude")
+            planer.advanceTimeBy(CloudSteuerung.CODE_PRUEFEN_MS + 100)
+            warten("KI erkannt") { vm.cloud.kiCode == null }
+            assertEquals(listOf("Claude"), vm.cloud.kiVerbindungen!!.map { it.name })
+            warten("Meldung") { "„Claude“ ist jetzt verbunden" in meldungen }
+
+            vm.cloud.kiSensibelSetzen(true)
+            warten("freigegeben") { vm.cloud.konto?.kiSensibel == true && !vm.cloud.arbeitet }
+
+            vm.cloud.kiVerbindungTrennen(vm.cloud.kiVerbindungen!!.single().id)
+            warten("getrennt") { vm.cloud.kiVerbindungen?.isEmpty() == true && !vm.cloud.arbeitet }
+
+            // Ein abgelaufener Code verschwindet von selbst.
+            server.codeGueltigMs = -1
+            vm.cloud.kiCodeAnfordern()
+            warten("abgelaufen") { "Der Kopplungscode ist abgelaufen – bei Bedarf einen neuen anzeigen" in meldungen }
+            assertNull(vm.cloud.kiCode)
+
+            // Seite schließen blendet einen angezeigten Code aus.
+            server.codeGueltigMs = 600_000
+            vm.cloud.kiCodeAnfordern()
+            warten("Code wieder da") { vm.cloud.kiCode != null && !vm.cloud.arbeitet }
+            vm.cloudSeiteSchliessen()
+            assertFalse(vm.cloudSeiteOffen)
+            assertNull(vm.cloud.kiCode)
+            server.kiVerbinden("ChatGPT")
+            planer.advanceTimeBy(CloudSteuerung.CODE_PRUEFEN_MS * 3)
+            assertFalse("Nach dem Schließen wird nicht mehr nachgesehen", meldungen.any { "ChatGPT" in it })
+        } finally {
+            sammler.cancel()
+        }
     }
 
     private fun vm(p: CloudGeraet, daten: AppDaten): AppViewModel {

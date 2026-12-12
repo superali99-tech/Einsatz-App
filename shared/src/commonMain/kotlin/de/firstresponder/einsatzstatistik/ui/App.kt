@@ -210,12 +210,13 @@ private fun HauptBereich(
     val diensteZeigen = vm.dienstSeiteOffen
     val papierkorbZeigen = vm.papierkorbOffen
     val checkZeigen = vm.datenCheckOffen
+    val cloudZeigen = vm.cloudSeiteOffen
     var rueckblickJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     val rueckblickZeigen = rueckblickJahr != null
     val letztesRueckblickJahr = remember { IntArray(1) }
     rueckblickJahr?.let { letztesRueckblickJahr[0] = it }
     // Was über den Bereichen liegt, verdeckt sie auch für Bildschirmleser.
-    val ueberBereichen = editorZeigen || diensteZeigen || papierkorbZeigen || checkZeigen || rueckblickZeigen
+    val ueberBereichen = editorZeigen || diensteZeigen || papierkorbZeigen || checkZeigen || rueckblickZeigen || cloudZeigen
     val teilen = rememberTeilen { vm.meldung(it) }
     // Während das Formular hinausgleitet, ist der Entwurf schon weg – dann den letzten Stand zeigen.
     val letzterEntwurf = remember { arrayOfNulls<Einsatz>(1) }
@@ -271,7 +272,7 @@ private fun HauptBereich(
             visible = diensteZeigen,
             enter = seiteRein(),
             exit = seiteRaus(),
-            modifier = if (editorZeigen || papierkorbZeigen || checkZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (editorZeigen || papierkorbZeigen || checkZeigen || cloudZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             DiensteSeite(vm, daten, snackbar, onZurueck = vm::dienstSeiteSchliessen)
         }
@@ -289,7 +290,7 @@ private fun HauptBereich(
             visible = papierkorbZeigen,
             enter = seiteRein(),
             exit = seiteRaus(),
-            modifier = if (editorZeigen || checkZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (editorZeigen || checkZeigen || cloudZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             PapierkorbSeite(vm, daten, snackbar, onZurueck = vm::papierkorbSchliessen)
         }
@@ -297,7 +298,7 @@ private fun HauptBereich(
             visible = checkZeigen,
             enter = seiteRein(),
             exit = seiteRaus(),
-            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (editorZeigen || cloudZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             DatenCheckSeite(
                 vm,
@@ -310,6 +311,15 @@ private fun HauptBereich(
                     onBereich(Bereich.EINSAETZE)
                 },
             )
+        }
+        // Cloud & KI (aus „Mehr“).
+        AnimatedVisibility(
+            visible = cloudZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            CloudSeite(vm, snackbar, onZurueck = vm::cloudSeiteSchliessen)
         }
         // Einsatz-Editor: wie jede Seite ruhig ein- und ausblenden.
         AnimatedVisibility(
