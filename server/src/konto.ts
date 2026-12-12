@@ -57,6 +57,8 @@ const MAX_ANFRAGE_ZEICHEN = 8_000_000;
 const MAX_DATENSATZ_ZEICHEN = 200_000;
 const PROTOKOLL_EINTRAEGE = 500;
 const PROTOKOLL_TAGE = 90;
+/** Konten, die so lange weder ein Gerät noch eine KI benutzt hat, löscht der Server selbst. */
+export const UNGENUTZT_TAGE = 365;
 const STANDARD_ZEITZONE = "Europe/Berlin";
 
 class Ungueltig extends Error {}
@@ -129,6 +131,15 @@ export class Konto extends DurableObject<Umgebung> {
     return this.meta.get("ki_sensibel") === "1";
   }
 
+  /** Zuletzt von einem Gerät oder einer KI benutzt (auf einen Tag genau, damit nicht jede Anfrage schreibt). */
+  private benutzt(jetzt: number) {
+    if (jetzt - this.zuletztBenutzt() >= TAG_MS) this.setzeMeta("benutzt", String(jetzt));
+  }
+
+  private zuletztBenutzt(): number {
+    return Number(this.meta.get("benutzt") ?? this.meta.get("erstellt") ?? "0");
+  }
+
   /** Führt [f] als eine Transaktion aus; bei einem Fehler wird der Spiegel im Speicher verworfen. */
   private transaktion<T>(f: () => T): T {
     try {
@@ -153,6 +164,7 @@ export class Konto extends DurableObject<Umgebung> {
       this.setzeMeta("token", tokenHash);
       this.setzeMeta("zeitzone", gueltigeZeitzone(zeitzone) ?? STANDARD_ZEITZONE);
       this.setzeMeta("erstellt", String(Date.now()));
+      this.setzeMeta("benutzt", String(Date.now()));
       this.setzeMeta("zaehler", "0");
       this.setzeMeta("ki_sensibel", "0");
       this.setzeMeta("konto", konto);
@@ -185,6 +197,7 @@ export class Konto extends DurableObject<Umgebung> {
     if (!t || !this.eingerichtet || t.konto !== this.meta.get("konto") || !(await this.tokenPruefen(t.geheimnis))) {
       return fehler(401, "nicht_angemeldet", "Unbekanntes Konto oder ungültiger Zugang.");
     }
+    this.benutzt(Date.now());
     try {
       switch (`${request.method} ${url.pathname}`) {
         case "GET /api/v1/konto":
@@ -457,6 +470,7 @@ export class Konto extends DurableObject<Umgebung> {
       return new Response("Nur POST (zustandslos, ohne Ereignisstrom).", { status: 405, headers: { allow: "POST" } });
     }
     if (!this.eingerichtet) return fehler(404, "kein_konto", "Dieses Konto gibt es nicht mehr.");
+    this.benutzt(Date.now());
     let zugang: KiZugang;
     try {
       const k = JSON.parse(request.headers.get("x-einsatz-ki") ?? "") as Record<string, unknown>;
@@ -537,6 +551,12 @@ export class Konto extends DurableObject<Umgebung> {
   async alarm(): Promise<void> {
     if (!this.eingerichtet) return;
     const jetzt = Date.now();
+    if (jetzt - this.zuletztBenutzt() > UNGENUTZT_TAGE * TAG_MS) {
+      // Ein Jahr lang nicht benutzt: Konto mit allen Daten löschen (die KI-Zugänge sind längst abgelaufen).
+      await verzeichnisVon(this.env).kontoAbmelden(this.meta.get("konto")!);
+      await this.loeschen();
+      return;
+    }
     // Papierkorb: Nach 30 Tagen verschwinden die Daten; der Grabstein bleibt für andere Geräte.
     this.sql.exec(
       "UPDATE datensaetze SET daten = NULL WHERE geloescht > 0 AND geloescht < ? AND daten IS NOT NULL",

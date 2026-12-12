@@ -46,9 +46,10 @@ class CloudSteuerung(
     private val jetzt: () -> Long = { jetztMillis() },
 ) {
     private val http: Http = { m, u, k, i -> plattform.http(m, u, k, i) }
+    private val ablage = AbgleichAblage(plattform.datenOrdner)
 
     private val abgleicher = Abgleicher(
-        ablage = AbgleichAblage(plattform.datenOrdner),
+        ablage = ablage,
         http = http,
         daten = daten,
         uebernehmen = { f ->
@@ -97,6 +98,7 @@ class CloudSteuerung(
     private var warten: Job? = null
     private var schleife: Job? = null
     private var codeWarten: Job? = null
+    private var nachholen: Job? = null
 
     val mcpAdresse: String? get() = zugang?.let { CloudApi.mcpAdresse(it.server) }
 
@@ -107,6 +109,7 @@ class CloudSteuerung(
         if (zugang != null) {
             if (sichtbar) schleifeStarten() else anstossen(0)
         }
+        loeschenNachholen()
     }
 
     /** Nach jeder Änderung auf dem Handy: kurz warten (mehrere Änderungen → ein Abgleich). */
@@ -115,6 +118,7 @@ class CloudSteuerung(
     fun sichtbar() {
         sichtbar = true
         schleifeStarten()
+        loeschenNachholen()
     }
 
     fun verlassen() {
@@ -271,14 +275,33 @@ class CloudSteuerung(
         warten?.cancel()
         schleife?.cancel()
         scope.launch {
-            try {
-                CloudApi(http, z).kontoLoeschen()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (_: Exception) {
-                meldung("Die Daten auf dem Server konnten nicht gelöscht werden (keine Verbindung?)")
+            if (!serverKontoLoeschen(z)) {
+                // Ohne Internet: merken und beim nächsten Start bzw. Öffnen der App nachholen.
+                ablage.loeschenVormerken(z)
+                meldung("Keine Verbindung zum Server – das Konto dort wird gelöscht, sobald das Handy wieder online ist")
             }
             vergessen()
+        }
+    }
+
+    /** Löscht das Konto auf dem Server. true = gelöscht (oder gab es schon nicht mehr). */
+    private suspend fun serverKontoLoeschen(z: CloudZugang): Boolean = try {
+        CloudApi(http, z).kontoLoeschen()
+        true
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: CloudFehler) {
+        ex.art == CloudFehler.Art.ZUGANG
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Ein vorgemerktes Löschen auf dem Server (siehe [allesLoeschen]) noch einmal versuchen. */
+    private fun loeschenNachholen() {
+        if (nachholen?.isActive == true) return
+        nachholen = scope.launch {
+            val z = withContext(Dispatchers.Default) { ablage.vorgemerktesLoeschen() } ?: return@launch
+            if (serverKontoLoeschen(z)) ablage.loeschenErledigt()
         }
     }
 

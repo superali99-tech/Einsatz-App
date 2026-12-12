@@ -27,6 +27,11 @@ die Durable Objects. Startzeit etwa 0,1 s, Paket etwa 330 KB (gzip).
 (`OAUTH_KV`) liegen nur die Anmeldedaten der KI-Verbindungen (verschlüsselt), keine Einsatzdaten.
 `DATENORT` nicht mehr ändern, wenn schon Konten bestehen – sie wären sonst nicht mehr erreichbar.
 
+**Sparsam mit Daten:** Der Server speichert keine Zugriffsprotokolle (`observability` aus; zur
+Fehlersuche live mit `npx wrangler tail` zuschauen). IP-Adressen landen nur als Prüfsumme und höchstens
+eine Stunde in der Bremse gegen Durchprobieren. Konten, die 365 Tage lang weder ein Gerät noch eine KI
+benutzt hat, löscht der Server beim täglichen Aufräumen mit allen Daten.
+
 ## Schnittstelle für die App
 
 Alle Aufrufe mit `Authorization: Bearer ea_<konto>_<geheimnis>` (außer `info` und `konten`).

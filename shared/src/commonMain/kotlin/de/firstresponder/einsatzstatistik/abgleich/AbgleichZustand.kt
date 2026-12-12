@@ -62,13 +62,7 @@ class AbgleichZustand {
 
     fun alsJson(): String = buildJsonObject {
         put("version", 1)
-        zugang?.let { z ->
-            putJsonObject("zugang") {
-                put("server", z.server)
-                put("konto", z.konto)
-                put("token", z.token)
-            }
-        }
+        zugang?.let { put("zugang", zugangJson(it)) }
         put("stand", stand)
         put("zuletzt", zuletzt)
         fehler?.let { put("fehler", it) }
@@ -99,12 +93,7 @@ class AbgleichZustand {
             } catch (_: Exception) {
                 return z
             }
-            o.objekt("zugang")?.let { a ->
-                val server = a.text("server")
-                val konto = a.text("konto")
-                val token = a.text("token")
-                if (server.isNotBlank() && konto.isNotBlank() && token.isNotBlank()) z.zugang = CloudZugang(server, konto, token)
-            }
+            z.zugang = o.objekt("zugang")?.let(::zugangAus)
             z.stand = o.zahlLong("stand", 0L)
             z.zuletzt = o.zahlLong("zuletzt", 0L)
             z.fehler = o.text("fehler").ifBlank { null }
@@ -130,6 +119,19 @@ class AbgleichZustand {
     }
 }
 
+private fun zugangJson(z: CloudZugang): JsonObject = buildJsonObject {
+    put("server", z.server)
+    put("konto", z.konto)
+    put("token", z.token)
+}
+
+private fun zugangAus(a: JsonObject): CloudZugang? {
+    val server = a.text("server")
+    val konto = a.text("konto")
+    val token = a.text("token")
+    return if (server.isNotBlank() && konto.isNotBlank() && token.isNotBlank()) CloudZugang(server, konto, token) else null
+}
+
 /**
  * Datei „abgleich.json“ im App-Ordner. Geschrieben wird über die gemeinsame Warteschlange
  * ([Schreiber]) – also immer erst nach den Daten, die zu diesem Stand gehören. So kann ein Absturz
@@ -142,6 +144,12 @@ class AbgleichAblage(
 ) {
     private val datei = ordner / "abgleich.json"
 
+    /**
+     * Konto, das auf dem Server noch gelöscht werden muss („Alle Daten löschen“ ohne Internet). Die
+     * Datei bleibt beim Löschen der Daten stehen, bis der Server das Konto gelöscht hat.
+     */
+    private val loeschDatei = ordner / "server-loeschen.json"
+
     fun laden(): AbgleichZustand = try {
         if (fs.exists(datei)) AbgleichZustand.aus(fs.read(datei) { readUtf8() }) else AbgleichZustand()
     } catch (_: Exception) {
@@ -152,4 +160,16 @@ class AbgleichAblage(
     fun speichern(inhalt: String) = schreiben { dateiAtomarSchreiben(fs, datei, inhalt.encodeToByteArray()) }
 
     fun loeschen() = schreiben { fs.delete(datei, mustExist = false) }
+
+    fun loeschenVormerken(z: CloudZugang) = schreiben {
+        dateiAtomarSchreiben(fs, loeschDatei, zugangJson(z).toString().encodeToByteArray())
+    }
+
+    fun vorgemerktesLoeschen(): CloudZugang? = try {
+        if (fs.exists(loeschDatei)) zugangAus(jsonObjekt(fs.read(loeschDatei) { readUtf8() })) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    fun loeschenErledigt() = schreiben { fs.delete(loeschDatei, mustExist = false) }
 }

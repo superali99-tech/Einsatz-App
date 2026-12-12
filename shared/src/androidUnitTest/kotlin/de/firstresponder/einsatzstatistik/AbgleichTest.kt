@@ -508,6 +508,7 @@ class NachgebauterServer(private val uhr: () -> Long) {
     var offline = false
     var seite = 500
     var geloeschteKonten = 0
+    val anzahlKonten: Int get() = konten.size
 
     /** Datensätze des (einzigen) Kontos. */
     fun zeilen(): Map<String, Zeile> = konten.values.single().zeilen

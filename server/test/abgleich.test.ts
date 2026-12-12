@@ -1,6 +1,7 @@
-import { env } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { SEITE } from "../src/konto";
+import { TAG_MS } from "../src/daten";
+import { type Konto, SEITE, UNGENUTZT_TAGE } from "../src/konto";
 import { abgleich, anfrage, einsatz, jsonAnfrage, neueIp, neuesKonto } from "./hilfe";
 
 describe("Konten", () => {
@@ -160,6 +161,35 @@ describe("Abgleich", () => {
     ]);
     const info = await jsonAnfrage<{ anzahl: Record<string, number> }>("/api/v1/konto", "GET", undefined, token);
     expect(info.daten.anzahl).toMatchObject({ einsaetze: 0, papierkorb: 1, dienste: 0 });
+  });
+
+  it("löscht Konten, die ein Jahr lang niemand benutzt hat", async () => {
+    const alt = await neuesKonto();
+    const aktiv = await neuesKonto();
+    await abgleich(alt.token, 0, [{ schluessel: "einsatz:e1", daten: einsatz("e1"), geaendert: 1000, geloescht: 0, basis: 0 }]);
+    const verzeichnis = env.VERZEICHNIS.get(env.VERZEICHNIS.idFromName("haupt"));
+    const vorher = await verzeichnis.anzahlKonten();
+    const stub = (konto: string) => env.KONTEN.get(env.KONTEN.idFromName(konto));
+    const zuletztBenutzt = (konto: string, vorTagen: number) =>
+      runInDurableObject(stub(konto), (k: Konto, state) => {
+        const zeit = String(Date.now() - vorTagen * TAG_MS);
+        state.storage.sql.exec("UPDATE meta SET wert = ? WHERE schluessel = 'benutzt'", zeit);
+        (k as unknown as { meta: Map<string, string> }).meta.set("benutzt", zeit);
+      });
+    await zuletztBenutzt(alt.konto, UNGENUTZT_TAGE + 1);
+    await zuletztBenutzt(aktiv.konto, UNGENUTZT_TAGE - 1);
+    expect(await runDurableObjectAlarm(stub(alt.konto))).toBe(true);
+    expect(await runDurableObjectAlarm(stub(aktiv.konto))).toBe(true);
+
+    expect((await anfrage("/api/v1/konto", { token: alt.token })).status).toBe(401);
+    expect(await runInDurableObject(stub(alt.konto), (_k, state) => state.storage.sql.databaseSize)).toBeLessThan(20_000);
+    expect(await verzeichnis.anzahlKonten()).toBe(vorher - 1);
+    // Das andere Konto bleibt; jede Benutzung schiebt das Löschen wieder ein Jahr hinaus.
+    expect((await anfrage("/api/v1/konto", { token: aktiv.token })).status).toBe(200);
+    const benutzt = await runInDurableObject(stub(aktiv.konto), (_k, state) =>
+      Number(state.storage.sql.exec<{ wert: string }>("SELECT wert FROM meta WHERE schluessel = 'benutzt'").one().wert),
+    );
+    expect(Date.now() - benutzt).toBeLessThan(60_000);
   });
 
   it("prüft Schlüssel und Inhalte und kappt Zeitstempel aus der Zukunft", async () => {

@@ -114,6 +114,29 @@ class CloudViewModelTest {
     }
 
     @Test
+    fun allesLoeschenOhneInternetWirdNachgeholt() {
+        val geraet = CloudGeraet(server)
+        val vm = vm(geraet, startDaten())
+        vm.cloud.verbinden("https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
+        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 9 }
+        val vorgemerkt = File(geraet.ordner, "server-loeschen.json")
+
+        server.offline = true
+        vm.allesLoeschen()
+        warten("Löschen vorgemerkt") { vorgemerkt.exists() && !File(geraet.ordner, "abgleich.json").exists() }
+        assertEquals(0, server.geloeschteKonten)
+        assertNull(vm.cloud.zugang)
+        assertTrue(vm.daten.value.einsaetze.isEmpty())
+
+        // Nächster Start, wieder mit Internet: Das Konto auf dem Server wird jetzt gelöscht.
+        server.offline = false
+        val neu = AppViewModel(geraet)
+        warten("Löschen nachgeholt") { server.geloeschteKonten == 1 && !vorgemerkt.exists() }
+        assertNull(neu.cloud.zugang)
+        assertEquals(0, server.anzahlKonten)
+    }
+
+    @Test
     fun verbindungBleibtNachNeustart() {
         val geraet = CloudGeraet(server)
         val vm = vm(geraet, startDaten())
