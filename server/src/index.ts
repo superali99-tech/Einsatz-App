@@ -22,7 +22,7 @@ import { SERVER_VERSION } from "./ki";
 import { Konto } from "./konto";
 import { gueltigeZeitzone } from "./logik";
 import { fehlerSeite, html, koppelSeite, startseite } from "./seiten";
-import type { KiProps, Umgebung } from "./umgebung";
+import { kontoVon, verzeichnisVon, type KiProps, type Umgebung } from "./umgebung";
 import { Verzeichnis } from "./verzeichnis";
 import { appToken, fehler, gleich, json, jsonKoerper, neueKontoId, neuesGeheimnis, quelleVon, sha256, tokenLesen } from "./werkzeug";
 
@@ -34,8 +34,8 @@ const LESEN = "einsaetze:lesen";
 const SCHREIBEN = "einsaetze:schreiben";
 const RECHTE = [LESEN, SCHREIBEN];
 
-const verzeichnis = (env: Umgebung) => env.VERZEICHNIS.get(env.VERZEICHNIS.idFromName("haupt"));
-const konto = (env: Umgebung, id: string) => env.KONTEN.get(env.KONTEN.idFromName(id));
+const verzeichnis = verzeichnisVon;
+const konto = kontoVon;
 
 // ------------------------------------------------------------------ MCP (nach erfolgreicher Anmeldung)
 

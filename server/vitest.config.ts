@@ -6,7 +6,8 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { EINRICHTUNGSSCHLUESSEL: "test-schluessel-1234", HOECHSTENS_KONTEN: "1000" },
+        // DATENORT leer: workerd kennt lokal keine EU-Beschränkung (gibt es nur bei Cloudflare).
+        bindings: { EINRICHTUNGSSCHLUESSEL: "test-schluessel-1234", HOECHSTENS_KONTEN: "1000", DATENORT: "" },
       },
     }),
   ],

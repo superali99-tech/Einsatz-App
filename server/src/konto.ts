@@ -28,7 +28,7 @@ import {
 } from "./daten";
 import { type KiZugang, type Schreibauftrag, type Speicher, kiServer } from "./ki";
 import { gueltigeZeitzone, jetztIn } from "./logik";
-import type { Umgebung } from "./umgebung";
+import { verzeichnisVon, type Umgebung } from "./umgebung";
 import { fehler, gleich, json, jsonKoerper, sha256, tokenLesen } from "./werkzeug";
 
 interface Zeile {
@@ -194,7 +194,7 @@ export class Konto extends DurableObject<Umgebung> {
         case "POST /api/v1/abgleich":
           return json(this.abgleich(await jsonKoerper(request, MAX_ANFRAGE_ZEICHEN), Date.now()));
         case "POST /api/v1/ki/kopplungscode": {
-          const v = this.env.VERZEICHNIS.get(this.env.VERZEICHNIS.idFromName("haupt"));
+          const v = verzeichnisVon(this.env);
           const c = await v.kopplungscodeErstellen(this.meta.get("konto")!);
           return json({ code: c.code, gueltig_bis: c.ablauf });
         }

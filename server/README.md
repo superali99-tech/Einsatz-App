@@ -22,6 +22,11 @@ Eigener kleiner Server für die Einsatz-App, läuft kostenlos bei **Cloudflare W
 Der Worker selbst bleibt schlank (kostenloser Tarif: 10 ms Rechenzeit je Aufruf); die Arbeit machen
 die Durable Objects. Startzeit etwa 0,1 s, Paket etwa 330 KB (gzip).
 
+**Datenort:** Mit `DATENORT: "eu"` (Standard in `wrangler.jsonc`) legt Cloudflare die Durable Objects
+– also alle Einsatzdaten und das KI-Protokoll – nur in Rechenzentren in der EU an. Im KV-Speicher
+(`OAUTH_KV`) liegen nur die Anmeldedaten der KI-Verbindungen (verschlüsselt), keine Einsatzdaten.
+`DATENORT` nicht mehr ändern, wenn schon Konten bestehen – sie wären sonst nicht mehr erreichbar.
+
 ## Schnittstelle für die App
 
 Alle Aufrufe mit `Authorization: Bearer ea_<konto>_<geheimnis>` (außer `info` und `konten`).
@@ -97,8 +102,8 @@ npm run dev       # lokal starten
 ```
 
 Ende-zu-Ende-Test mit der App (zwei Handys und eine KI über OAuth und MCP gegen den lokalen Server):
-`server/.dev.vars` mit `EINRICHTUNGSSCHLUESSEL=<beliebiger Testschlüssel>` anlegen (wird nicht
-eingecheckt), `npm run dev` starten und im Hauptordner
+`server/.dev.vars` mit `EINRICHTUNGSSCHLUESSEL=<beliebiger Testschlüssel>` und `DATENORT=` anlegen
+(wird nicht eingecheckt; lokal gibt es keine EU-Beschränkung), `npm run dev` starten und im Hauptordner
 
 ```sh
 EINSATZ_SERVER=http://127.0.0.1:8787 EINSATZ_SCHLUESSEL=<Testschlüssel> \
