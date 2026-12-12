@@ -115,6 +115,8 @@ EINSATZ_SERVER=http://127.0.0.1:8787 EINSATZ_SCHLUESSEL=<Testschlüssel> \
   ./gradlew :shared:testDebugUnitTest --tests '*ServerE2ETest*'
 ```
 
-Ohne diese Variablen wird der Test übersprungen.
+Ohne diese Variablen wird der Test übersprungen. Derselbe Test läuft auch gegen den echten Server
+(`EINSATZ_SERVER=https://einsatz-app-server.<subdomain>.workers.dev`, `EINSATZ_SCHLUESSEL=` der
+Einrichtungsschlüssel); er legt dabei ein Testkonto an und löscht es am Ende wieder.
 
 Die Tests benutzen nur ausgedachte Daten (Musterstadt, Beispielhausen, Anna Beispiel, …).

@@ -60,7 +60,10 @@ class ServerE2ETest {
     }
 
     private fun roh(methode: String, url: String, kopf: Map<String, String> = emptyMap(), inhalt: String? = null): Roh {
-        val v = URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        val adresse = URL(url)
+        // Der lokale Server direkt, ein echter Server (https://…) über den eingestellten Proxy, falls es einen gibt.
+        val lokal = adresse.host == "127.0.0.1" || adresse.host == "localhost"
+        val v = (if (lokal) adresse.openConnection(Proxy.NO_PROXY) else adresse.openConnection()) as HttpURLConnection
         try {
             v.requestMethod = methode
             v.instanceFollowRedirects = false
