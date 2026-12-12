@@ -16,6 +16,7 @@ import de.firstresponder.einsatzstatistik.plattform.aufHauptthread
 import de.firstresponder.einsatzstatistik.plattform.kalenderErlaubt
 import de.firstresponder.einsatzstatistik.plattform.setzen
 import de.firstresponder.einsatzstatistik.plattform.zuBytes
+import de.firstresponder.einsatzstatistik.plattform.zuNSData
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -52,6 +53,8 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataTaskWithRequest
+import platform.Foundation.setHTTPBody
+import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -207,6 +210,30 @@ class IosPlattform : Plattform {
                     val status = (antwort as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
                     val text = if (status in 200..299) daten?.zuBytes()?.decodeToString().orEmpty() else ""
                     k.resume(HttpAntwort(status, text))
+                }
+            }
+            k.invokeOnCancellation { aufgabe.cancel() }
+            aufgabe.resume()
+        }
+
+    override suspend fun http(methode: String, url: String, kopfzeilen: Map<String, String>, inhalt: String?): HttpAntwort =
+        suspendCancellableCoroutine { k ->
+            val adresse = NSURL.URLWithString(url)
+            if (adresse == null) {
+                k.resumeWithException(IllegalArgumentException("Ungültige Adresse"))
+                return@suspendCancellableCoroutine
+            }
+            val anfrage = NSMutableURLRequest.requestWithURL(adresse)
+            anfrage.setHTTPMethod(methode)
+            anfrage.setTimeoutInterval(30.0)
+            kopfzeilen.forEach { (name, wert) -> anfrage.setValue(wert, forHTTPHeaderField = name) }
+            if (inhalt != null) anfrage.setHTTPBody(inhalt.encodeToByteArray().zuNSData())
+            val aufgabe = NSURLSession.sharedSession.dataTaskWithRequest(anfrage) { daten, antwort, fehler ->
+                if (fehler != null) {
+                    k.resumeWithException(IllegalStateException(fehler.localizedDescription))
+                } else {
+                    val status = (antwort as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
+                    k.resume(HttpAntwort(status, daten?.zuBytes()?.decodeToString().orEmpty()))
                 }
             }
             k.invokeOnCancellation { aufgabe.cancel() }

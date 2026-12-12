@@ -124,4 +124,28 @@ class AndroidPlattform(ctx: Context) : Plattform {
             v.disconnect()
         }
     }
+
+    override suspend fun http(methode: String, url: String, kopfzeilen: Map<String, String>, inhalt: String?): HttpAntwort =
+        withContext(Dispatchers.IO) {
+            val v = URL(url).openConnection() as HttpURLConnection
+            try {
+                v.requestMethod = methode
+                v.connectTimeout = 15_000
+                v.readTimeout = 30_000
+                v.instanceFollowRedirects = false
+                v.useCaches = false
+                kopfzeilen.forEach { (k, w) -> v.setRequestProperty(k, w) }
+                if (inhalt != null) {
+                    val bytes = inhalt.toByteArray(Charsets.UTF_8)
+                    v.doOutput = true
+                    v.setFixedLengthStreamingMode(bytes.size)
+                    v.outputStream.use { it.write(bytes) }
+                }
+                val code = v.responseCode
+                val strom = if (code in 200..299) v.inputStream else v.errorStream
+                HttpAntwort(code, strom?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty())
+            } finally {
+                v.disconnect()
+            }
+        }
 }

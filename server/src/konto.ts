@@ -343,8 +343,11 @@ export class Konto extends DurableObject<Umgebung> {
   // ------------------------------------------------------------ Abgleich mit der App
 
   /**
-   * Anfrage: {stand, zeitzone?, aenderungen: [{schluessel, daten, geaendert, geloescht, basis}]}
+   * Anfrage: {stand, zeitzone?, aenderungen: [{schluessel, daten, geaendert, geloescht, basis, streng?}]}
    * Antwort: {stand, vollstaendig, mehr, datensaetze, angenommen, abgelehnt}
+   *
+   * streng: Nur annehmen, wenn basis die aktuelle Version ist – egal wie neu die Änderung ist. Damit
+   * führt die App Listen selbst zusammen, statt dass die neuere Änderung die ältere ersetzt.
    */
   abgleich(body: unknown, jetzt: number) {
     if (!istObjekt(body)) throw new Ungueltig("Anfrage fehlt");
@@ -369,6 +372,7 @@ export class Konto extends DurableObject<Umgebung> {
         }
         const geloescht = Math.max(0, ganzzahl(roh.geloescht, 0));
         const basis = Math.max(0, ganzzahl(roh.basis, 0));
+        const streng = roh.streng === true;
         // Uhren gehen manchmal vor: Zeitpunkte aus der Zukunft zählen als „jetzt“.
         const geaendert = Math.min(Math.max(0, ganzzahl(roh.geaendert, jetzt)), jetzt);
         let datenText: string | null;
@@ -393,7 +397,7 @@ export class Konto extends DurableObject<Umgebung> {
           angenommen.push({ schluessel, version: alt.version });
           continue;
         }
-        if (alt && alt.version !== basis && geaendert <= alt.geaendert) {
+        if (alt && alt.version !== basis && (streng || geaendert <= alt.geaendert)) {
           abgelehnt.push({ schluessel, grund: "neuer_auf_server" });
           mitschicken.add(schluessel);
           continue;

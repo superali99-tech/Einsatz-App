@@ -200,6 +200,16 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     private val _meldungen = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val meldungen: SharedFlow<String> = _meldungen
 
+    /** Cloud-Abgleich und KI-Zugang (nur wenn unter „Cloud & KI“ verbunden). */
+    val cloud = CloudSteuerung(
+        plattform = plattform,
+        scope = viewModelScope,
+        daten = { _daten.value },
+        aendern = { f -> aendern(vomServer = true, transform = f) },
+        meldung = { meldung(it) },
+        bereit = { geladen },
+    )
+
     var darstellung by mutableStateOf(
         Darstellung.entries.firstOrNull { it.schluessel == prefs.text(P_DARSTELLUNG, "") }
             ?: Darstellung.DUNKEL
@@ -398,6 +408,8 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
      * und Einstellungen verschwinden von diesem Handy – danach ist die App wie neu installiert.
      */
     fun allesLoeschen() {
+        // Zuerst den Abgleich beenden, damit das Löschen hier nicht auf den Server übertragen wird.
+        cloud.allesLoeschen()
         ablage.setzen(null)
         editorSichtbar = false
         laufendHinweis = false
@@ -654,6 +666,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         stillPruefen()
         updateAutomatischPruefen()
         bereitPruefen()
+        cloud.sichtbar()
     }
 
     /**
@@ -666,6 +679,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         if (extern || externOffen) return
         if (sperreAn && !gesperrt) verlassenUm = jetztMillis()
         stillInstallieren()
+        cloud.verlassen()
     }
 
     /** Beim Öffnen der App: höchstens einmal pro Stunde still nachsehen. */
@@ -957,12 +971,14 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         dialogPruefen()
     }
 
-    private fun aendern(transform: (AppDaten) -> AppDaten) {
+    /** [vomServer]: Änderung kommt vom Cloud-Abgleich (dann nicht gleich wieder abgleichen). */
+    private fun aendern(vomServer: Boolean = false, transform: (AppDaten) -> AppDaten) {
         _daten.value = transform(_daten.value)
         Schreiber.ausfuehren(fehler = { ex -> meldung("Speichern fehlgeschlagen: ${ex.message}") }) {
             speicher.speichern(_daten.value)
         }
         sicherungAnstossen()
+        if (!vomServer) cloud.geaendert()
     }
 
     /** Neuer Einsatz – oder zurück zum laufenden, falls einer im Hintergrund wartet. */
@@ -2308,6 +2324,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             }
             editorGewuenscht = false
             geladen = true
+            cloud.laden()
             schnellaktionWartet?.let {
                 schnellaktionWartet = null
                 schnellaktion(it)

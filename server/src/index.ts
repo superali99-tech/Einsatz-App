@@ -18,6 +18,7 @@ import {
   type OAuthResourceContext,
   getOAuthApi,
 } from "@cloudflare/workers-oauth-provider";
+import { SERVER_VERSION } from "./ki";
 import { Konto } from "./konto";
 import { gueltigeZeitzone } from "./logik";
 import { fehlerSeite, html, koppelSeite, startseite } from "./seiten";
@@ -25,12 +26,13 @@ import type { KiProps, Umgebung } from "./umgebung";
 import { Verzeichnis } from "./verzeichnis";
 import { appToken, fehler, gleich, json, jsonKoerper, neueKontoId, neuesGeheimnis, quelleVon, sha256, tokenLesen } from "./werkzeug";
 
+// Nur Handler exportieren (Worker und Durable Objects): workerd lehnt andere Exporte des
+// Hauptmoduls ab („Incorrect type for map entry“) – die Tests in vitest merken das nicht.
 export { Konto, Verzeichnis };
 
-export const LESEN = "einsaetze:lesen";
-export const SCHREIBEN = "einsaetze:schreiben";
+const LESEN = "einsaetze:lesen";
+const SCHREIBEN = "einsaetze:schreiben";
 const RECHTE = [LESEN, SCHREIBEN];
-export const SERVER_VERSION = "1.0.0";
 
 const verzeichnis = (env: Umgebung) => env.VERZEICHNIS.get(env.VERZEICHNIS.idFromName("haupt"));
 const konto = (env: Umgebung, id: string) => env.KONTEN.get(env.KONTEN.idFromName(id));

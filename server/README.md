@@ -43,7 +43,8 @@ Alle Aufrufe mit `Authorization: Bearer ea_<konto>_<geheimnis>` (außer `info` u
 fortlaufende Version. Die App schickt `{stand, zeitzone, aenderungen: [{schluessel, daten, geaendert,
 geloescht, basis}]}` – `basis` ist die Version, die sie zuletzt vom Server kannte. Kennt sie die
 aktuelle Version nicht und ist ihre Änderung älter, wird sie abgelehnt (`neuer_auf_server`) und der
-Stand des Servers kommt mit. Die Antwort enthält alles, was neuer als `stand` ist (höchstens 500
+Stand des Servers kommt mit; mit `streng: true` (Listen, Besatzung, Stichwörter) wird nur auf der
+aktuellen Version angenommen, die App führt dann selbst zusammen. Die Antwort enthält alles, was neuer als `stand` ist (höchstens 500
 Datensätze; `mehr: true` = gleich noch einmal fragen). Gelöschte Einsätze behalten ihre Daten 30 Tage
 (Papierkorb), danach bleibt nur ein Grabstein, damit alle Geräte vom Löschen erfahren.
 
@@ -94,5 +95,16 @@ npm run pruefen   # TypeScript
 npm test          # Tests (laufen in workerd wie bei Cloudflare)
 npm run dev       # lokal starten
 ```
+
+Ende-zu-Ende-Test mit der App (zwei Handys und eine KI über OAuth und MCP gegen den lokalen Server):
+`server/.dev.vars` mit `EINRICHTUNGSSCHLUESSEL=<beliebiger Testschlüssel>` anlegen (wird nicht
+eingecheckt), `npm run dev` starten und im Hauptordner
+
+```sh
+EINSATZ_SERVER=http://127.0.0.1:8787 EINSATZ_SCHLUESSEL=<Testschlüssel> \
+  ./gradlew :shared:testDebugUnitTest --tests '*ServerE2ETest*'
+```
+
+Ohne diese Variablen wird der Test übersprungen.
 
 Die Tests benutzen nur ausgedachte Daten (Musterstadt, Beispielhausen, Anna Beispiel, …).

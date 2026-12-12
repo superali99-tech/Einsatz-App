@@ -123,6 +123,23 @@ describe("Abgleich", () => {
     expect(a3.stand).toBe(3);
   });
 
+  it("streng: Listen nur auf dem aktuellen Stand ändern", async () => {
+    const { token } = await neuesKonto();
+    await abgleich(token, 0, [{ schluessel: "liste:orte", daten: { werte: ["Musterstadt"] }, geaendert: 1000, geloescht: 0, basis: 0 }]);
+    // B fügt Neudorf hinzu (Version 2)
+    await abgleich(token, 1, [{ schluessel: "liste:orte", daten: { werte: ["Musterstadt", "Neudorf"] }, geaendert: 2000, geloescht: 0, basis: 1, streng: true }]);
+    // A kennt nur Version 1: auch mit neuerer Uhrzeit abgelehnt, bekommt die Liste vom Server
+    const a = await abgleich(token, 1, [{ schluessel: "liste:orte", daten: { werte: ["Musterstadt", "Altdorf"] }, geaendert: 9000, geloescht: 0, basis: 1, streng: true }]);
+    expect(a.abgelehnt).toEqual([{ schluessel: "liste:orte", grund: "neuer_auf_server" }]);
+    expect(a.datensaetze.map((d) => d.daten)).toEqual([{ werte: ["Musterstadt", "Neudorf"] }]);
+    // Zusammengeführt auf Version 2: angenommen
+    const a2 = await abgleich(token, 2, [{ schluessel: "liste:orte", daten: { werte: ["Musterstadt", "Neudorf", "Altdorf"] }, geaendert: 9000, geloescht: 0, basis: 2, streng: true }]);
+    expect(a2.angenommen).toEqual([{ schluessel: "liste:orte", version: 3 }]);
+    // Ohne streng gewinnt wie bisher die neuere Änderung
+    const b = await abgleich(token, 3, [{ schluessel: "liste:orte", daten: { werte: ["Neudorf"] }, geaendert: 9500, geloescht: 0, basis: 1 }]);
+    expect(b.angenommen).toEqual([{ schluessel: "liste:orte", version: 4 }]);
+  });
+
   it("Löschen: Papierkorb und Grabsteine", async () => {
     const { token } = await neuesKonto();
     await abgleich(token, 0, [

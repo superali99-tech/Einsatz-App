@@ -62,6 +62,14 @@ interface Plattform {
     /** Lädt eine Internetadresse (nur für die Update-Prüfung). Wirft bei Fehlern. */
     suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort
 
+    /**
+     * Anfrage an den eigenen Server (Cloud-Abgleich): [methode] GET, POST, PUT oder DELETE, [inhalt]
+     * als JSON. Liefert auch bei Fehlercodes den Text der Antwort; wirft nur, wenn keine Verbindung
+     * zustande kommt.
+     */
+    suspend fun http(methode: String, url: String, kopfzeilen: Map<String, String>, inhalt: String?): HttpAntwort =
+        throw UnsupportedOperationException("Auf diesem Gerät ist kein Cloud-Abgleich möglich.")
+
     /** Kann die App neue Versionen selbst laden und installieren? (Android ja, iPhone nein) */
     val kannUpdateInstallieren: Boolean get() = false
 
