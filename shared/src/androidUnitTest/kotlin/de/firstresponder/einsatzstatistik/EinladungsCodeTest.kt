@@ -261,6 +261,26 @@ class EinladungsCodeTest {
     }
 
     @Test
+    fun riesigeTexteBleibenSchnell() {
+        // Viele „EA1“ mit langen, gültig aussehenden Stücken (absichtlich oder aus Versehen eingefügt):
+        // darf die App nicht einfrieren und nicht den Speicher füllen.
+        val stueck = "ABCDEFGH".repeat(20)
+        val viele = (1..40).joinToString(" ") { "EA1 " + (1..100).joinToString(" ") { stueck } }
+        val einRiese = "EA1" + "K".repeat(400_000)
+        val echt = EinladungsCode.erstellen("Max Mustermann", AppDaten.mitVorgaben(), mitBesatzung = false)
+        for (text in listOf(viele, einRiese, "$viele $echt")) {
+            val start = System.nanoTime()
+            val r = EinladungsCode.lesen(text)
+            val ms = (System.nanoTime() - start) / 1_000_000
+            println("riesig: ${text.length} Zeichen → ${r::class.simpleName} in $ms ms")
+            assertTrue("$ms ms", ms < 1500)
+            assertTrue(r is Ergebnis.Fehler)
+        }
+        // Der echte Code direkt am Anfang wird trotz des Rests gefunden.
+        assertTrue(EinladungsCode.lesen("$echt $viele") is Ergebnis.Gelesen)
+    }
+
+    @Test
     fun zufallsDatenWerfenNie() {
         val zufall = Random(11)
         val zeichen = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"

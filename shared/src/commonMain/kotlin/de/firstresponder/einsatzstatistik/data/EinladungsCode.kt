@@ -33,10 +33,19 @@ object EinladungsCode {
     private const val VERSION = 1
 
     /** Gegen absichtlich aufgeblähte Codes: so viel darf beim Entpacken höchstens herauskommen. */
-    private const val HOECHSTENS_ENTPACKT = 4_000_000
+    private const val HOECHSTENS_ENTPACKT = 1_000_000
     private const val HOECHSTENS_EINTRAEGE = 100_000
     private const val HOECHSTENS_TEXTBYTES = 20_000
     private const val HOECHSTENS_ZEICHEN = 500_000
+
+    /**
+     * Grenzen beim Suchen im eingefügten Text, damit auch ein riesiger oder absichtlich gebauter Text die
+     * App nicht aufhält: so viele Fundstellen von „EA1“, so lange Codes (echte sind viel kürzer) und so
+     * viele Zeichen, die je Aufruf insgesamt dekodiert und geprüft werden.
+     */
+    private const val HOECHSTENS_FUNDSTELLEN = 5
+    private const val HOECHSTENS_CODELAENGE = 100_000
+    private const val HOECHSTENS_PRUEFUNG = 1_000_000
 
     /** Kürzester echter Code (ohne „EA1“): 13 Byte → 21 Zeichen. Kürzeres ist kein Versuch eines Codes. */
     private const val MINDESTLAENGE = 20
@@ -121,59 +130,72 @@ object EinladungsCode {
      */
     fun lesen(text: String): Ergebnis {
         var fehler: Ergebnis.Fehler? = null
-        for (versuch in versuche(text)) {
+        var rest = HOECHSTENS_PRUEFUNG
+        for (stuecke in fundstellen(text)) {
+            // Kandidaten: das erste Stück, die ersten zwei zusammen usw. – Messenger oder E-Mail-Programme
+            // brechen lange Codes manchmal um, und von Hand tippt man in Gruppen.
             var bester: Ergebnis.Fehler? = null
-            for (kandidat in versuch) {
-                when (val r = dekodieren(kandidat)) {
+            val kandidat = StringBuilder()
+            for (stueck in stuecke) {
+                kandidat.append(stueck)
+                rest -= kandidat.length
+                if (kandidat.length > HOECHSTENS_CODELAENGE || rest < 0) break
+                when (val r = dekodieren(kandidat.toString())) {
                     is Ergebnis.Gelesen -> return r
                     is Ergebnis.Fehler -> if (bester == null || r.text != FEHLER_UNVOLLSTAENDIG) bester = r
                     Ergebnis.KeinCode -> Unit
                 }
             }
-            if (bester != null && (fehler == null || fehler.text == FEHLER_UNVOLLSTAENDIG)) fehler = bester
+            // Jede Fundstelle ist ein Code-Versuch – auch wenn sie zu lang war, um sie zu prüfen.
+            val hier = bester ?: Ergebnis.Fehler(FEHLER_UNVOLLSTAENDIG)
+            if (fehler == null || fehler.text == FEHLER_UNVOLLSTAENDIG) fehler = hier
+            if (rest < 0) break
         }
         return fehler ?: Ergebnis.KeinCode
     }
 
     /** Steht im Text etwas, das wie ein Einladungscode aussieht (auch ein kaputter)? */
-    fun siehtAusWieCode(text: String): Boolean = versuche(text).isNotEmpty()
+    fun siehtAusWieCode(text: String): Boolean = fundstellen(text).isNotEmpty()
 
     /**
-     * Jede Fundstelle von „EA1“ (am Wortanfang) mit ihren Kandidaten: das erste Stück danach, die ersten
-     * zwei zusammen usw. – Messenger oder E-Mail-Programme brechen lange Codes manchmal um, und von Hand
-     * tippt man in Gruppen. Nur Fundstellen mit mindestens [MINDESTLAENGE] gültigen Zeichen.
+     * Jede Fundstelle von „EA1“ (am Wortanfang) mit den Stücken danach – getrennt durch Leerzeichen,
+     * Zeilenumbrüche oder Striche, nur solange sie aus gültigen Zeichen bestehen (z. B. „ABCD EFGH …“
+     * abgetippt in Gruppen). Nur Fundstellen mit mindestens [MINDESTLAENGE] gültigen Zeichen.
      */
-    private fun versuche(text: String): List<List<String>> {
+    private fun fundstellen(text: String): List<List<String>> {
         val t = if (text.length > HOECHSTENS_ZEICHEN) text.substring(0, HOECHSTENS_ZEICHEN) else text
         val ergebnis = mutableListOf<List<String>>()
         var ab = 0
-        while (ergebnis.size < 20) {
+        while (ergebnis.size < HOECHSTENS_FUNDSTELLEN) {
             val p = t.indexOf(PRAEFIX, ab, ignoreCase = true)
             if (p < 0) break
             ab = p + PRAEFIX.length
             if (p > 0 && t[p - 1].isLetterOrDigit()) continue
             val stuecke = mutableListOf<String>()
+            var laenge = 0
             val sb = StringBuilder()
+            // Schließt das aktuelle Stück ab; false, wenn es ungültige Zeichen hat (dann endet der Code davor).
+            fun abschliessen(): Boolean {
+                if (sb.isEmpty()) return true
+                val stueck = sb.toString()
+                sb.clear()
+                if (!stueck.all { Base32.wert(it) >= 0 }) return false
+                stuecke += stueck
+                laenge += stueck.length
+                return true
+            }
             var j = ab
-            while (j < t.length && stuecke.size < 100) {
-                val c = t[j]
+            while (j < t.length && stuecke.size < 100 && laenge + sb.length <= HOECHSTENS_CODELAENGE) {
+                val c = t[j++]
                 when {
                     c in '0'..'9' || c in 'A'..'Z' || c in 'a'..'z' -> sb.append(c)
                     c in UNSICHTBAR -> Unit
-                    c.isWhitespace() || c in STRICHE -> if (sb.isNotEmpty()) {
-                        stuecke += sb.toString()
-                        sb.clear()
-                    }
+                    c.isWhitespace() || c in STRICHE -> if (!abschliessen()) break
                     else -> break
                 }
-                j++
             }
-            if (sb.isNotEmpty()) stuecke += sb.toString()
-            // Nur Stücke aus gültigen Zeichen gehören zum Code (z. B. „ABCD EFGH …“ abgetippt in Gruppen).
-            val gueltige = stuecke.takeWhile { stueck -> stueck.all { Base32.wert(it) >= 0 } }
-            if (gueltige.sumOf { it.length } < MINDESTLAENGE) continue
-            val zusammen = StringBuilder()
-            ergebnis += gueltige.map { zusammen.append(it).toString() }
+            abschliessen()
+            if (laenge >= MINDESTLAENGE) ergebnis += stuecke
         }
         return ergebnis
     }
