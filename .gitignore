@@ -34,3 +34,9 @@ iosApp/DerivedData/
 # Ausnahme: veröffentlichte Versionen – hier holt sich die App ihre Updates
 !updates/*.apk
 !updates/*.ipa
+
+# Server (Cloudflare): Pakete, lokale Daten und Geheimnisse
+server/node_modules/
+server/.wrangler/
+server/.dev.vars
+server/worker-configuration.d.ts

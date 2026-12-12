@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "einsatz-app-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // global_fetch_strictly_public: zum Abrufen der Client-ID-Metadaten (CIMD) von ChatGPT/Claude nur öffentliche Adressen
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "KONTEN", "class_name": "Konto" },
+      { "name": "VERZEICHNIS", "class_name": "Verzeichnis" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Konto", "Verzeichnis"] }],
+  // OAuth-Daten (Zugänge der KI-Assistenten). Ohne "id": wrangler legt den Speicher
+  // beim ersten "wrangler deploy" selbst an und verwendet ihn danach weiter.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "triggers": { "crons": ["23 3 * * *"] },
+  "vars": { "HOECHSTENS_KONTEN": "20" },
+  "observability": { "enabled": true }
+}
