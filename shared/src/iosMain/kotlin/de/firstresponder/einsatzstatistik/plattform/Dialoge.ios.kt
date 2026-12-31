@@ -210,6 +210,10 @@ actual fun rememberBenachrichtigungsErlaubnis(): BenachrichtigungsErlaubnis {
 @Composable
 actual fun ZurueckTaste(aktiv: Boolean, aktion: () -> Unit) = Unit
 
+/** Auf dem iPhone wird mit dem Mikrofon der Tastatur diktiert. */
+@Composable
+actual fun rememberSpracheingabe(hinweis: String, text: (String) -> Unit): (() -> Unit)? = null
+
 @Composable
 actual fun BildschirmWachHalten() {
     androidx.compose.runtime.DisposableEffect(Unit) {

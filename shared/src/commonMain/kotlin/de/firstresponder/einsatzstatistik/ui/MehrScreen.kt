@@ -1,5 +1,9 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.School
+import de.firstresponder.einsatzstatistik.ExtraSeite
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,6 +133,27 @@ fun MehrScreen(
             KollegenKarte(vm, daten)
 
             CloudKarte(vm)
+
+            AbschnittKarte("Checklisten, Material & Fristen") {
+                Aktion(
+                    icon = Icons.Filled.Checklist,
+                    titel = "Checklisten",
+                    text = "Fahrzeugcheck, Desinfektion und eigene Listen zum Abhaken",
+                    aktiv = true,
+                ) { vm.extraSeiteOeffnen(ExtraSeite.CHECKLISTEN) }
+                Aktion(
+                    icon = Icons.Filled.Inventory2,
+                    titel = "Auffüllen",
+                    text = "Was bei Einsätzen verbraucht und noch nicht ersetzt wurde",
+                    aktiv = true,
+                ) { vm.extraSeiteOeffnen(ExtraSeite.MATERIAL) }
+                Aktion(
+                    icon = Icons.Filled.School,
+                    titel = "Fortbildungen & Fristen",
+                    text = "Stunden sammeln und rechtzeitig an ablaufende Nachweise erinnert werden",
+                    aktiv = true,
+                ) { vm.extraSeiteOeffnen(ExtraSeite.FRISTEN) }
+            }
 
             AbschnittKarte("Daten sichern & austauschen") {
                 Text(

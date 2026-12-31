@@ -40,11 +40,14 @@ Zugriff für ChatGPT und Claude.
   öffnet *Mehr → Excel, Backup oder Einladung öffnen*
 - **Einsätze an die Besatzung schicken:** In der Einsatzliste lange drücken, Einsätze auswählen und
   teilen. Wer mitgefahren ist, öffnet die Datei mit der Einsatz-App und übernimmt sie mit einem Tipp
-  (ohne Doppelte, mit Besatzung und Qualifikation). Adresse und Notiz bleiben beim Absender
+  (ohne Doppelte, mit Besatzung und Qualifikation). Adresse, Notiz und Material bleiben beim Absender
 
 **Einsätze**
 - Alle 39 Spalten des Blatts *EinsatzLog* (A–AM) in einem übersichtlichen Formular
 - Auswahllisten statt Tippen: Stichwort, Alarmierung, Ort, Krankenhaus, Fahrzeuge, RTH/ITH, Besatzung
+- **Einsatz per Sprache:** „RTW, Atemnot, Alarm 14 Uhr 20“ sagen, prüfen, übernehmen (Android: Spracheingabe
+  des Handys, iPhone: Diktieren mit der Tastatur). Erkannt werden Einträge aus den eigenen Listen, Uhrzeiten,
+  Datum, Kilometer, Besatzung und mehr
 - „Jetzt“-Knöpfe für die Zeiten, Einsatznummer wird automatisch vorgeschlagen
 - Automatisch berechnet wie in Excel: Wochentag, Kalenderwoche (ISO), Alarmstunde,
   Ausrück- und Anfahrtszeit, Gesamtdauer (auch über Mitternacht), Qualifikationen der Besatzung
@@ -105,6 +108,12 @@ Zugriff für ChatGPT und Claude.
 - Bereitschaftsdienste beginnen und beenden (auch über Nacht) oder nachtragen, mit Fahrzeug, Besatzung und Notiz
 - Stunden je Monat und Jahr, Einsätze im Dienst und je 24 Stunden Dienst; läuft ein Dienst, kommen
   Fahrzeug und Besatzung automatisch in neue Einsätze
+
+**Checklisten, Material & Fristen** (Startseite oder *Mehr*)
+- **Checklisten** zum Abhaken: Fahrzeugcheck, Nach dem Einsatz, Desinfektion und eigene Listen; auf Wunsch
+  erinnert die Startseite bei Dienstbeginn daran
+- **Material:** Verbrauch beim Einsatz antippen; daraus entsteht die Liste **Auffüllen** zum Abhaken oder Teilen
+- **Fortbildungen & Fristen:** Stunden je Jahr, Nachweise mit Ablaufdatum und Erinnerung 7, 30, 60 oder 90 Tage vorher
 
 **Handy-Funktionen** (unter *Mehr*, alle abschaltbar)
 - **Schnellstart:** App-Symbol gedrückt halten → „Neuer Einsatz“, „Status 3“, „Status 4“, „Einsatzende“;
@@ -184,10 +193,10 @@ Zugriff für ChatGPT und Claude.
 
 Alle Einsatzdaten und das Konto (Name, E-Mail, Telefonnummer) bleiben auf dem Gerät, und die App
 funktioniert ohne Internet – außer man richtet **Cloud & KI** ein: Dann liegt eine Kopie der Einsätze,
-Dienste, Vorlagen und Stammdaten auf dem Server (Cloudflare, Speicherung nur in der EU), und verbundene
+Dienste, Vorlagen, Checklisten, Nachweise und Stammdaten auf dem Server (Cloudflare, Speicherung nur in der EU), und verbundene
 KI-Assistenten bekommen, was sie abfragen (Patientendaten, Adresse und Notiz nur mit Freigabe). Das Profil
 kommt nie auf den Server. Geteilt wird sonst nur, was du selbst teilst: Exporte, Backups,
-Einladungscodes (ohne Einsätze, nur verpackt, nicht verschlüsselt) und Einsätze an die Besatzung (ohne Adresse und Notiz). Internet nutzt die App nur für Updates: Sie liest
+Einladungscodes (ohne Einsätze, nur verpackt, nicht verschlüsselt) und Einsätze an die Besatzung (ohne Adresse, Notiz und Material). Internet nutzt die App nur für Updates: Sie liest
 bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
 Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens

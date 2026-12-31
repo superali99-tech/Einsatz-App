@@ -31,8 +31,8 @@ const val ABWESEND = "-"
 
 /**
  * Zerlegt den Datenbestand in einzelne Datensätze mit festem Schlüssel – so, wie sie der Server
- * speichert: „einsatz:<id>“, „dienst:<id>“, „vorlage:<id>“, „liste:<drk|hlr|…>“, „besatzung“,
- * „stichworte“ und „ziele“ – und setzt Datensätze vom Server wieder in den Datenbestand ein.
+ * speichert: „einsatz:<id>“, „dienst:<id>“, „vorlage:<id>“, „checkliste:<id>“, „nachweis:<id>“,
+ * „liste:<drk|hlr|…>“, „besatzung“, „stichworte“ und „ziele“ – und setzt Datensätze vom Server wieder in den Datenbestand ein.
  */
 object Datensaetze {
     const val BESATZUNG = "besatzung"
@@ -41,24 +41,29 @@ object Datensaetze {
     private const val EINSATZ = "einsatz:"
     private const val DIENST = "dienst:"
     private const val VORLAGE = "vorlage:"
+    private const val CHECKLISTE = "checkliste:"
+    private const val NACHWEIS = "nachweis:"
     private const val LISTE = "liste:"
 
     fun einsatz(id: String) = EINSATZ + id
     fun dienst(id: String) = DIENST + id
     fun vorlage(id: String) = VORLAGE + id
+    fun checkliste(id: String) = CHECKLISTE + id
+    fun nachweis(id: String) = NACHWEIS + id
     fun liste(typ: ListenTyp) = LISTE + typ.schluessel
 
     /** Listen, Besatzung, Stichwörter und Ziele: Hier führt die App beide Seiten zusammen. */
     fun zusammenfuehrbar(schluessel: String): Boolean =
         schluessel.startsWith(LISTE) || schluessel == BESATZUNG || schluessel == STICHWORTE || schluessel == ZIELE
 
-    /** Nur Einsätze, Dienste und Vorlagen können gelöscht werden. */
-    fun loeschbar(schluessel: String): Boolean =
-        schluessel.startsWith(EINSATZ) || schluessel.startsWith(DIENST) || schluessel.startsWith(VORLAGE)
+    private val EINZELN = listOf(EINSATZ, DIENST, VORLAGE, CHECKLISTE, NACHWEIS)
 
-    /** Eigener Änderungszeitpunkt des Datensatzes (Einsätze und Dienste), sonst null. */
+    /** Nur einzelne Einträge (Einsätze, Dienste, Vorlagen, Checklisten, Nachweise) können gelöscht werden. */
+    fun loeschbar(schluessel: String): Boolean = EINZELN.any { schluessel.startsWith(it) }
+
+    /** Eigener Änderungszeitpunkt des Datensatzes (alle einzelnen Einträge außer Vorlagen), sonst null. */
     fun eigeneZeit(schluessel: String, s: Satz): Long? =
-        if (schluessel.startsWith(EINSATZ) || schluessel.startsWith(DIENST)) s.daten.zahlLong("geaendert", 0L).takeIf { it > 0 } else null
+        if (loeschbar(schluessel) && !schluessel.startsWith(VORLAGE)) s.daten.zahlLong("geaendert", 0L).takeIf { it > 0 } else null
 
     /** Alle Datensätze des Datenbestands. */
     fun alle(d: AppDaten): Map<String, Satz> {
@@ -68,6 +73,8 @@ object Datensaetze {
         for (e in d.einsaetze) m[einsatz(e.id)] = Satz(JsonFormat.einsatzJson(e))
         for (x in d.dienste) m[dienst(x.id)] = Satz(JsonFormat.dienstJson(x))
         for (v in d.vorlagen) m[vorlage(v.id)] = Satz(JsonFormat.vorlageJson(v))
+        for (c in d.checklisten) m[checkliste(c.id)] = Satz(JsonFormat.checklisteJson(c))
+        for (n in d.nachweise) m[nachweis(n.id)] = Satz(JsonFormat.nachweisJson(n))
         stammdatenSaetze(d, m)
         return m
     }
@@ -80,6 +87,8 @@ object Datensaetze {
         for (e in d.einsaetze) einsatz(e.id).let { if (it in ids) m[it] = Satz(JsonFormat.einsatzJson(e)) }
         for (x in d.dienste) dienst(x.id).let { if (it in ids) m[it] = Satz(JsonFormat.dienstJson(x)) }
         for (v in d.vorlagen) vorlage(v.id).let { if (it in ids) m[it] = Satz(JsonFormat.vorlageJson(v)) }
+        for (c in d.checklisten) checkliste(c.id).let { if (it in ids) m[it] = Satz(JsonFormat.checklisteJson(c)) }
+        for (n in d.nachweise) nachweis(n.id).let { if (it in ids) m[it] = Satz(JsonFormat.nachweisJson(n)) }
         if (ids.any { zusammenfuehrbar(it) }) {
             val stamm = LinkedHashMap<String, Satz>()
             stammdatenSaetze(d, stamm)
@@ -148,6 +157,10 @@ object Datensaetze {
                 val v = JsonFormat.vorlageAus(daten)?.copy(id = schluessel.removePrefix(VORLAGE)) ?: return null
                 Satz(JsonFormat.vorlageJson(v))
             }
+            schluessel.startsWith(CHECKLISTE) ->
+                JsonFormat.checklisteAus(daten)?.copy(id = schluessel.removePrefix(CHECKLISTE))?.let { Satz(JsonFormat.checklisteJson(it)) }
+            schluessel.startsWith(NACHWEIS) ->
+                JsonFormat.nachweisAus(daten)?.copy(id = schluessel.removePrefix(NACHWEIS))?.let { Satz(JsonFormat.nachweisJson(it)) }
             schluessel.startsWith(LISTE) ->
                 if (ListenTyp.ausSchluessel(schluessel.removePrefix(LISTE)) == null) null else Satz(listeJson(listeAus(daten)))
             schluessel == BESATZUNG -> Satz(besatzungJson(besatzungAus(daten)))
@@ -166,6 +179,8 @@ object Datensaetze {
         val einsaetze = HashMap<String, Satz?>()
         val dienste = HashMap<String, Satz?>()
         val vorlagen = HashMap<String, Satz?>()
+        val checklisten = HashMap<String, Satz?>()
+        val nachweise = HashMap<String, Satz?>()
         var listen = d.listen
         var besatzung = d.besatzung
         var stichworte = d.stichworte
@@ -175,6 +190,8 @@ object Datensaetze {
                 k.startsWith(EINSATZ) -> einsaetze[k.removePrefix(EINSATZ)] = s
                 k.startsWith(DIENST) -> dienste[k.removePrefix(DIENST)] = s
                 k.startsWith(VORLAGE) -> vorlagen[k.removePrefix(VORLAGE)] = s
+                k.startsWith(CHECKLISTE) -> checklisten[k.removePrefix(CHECKLISTE)] = s
+                k.startsWith(NACHWEIS) -> nachweise[k.removePrefix(NACHWEIS)] = s
                 k.startsWith(LISTE) -> {
                     val typ = ListenTyp.ausSchluessel(k.removePrefix(LISTE)) ?: continue
                     if (s != null) listen = listen.toMutableMap().apply { put(typ, listeAus(s.daten)) }
@@ -204,6 +221,8 @@ object Datensaetze {
             papierkorb = papierkorb,
             dienste = neueDienste,
             vorlagen = neueVorlagen,
+            checklisten = ersetzen(d.checklisten, checklisten, { it.id }) { id, s -> s?.let { JsonFormat.checklisteAus(it.daten)?.copy(id = id) } },
+            nachweise = ersetzen(d.nachweise, nachweise, { it.id }) { id, s -> s?.let { JsonFormat.nachweisAus(it.daten)?.copy(id = id) } },
             listen = listen,
             besatzung = besatzung,
             stichworte = stichworte,

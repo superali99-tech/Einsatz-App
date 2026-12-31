@@ -1,6 +1,6 @@
 # Einsatz-App – neueste Version
 
-**Android:** [Einsatz-App-1.10.0.apk](Einsatz-App-1.10.0.apk) – Version 1.10.0
+**Android:** [Einsatz-App-1.11.0.apk](Einsatz-App-1.11.0.apk) – Version 1.11.0
 
 Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw file“) und die Datei antippen. Wer die App schon hat, muss nichts tun: Sie aktualisiert sich selbst.
 
@@ -8,11 +8,12 @@ Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw fil
 
 Am Computer herunterladen und mit Sideloadly auf das iPhone bringen (Anleitung im [README](https://github.com/superali99-tech/Einsatz-App#installation-auf-dem-iphone-ohne-apple-entwicklerkonto)).
 
-## Neu in Version 1.10.0
+## Neu in Version 1.11.0
 
-- Erfolge: Abzeichen in Bronze, Silber und Gold – für Einsätze, Nachteinsätze, Wochenenden, Festtage, Dienststunden, Kilometer und mehr. Du siehst, wann du sie geschafft hast und wie viel bis zur nächsten Stufe fehlt.
-- Eigene Ziele: zum Beispiel 40 Dienststunden im Monat. Ein Ring auf der Startseite und in der Statistik zeigt, wie weit du bist.
-- Jahreskalender unter „Statistik → Monate & Jahre“: das ganze Jahr als kleine Kästchen, je mehr Einsätze an einem Tag, desto kräftiger die Farbe. Tag antippen und die Einsätze ansehen.
-- Statistik als Bild: Monat oder Jahr aussuchen, Farbe wählen und an WhatsApp oder den Status schicken. Auf dem Bild stehen nur Zahlen – keine Orte, Namen oder Angaben zu Patienten.
+- Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm 14 Uhr 20“ sagen. Die App zeigt, was sie verstanden hat, und füllt das Formular aus. Fahrzeuge, Orte, Stichwörter und Namen erkennt sie aus deinen Stammdaten.
+- Checklisten zum Abhaken: Fahrzeugcheck, Nach dem Einsatz und Desinfektion als Vorschlag, dazu eigene Listen. Auf Wunsch erinnert die Startseite bei Dienstbeginn daran.
+- Material: beim Einsatz antippen, was du verbraucht hast. Daraus entsteht die Liste „Auffüllen“ – zum Abhaken oder Verschicken.
+- Fortbildungen & Fristen: Stunden sammeln und Nachweise mit Ablaufdatum eintragen, zum Beispiel die Führerschein-Kontrolle. Die App erinnert dich rechtzeitig vorher.
+- Die Datenschutzerklärung beschreibt die neuen Angaben und die Spracheingabe.
 
 Die Datei `neueste.json` lesen die Apps bei der Update-Suche. Deine Einsatzdaten bleiben bei jedem Update erhalten.

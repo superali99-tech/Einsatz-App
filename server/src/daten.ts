@@ -57,8 +57,16 @@ export interface Einsatz {
   rth: string;
   stichwort: string;
   notiz: string;
+  /** Verbrauchtes Material (wie Verbrauch in der App). */
+  material: Verbrauch[];
   erstellt: number;
   geaendert: number;
+}
+
+export interface Verbrauch {
+  name: string;
+  menge: number;
+  aufgefuellt: boolean;
 }
 
 /** Alle Textfelder eines Einsatzes in der Reihenfolge des App-Formats. */
@@ -110,6 +118,35 @@ export interface Vorlage {
   werte: Einsatz;
 }
 
+export interface CheckPunkt {
+  text: string;
+  erledigt: boolean;
+}
+
+/** Checkliste zum Abhaken; verlauf = wann abgeschlossen (neueste zuerst). */
+export interface Checkliste {
+  id: string;
+  name: string;
+  punkte: CheckPunkt[];
+  beiDienstbeginn: boolean;
+  verlauf: number[];
+  erstellt: number;
+  geaendert: number;
+}
+
+/** Fortbildung oder Nachweis mit Ablaufdatum. */
+export interface Nachweis {
+  id: string;
+  titel: string;
+  datum: string;
+  stunden: number | null;
+  gueltigBis: string;
+  erinnerungTage: number;
+  notiz: string;
+  erstellt: number;
+  geaendert: number;
+}
+
 export interface Person {
   name: string;
   qualifikation: string;
@@ -144,6 +181,8 @@ export interface Daten {
   dienste: Dienst[];
   vorlagen: Vorlage[];
   ziele: Ziele;
+  checklisten: Checkliste[];
+  nachweise: Nachweis[];
   papierkorb: Geloescht[];
 }
 
@@ -192,6 +231,15 @@ export function neueId(): string {
   return crypto.randomUUID();
 }
 
+const MAX_MENGE = 999;
+
+export function materialAus(w: unknown): Verbrauch[] {
+  return objekte(w)
+    .slice(0, 200)
+    .map((v) => ({ name: text(v, "name").trim().slice(0, 100), menge: Math.trunc(zahl(v, "menge") ?? 1), aufgefuellt: v.aufgefuellt === true }))
+    .filter((v) => v.name !== "" && v.menge >= 1 && v.menge <= MAX_MENGE);
+}
+
 export function leererEinsatz(jetzt: number, id = neueId()): Einsatz {
   return einsatzAus({ id, erstellt: jetzt, geaendert: jetzt }, jetzt);
 }
@@ -200,6 +248,7 @@ export function einsatzAus(o: Obj, jetzt: number): Einsatz {
   const e = {
     id: text(o, "id") || neueId(),
     kilometer: zahl(o, "kilometer"),
+    material: materialAus(o.material),
     erstellt: zeitstempel(o, "erstellt", jetzt),
     geaendert: zeitstempel(o, "geaendert", jetzt),
   } as Einsatz;
@@ -217,6 +266,9 @@ export function einsatzJson(e: Einsatz): Obj {
   }
   // Reihenfolge wie in der App: … adresse, kilometer, person1 … stichwort, notiz, erstellt, geaendert
   if (e.notiz !== "") o.notiz = e.notiz;
+  if (e.material.length > 0) {
+    o.material = e.material.map((v) => (v.aufgefuellt ? { name: v.name, menge: v.menge, aufgefuellt: true } : { name: v.name, menge: v.menge }));
+  }
   o.erstellt = e.erstellt;
   o.geaendert = e.geaendert;
   return o;
@@ -280,6 +332,57 @@ export function vorlageJson(v: Vorlage): Obj {
   return { id: v.id, name: v.name, werte: einsatzJson(v.werte) };
 }
 
+const MAX_VERLAUF = 50;
+
+export function checklisteAus(o: Obj, jetzt: number): Checkliste | null {
+  const name = text(o, "name").trim();
+  if (name === "") return null;
+  const verlauf = (Array.isArray(o.verlauf) ? o.verlauf : []).filter((z): z is number => typeof z === "number" && Number.isFinite(z) && z > 0);
+  return {
+    id: text(o, "id") || neueId(),
+    name,
+    punkte: objekte(o.punkte)
+      .slice(0, 300)
+      .map((p) => ({ text: text(p, "text").trim(), erledigt: p.erledigt === true }))
+      .filter((p) => p.text !== ""),
+    beiDienstbeginn: o.beiDienstbeginn === true,
+    verlauf: verlauf
+      .map(Math.trunc)
+      .sort((a, b) => b - a)
+      .slice(0, MAX_VERLAUF),
+    erstellt: zeitstempel(o, "erstellt", jetzt),
+    geaendert: zeitstempel(o, "geaendert", jetzt),
+  };
+}
+
+export function nachweisAus(o: Obj, jetzt: number): Nachweis | null {
+  const titel = text(o, "titel").trim();
+  if (titel === "") return null;
+  const stunden = zahl(o, "stunden");
+  return {
+    id: text(o, "id") || neueId(),
+    titel,
+    datum: text(o, "datum"),
+    stunden: stunden !== null && stunden > 0 && stunden <= ZIEL_HOECHSTENS ? stunden : null,
+    gueltigBis: text(o, "gueltigBis"),
+    erinnerungTage: Math.min(365, Math.max(-1, Math.trunc(zahl(o, "erinnerungTage") ?? 30))),
+    notiz: text(o, "notiz", MAX_NOTIZ),
+    erstellt: zeitstempel(o, "erstellt", jetzt),
+    geaendert: zeitstempel(o, "geaendert", jetzt),
+  };
+}
+
+export function nachweisJson(n: Nachweis): Obj {
+  const o: Obj = { id: n.id, titel: n.titel, datum: n.datum };
+  if (n.stunden !== null) o.stunden = n.stunden;
+  o.gueltigBis = n.gueltigBis;
+  o.erinnerungTage = n.erinnerungTage;
+  if (n.notiz !== "") o.notiz = n.notiz;
+  o.erstellt = n.erstellt;
+  o.geaendert = n.geaendert;
+  return o;
+}
+
 export function listeAus(o: Obj): string[] {
   return texte(o.werte).filter((w) => w.trim() !== "");
 }
@@ -317,9 +420,16 @@ export function zieleAus(o: Obj): Ziele {
 
 /**
  * Jeder Datensatz hat einen Schlüssel: "einsatz:<id>", "dienst:<id>", "vorlage:<id>",
- * "liste:<drk|hlr|kliniken|orte|alarmierung|rth>", "besatzung", "stichworte" oder "ziele".
+ * "checkliste:<id>", "nachweis:<id>", "liste:<drk|hlr|kliniken|orte|alarmierung|rth>", "besatzung", "stichworte" oder "ziele".
  */
-export type Art = "einsatz" | "dienst" | "vorlage" | "liste" | "besatzung" | "stichworte" | "ziele";
+export type Art = "einsatz" | "dienst" | "vorlage" | "checkliste" | "nachweis" | "liste" | "besatzung" | "stichworte" | "ziele";
+
+/** Einzelne Einträge mit eigener ID – nur sie lassen sich löschen. */
+const EINZELN = ["einsatz", "dienst", "vorlage", "checkliste", "nachweis"] as const;
+
+export function einzeln(art: Art): boolean {
+  return (EINZELN as readonly string[]).includes(art);
+}
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 
@@ -330,7 +440,8 @@ export function artVon(schluessel: string): { art: Art; teil: string } | null {
   const art = schluessel.slice(0, i);
   const teil = schluessel.slice(i + 1);
   if (art === "liste") return (LISTEN as readonly string[]).includes(teil) ? { art, teil } : null;
-  if ((art === "einsatz" || art === "dienst" || art === "vorlage") && ID.test(teil)) return { art, teil };
+  const e = EINZELN.find((x) => x === art);
+  if (e && ID.test(teil)) return { art: e, teil };
   return null;
 }
 
@@ -355,6 +466,16 @@ export function normalisieren(schluessel: string, daten: unknown, jetzt: number)
       if (!v) throw new Error("Vorlage ohne Namen");
       return vorlageJson(v);
     }
+    case "checkliste": {
+      const c = checklisteAus({ ...daten, id: a.teil }, jetzt);
+      if (!c) throw new Error("Checkliste ohne Namen");
+      return { ...c };
+    }
+    case "nachweis": {
+      const n = nachweisAus({ ...daten, id: a.teil }, jetzt);
+      if (!n) throw new Error("Nachweis ohne Titel");
+      return nachweisJson(n);
+    }
     case "liste":
       return { werte: listeAus(daten) };
     case "besatzung":
@@ -375,6 +496,8 @@ export function leereDaten(): Daten {
     dienste: [],
     vorlagen: [],
     ziele: zieleAus({}),
+    checklisten: [],
+    nachweise: [],
     papierkorb: [],
   };
 }

@@ -24,6 +24,9 @@ import {
   listeAus,
   normalisieren,
   stichworteAus,
+  checklisteAus,
+  einzeln,
+  nachweisAus,
   zieleAus,
   vorlageAus,
 } from "./daten";
@@ -338,6 +341,16 @@ export class Konto extends DurableObject<Umgebung> {
           if (v) d.vorlagen.push(v);
           break;
         }
+        case "checkliste": {
+          const c = checklisteAus(o, jetzt);
+          if (c) d.checklisten.push(c);
+          break;
+        }
+        case "nachweis": {
+          const n = nachweisAus(o, jetzt);
+          if (n) d.nachweise.push(n);
+          break;
+        }
         case "liste":
           d.listen[a.teil as keyof Daten["listen"]] = listeAus(o);
           break;
@@ -395,7 +408,7 @@ export class Konto extends DurableObject<Umgebung> {
         let datenText: string | null;
         try {
           if (geloescht > 0) {
-            if (art.art !== "einsatz" && art.art !== "dienst" && art.art !== "vorlage") throw new Error("Kann nicht gelöscht werden");
+            if (!einzeln(art.art)) throw new Error("Kann nicht gelöscht werden");
             // Nur Einsätze kommen mit ihren Daten in den Papierkorb.
             datenText = art.art === "einsatz" && roh.daten != null ? JSON.stringify(normalisieren(schluessel, roh.daten, jetzt)) : null;
           } else {

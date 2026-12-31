@@ -1,5 +1,16 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.data.Checkliste
+import de.firstresponder.einsatzstatistik.data.Nachweis
+import de.firstresponder.einsatzstatistik.data.Verbrauch
+import de.firstresponder.einsatzstatistik.logik.SprachErkennung
+import de.firstresponder.einsatzstatistik.logik.spracheErkennen
+import de.firstresponder.einsatzstatistik.logik.abgeschlossen
+import de.firstresponder.einsatzstatistik.logik.aufgefuellt
+import de.firstresponder.einsatzstatistik.logik.fristErinnerungen
+import de.firstresponder.einsatzstatistik.logik.offeneDienstListen
+import de.firstresponder.einsatzstatistik.logik.mitAlarmVonGestern
+import de.firstresponder.einsatzstatistik.logik.datumAus
 import de.firstresponder.einsatzstatistik.data.Ziele
 import de.firstresponder.einsatzstatistik.logik.erfolge
 import de.firstresponder.einsatzstatistik.logik.neueErfolge
@@ -189,7 +200,7 @@ enum class Nachtmodus(val schluessel: String, val titel: String) {
 }
 
 /** Seiten über den Bereichen, die nur Daten zeigen und keinen eigenen Zustand brauchen. */
-enum class ExtraSeite { ERFOLGE, BILD }
+enum class ExtraSeite { ERFOLGE, BILD, CHECKLISTEN, MATERIAL, FRISTEN }
 
 /** Womit eine neue Liste beginnt. */
 enum class ListenStart { LEER, VORLAGE }
@@ -480,6 +491,8 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         backupPasswortAn = false
         passwortAbfrage = null
         alarmTextDialog = null
+        spracheOffen = false
+        fristenPlanen()
         cockpitOffen = false
         papierkorbOffen = false
         datenCheckOffen = false
@@ -1002,7 +1015,9 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
 
     /** [vomServer]: Änderung kommt vom Cloud-Abgleich (dann nicht gleich wieder abgleichen). */
     private fun aendern(vomServer: Boolean = false, transform: (AppDaten) -> AppDaten) {
+        val nachweise = _daten.value.nachweise
         _daten.value = transform(_daten.value)
+        if (_daten.value.nachweise != nachweise) fristenPlanen()
         Schreiber.ausfuehren(fehler = { ex -> meldung("Speichern fehlgeschlagen: ${ex.message}") }) {
             speicher.speichern(_daten.value)
         }
@@ -1223,6 +1238,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         when (aktion) {
             SCHNELL_START -> einsatzStarten()
             SCHNELL_DIENST -> dienstSeiteOeffnen()
+            SCHNELL_FRISTEN -> extraSeiteOeffnen(ExtraSeite.FRISTEN)
             else -> {
                 val a = EinsatzAktion.aus(aktion) ?: return
                 val z = ablage.zustand
@@ -1356,6 +1372,143 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         )
         meldung(if (teile.isEmpty()) "Im Text wurde nichts aus deinen Listen erkannt" else "Erkannt: " + teile.joinToString(" · "))
     }
+
+    // ------------------------------------------------------------ Einsatz per Sprache
+
+    var spracheOffen by mutableStateOf(false)
+        private set
+
+    fun spracheOeffnen() {
+        spracheOffen = true
+    }
+
+    fun spracheSchliessen() {
+        spracheOffen = false
+    }
+
+    fun spracheErkennen(text: String): SprachErkennung = spracheErkennen(text, _daten.value, heute())
+
+    /** Füllt das Formular mit dem Gesprochenen – im offenen Einsatz oder in einem neuen. */
+    fun spracheUebernehmen(text: String) {
+        spracheOffen = false
+        val erkannt = spracheErkennen(text)
+        if (erkannt.leer) {
+            meldung("Es wurde nichts erkannt – versuche es noch einmal")
+            return
+        }
+        val neu = ablage.zustand == null
+        neuerEinsatz()
+        val z = ablage.zustand ?: return
+        var e = erkannt.anwenden(z.einsatz)
+        if (neu && z.einsatz.datum == e.datum) e = e.mitAlarmVonGestern(jetztLokal())
+        ablage.setzen(z.copy(einsatz = e))
+        meldung("Übernommen: " + erkannt.zeilen.joinToString(", ") { it.first })
+    }
+
+    // ------------------------------------------------------------ Material
+
+    /** Setzt das Material eines Einsatzes neu (auch im gerade offenen Formular). */
+    private fun materialAendern(aktion: (AppDaten) -> AppDaten, imEntwurf: (List<Verbrauch>) -> List<Verbrauch>) {
+        aendern(transform = aktion)
+        ablage.zustand?.let { z ->
+            val m = imEntwurf(z.einsatz.material)
+            if (!z.neu && m != z.einsatz.material) ablage.setzen(z.copy(einsatz = z.einsatz.copy(material = m)))
+        }
+    }
+
+    /** Material ist wieder im Fahrzeug: [name] abhaken, null = die ganze Liste. */
+    fun materialAufgefuellt(name: String?) {
+        val vorher = _daten.value.einsaetze
+        materialAendern(
+            aktion = { it.aufgefuellt(name, jetztMillis()) },
+            imEntwurf = { it.aufgefuellt(name) },
+        )
+        val geaendert = vorher.zip(_daten.value.einsaetze).filter { (a, b) -> a !== b }.associate { (a, _) -> a.id to a.material }
+        if (geaendert.isEmpty()) return
+        meldung(if (name == null) "Alles aufgefüllt" else "$name aufgefüllt", "Rückgängig") {
+            val offen = ablage.zustand?.einsatz?.id
+            materialAendern(
+                aktion = { d ->
+                    d.copy(einsaetze = d.einsaetze.map { e -> geaendert[e.id]?.let { e.copy(material = it, geaendert = jetztMillis()) } ?: e })
+                },
+                imEntwurf = { m -> geaendert[offen] ?: m },
+            )
+        }
+    }
+
+    // ------------------------------------------------------------ Checklisten
+
+    /** Speichert eine neue oder geänderte Checkliste. Rückgabe: Fehlermeldung oder null. */
+    fun checklisteSpeichern(c: Checkliste): String? {
+        val name = c.name.trim()
+        val punkte = c.punkte.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
+        if (name.isEmpty()) return "Bitte einen Namen eingeben"
+        if (punkte.isEmpty()) return "Bitte mindestens einen Punkt eintragen"
+        if (_daten.value.checklisten.any { it.id != c.id && it.name.gleichWie(name) }) return "Eine Liste mit diesem Namen gibt es schon"
+        val neu = c.copy(name = name, punkte = punkte, geaendert = jetztMillis())
+        aendern { d ->
+            val da = d.checklisten.any { it.id == neu.id }
+            d.copy(checklisten = if (da) d.checklisten.map { if (it.id == neu.id) neu else it } else d.checklisten + neu)
+        }
+        return null
+    }
+
+    private fun checklisteAendern(id: String, aktion: (Checkliste) -> Checkliste) =
+        aendern { d -> d.copy(checklisten = d.checklisten.map { if (it.id == id) aktion(it) else it }) }
+
+    fun checkPunktSetzen(id: String, index: Int, erledigt: Boolean) = checklisteAendern(id) { c ->
+        c.copy(punkte = c.punkte.mapIndexed { i, p -> if (i == index) p.copy(erledigt = erledigt) else p }, geaendert = jetztMillis())
+    }
+
+    /** Durchgang fertig: Zeitpunkt merken, Haken für das nächste Mal entfernen. */
+    fun checklisteAbschliessen(id: String) {
+        val vorher = _daten.value.checklisten.firstOrNull { it.id == id } ?: return
+        checklisteAendern(id) { it.abgeschlossen(jetztMillis()) }
+        meldung("${vorher.name} erledigt", "Rückgängig") {
+            checklisteAendern(id) { it.copy(punkte = vorher.punkte, verlauf = vorher.verlauf, geaendert = jetztMillis()) }
+        }
+    }
+
+    fun checklisteLoeschen(id: String) {
+        val c = _daten.value.checklisten.firstOrNull { it.id == id } ?: return
+        val stelle = _daten.value.checklisten.indexOf(c)
+        aendern { d -> d.copy(checklisten = d.checklisten.filterNot { it.id == id }) }
+        meldung("Liste „${c.name}“ gelöscht", "Rückgängig") {
+            aendern { d ->
+                if (d.checklisten.any { it.id == c.id }) d
+                else d.copy(checklisten = d.checklisten.toMutableList().apply { add(stelle.coerceAtMost(size), c.copy(geaendert = jetztMillis())) })
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Fortbildungen & Fristen
+
+    fun nachweisSpeichern(n: Nachweis): String? {
+        val titel = n.titel.trim()
+        if (titel.isEmpty()) return "Bitte eintragen, worum es geht"
+        val ab = datumAus(n.datum)
+        val bis = datumAus(n.gueltigBis)
+        if (ab != null && bis != null && bis < ab) return "Das Ablaufdatum liegt vor dem Datum"
+        val stunden = n.stunden
+        if (stunden != null && (stunden <= 0 || stunden > 1000)) return "Bitte bei den Stunden eine Zahl zwischen 0 und 1000 eintragen"
+        val neu = n.copy(titel = titel, notiz = n.notiz.trim(), geaendert = jetztMillis())
+        aendern { d ->
+            val da = d.nachweise.any { it.id == neu.id }
+            d.copy(nachweise = if (da) d.nachweise.map { if (it.id == neu.id) neu else it } else d.nachweise + neu)
+        }
+        meldung("„$titel“ gespeichert")
+        return null
+    }
+
+    fun nachweisLoeschen(id: String) {
+        val n = _daten.value.nachweise.firstOrNull { it.id == id } ?: return
+        aendern { d -> d.copy(nachweise = d.nachweise.filterNot { it.id == id }) }
+        meldung("„${n.titel}“ gelöscht", "Rückgängig") {
+            aendern { d -> if (d.nachweise.any { it.id == n.id }) d else d.copy(nachweise = d.nachweise + n.copy(geaendert = jetztMillis())) }
+        }
+    }
+
+    private fun fristenPlanen() = plattform.fristenPlanen(fristErinnerungen(_daten.value.nachweise, jetztLokal()))
 
     // ------------------------------------------------------------ Vorlagen
 
@@ -1692,6 +1845,11 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
                 val liste = if (vorhanden) d.dienste.map { if (it.id == sauber.id) sauber else it } else d.dienste + sauber.copy(erstellt = jetztMs)
                 d.copy(dienste = liste.sortedBy { it.beginn })
             }
+        }
+        val listen = if (!vorhanden && sauber.laeuft) offeneDienstListen(_daten.value) else emptyList()
+        if (listen.isNotEmpty()) {
+            meldung("Dienst läuft – ${listen.first().name} steht an", "Öffnen") { extraSeiteOeffnen(ExtraSeite.CHECKLISTEN) }
+            return null
         }
         meldung(
             when {
@@ -2466,6 +2624,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             }
             editorGewuenscht = false
             geladen = true
+            fristenPlanen()
             cloud.laden()
             schnellaktionWartet?.let {
                 schnellaktionWartet = null
@@ -2514,6 +2673,9 @@ private val GELOESCHTE_EINSTELLUNGEN = listOf(
 const val SCHNELL_START = "start"
 const val SCHNELL_DIENST = "dienst"
 const val SCHNELL_BEARBEITEN = "bearbeiten:"
+
+/** Aus einer Erinnerung: „Fortbildungen & Fristen“ öffnen. */
+const val SCHNELL_FRISTEN = "fristen"
 
 /** So lange nach einer Änderung wird mit der automatischen Sicherung gewartet. */
 private const val SICHERUNG_WARTEN_MS = 3_000L

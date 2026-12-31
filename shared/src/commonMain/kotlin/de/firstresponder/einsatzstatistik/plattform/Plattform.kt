@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.plattform
 
+import de.firstresponder.einsatzstatistik.logik.FristErinnerung
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
 import okio.FileSystem
@@ -167,6 +168,9 @@ interface Plattform {
 
     fun erinnerungEntfernen(einsatzId: String) {}
 
+    /** Plant die Erinnerungen an ablaufende Nachweise; ersetzt alle bisher geplanten. */
+    fun fristenPlanen(erinnerungen: List<FristErinnerung>) {}
+
     /** Eine der [Schalter]-Einstellungen hat sich geändert (z. B. Knöpfe der Benachrichtigung anpassen). */
     fun einstellungenGeaendert() {}
 }
@@ -186,6 +190,9 @@ data class KalenderInfo(val id: String, val name: String, val konto: String = ""
 object Schalter {
     const val BESATZUNG_MERKEN = "besatzung_merken"
     const val ERINNERUNG = "erinnerung_luecken"
+
+    /** Bis zu welchem Zeitpunkt schon an Fristen erinnert wurde (Millisekunden, nur Android). */
+    const val FRISTEN_BIS = "fristen_erinnert_bis"
     const val SPERRE = "sperre_an"
     const val SPERRE_MINUTEN = "sperre_minuten"
     const val GPS = "gps_an"
@@ -209,7 +216,7 @@ object Schalter {
 
     /** Was „Konto und alle Daten löschen“ zurücksetzt. */
     val ALLE = listOf(
-        BESATZUNG_MERKEN, ERINNERUNG, SPERRE, SPERRE_MINUTEN, GPS, ALARM, ALARM_APPS, ALARM_WOERTER,
+        BESATZUNG_MERKEN, ERINNERUNG, FRISTEN_BIS, SPERRE, SPERRE_MINUTEN, GPS, ALARM, ALARM_APPS, ALARM_WOERTER,
         ALARM_KANDIDATEN, ALARM_ZULETZT, SICHERUNG, SICHERUNG_ZIEL, SICHERUNG_ZIEL_NAME, SICHERUNG_ZULETZT,
         SICHERUNG_FEHLER, KALENDER, KALENDER_ID, KALENDER_NAME, KALENDER_EINTRAEGE, BACKUP_SCHLUESSEL,
     )

@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import de.firstresponder.einsatzstatistik.logik.sprachBeispiel
 import de.firstresponder.einsatzstatistik.ExtraSeite
 import androidx.compose.animation.AnimatedContent
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
@@ -265,6 +266,8 @@ private fun HauptBereich(
                         },
                         rueckblick = { rueckblickJahr = it },
                         ziele = { zieleOffen = true },
+                        sprache = vm::spracheOeffnen,
+                        seite = vm::extraSeiteOeffnen,
                     ),
                     laeuftEinsatz = entwurf != null && !vm.editorSichtbar,
                     einsatzBeendet = entwurf != null && entwurf.ende.isNotBlank(),
@@ -333,7 +336,7 @@ private fun HauptBereich(
         ) {
             Jahresrueckblick(daten, letztesRueckblickJahr[0], vm.konto?.name, onZurueck = { rueckblickJahr = null })
         }
-        // Erfolge und Statistik als Bild.
+        // Erfolge, Statistik als Bild, Checklisten, Auffüllen, Fristen.
         AnimatedVisibility(
             visible = extraZeigen,
             enter = seiteRein(),
@@ -343,6 +346,9 @@ private fun HauptBereich(
             when (vm.extraSeite ?: letzteExtraSeite[0]) {
                 ExtraSeite.ERFOLGE -> ErfolgeSeite(daten, vm.konto?.name, onZurueck = vm::extraSeiteSchliessen)
                 ExtraSeite.BILD -> BildTeilenSeite(vm, daten, snackbar, onZurueck = vm::extraSeiteSchliessen)
+                ExtraSeite.CHECKLISTEN -> ChecklistenSeite(vm, daten, snackbar, onZurueck = vm::extraSeiteSchliessen)
+                ExtraSeite.MATERIAL -> MaterialSeite(vm, daten, snackbar, onZurueck = vm::extraSeiteSchliessen)
+                ExtraSeite.FRISTEN -> FristenSeite(vm, daten, snackbar, onZurueck = vm::extraSeiteSchliessen)
                 null -> Unit
             }
         }
@@ -452,6 +458,15 @@ private fun HauptBereich(
         )
     }
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
+    if (vm.spracheOffen) {
+        SpracheDialog(
+            einsatzOffen = vm.entwurf != null,
+            beispiel = remember(daten) { sprachBeispiel(daten) },
+            erkennen = vm::spracheErkennen,
+            onUebernehmen = vm::spracheUebernehmen,
+            onAbbrechen = vm::spracheSchliessen,
+        )
+    }
     vm.alarmTextDialog?.let { text ->
         key(text) {
             AlarmTextDialog(

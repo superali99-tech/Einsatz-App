@@ -298,7 +298,8 @@ private fun CloudErklaerung(onDatenschutz: () -> Unit) {
         ErklaerZeile(
             Icons.Filled.Sync,
             "Automatischer Abgleich",
-            "Einsätze, Papierkorb, Dienste, Vorlagen, Ziele, Besatzung, Stichwörter und Auswahllisten werden mit dem " +
+            "Einsätze, Papierkorb, Dienste, Vorlagen, Checklisten, Nachweise, Ziele, Besatzung, Stichwörter und " +
+                "Auswahllisten werden mit dem " +
                 "Server aus deinem Verbindungslink abgeglichen – auf all deinen Geräten gleich.",
         )
         ErklaerZeile(
@@ -397,7 +398,8 @@ private fun VerbindenKarte(c: CloudSteuerung, onEinfuegen: () -> String?) {
             }
         }
         Text(
-            "Beim Verbinden werden die Einsätze, Dienste, Vorlagen, Ziele und Stammdaten dieses Handys auf den Server " +
+            "Beim Verbinden werden die Einsätze, Dienste, Vorlagen, Checklisten, Nachweise, Ziele und Stammdaten " +
+                "dieses Handys auf den Server " +
                 "übertragen und mit dem zusammengeführt, was dort schon liegt.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -36,6 +36,7 @@ object IosBenachrichtigung {
     /** Erinnerungen an fehlende Angaben: Kennung „erinnerung-<Einsatz-ID>“. */
     const val ERINNERUNG = "erinnerung-"
     const val ERINNERUNG_EINSATZ = "einsatz"
+    const val FRIST = "frist-"
     private val sperre = Sperre()
     private var zuletzt: EinsatzMeldung? = null
 
@@ -133,6 +134,10 @@ object IosBenachrichtigung {
                     if (kennung == UNNotificationDefaultActionIdentifier) {
                         IosApp.vm.schnellaktion(SCHNELL_BEARBEITEN + anfrage.removePrefix(ERINNERUNG))
                     }
+                    withCompletionHandler()
+                }
+                anfrage.startsWith(FRIST) -> {
+                    if (kennung == UNNotificationDefaultActionIdentifier) IosApp.vm.schnellaktion(SCHNELL_FRISTEN)
                     withCompletionHandler()
                 }
                 aktion != null -> aktionAusfuehren(aktion, withCompletionHandler)

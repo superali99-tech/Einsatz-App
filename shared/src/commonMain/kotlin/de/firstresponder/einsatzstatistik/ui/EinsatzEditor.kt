@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -562,6 +563,11 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                     trailing = leerenKnopf(e.krankenhaus) { mit { it.copy(krankenhaus = "") } },
                     onClick = { listenAuswahl(ListenTyp.KLINIKEN, "Krankenhaus", e.krankenhaus) { x, w -> x.copy(krankenhaus = w) } },
                 )
+            }
+
+            // ------------------------------------------------------------ Material
+            AbschnittKarte("Material", icon = Icons.Filled.Inventory2, untertitel = "Verbrauchtes – daraus wird die Liste zum Auffüllen") {
+                MaterialFelder(e.material, daten.einsaetze) { m -> mit { it.copy(material = m) } }
             }
 
             // ------------------------------------------------------------ Notiz

@@ -10,7 +10,7 @@ import kotlinx.serialization.json.putJsonArray
 
 /**
  * Einsätze an die Besatzung schicken: Wer mitgefahren ist, übernimmt sie mit einem Tipp und muss
- * nichts abtippen. Adresse und Notiz bleiben auf dem eigenen Handy.
+ * nichts abtippen. Adresse, Notiz und Material bleiben auf dem eigenen Handy.
  */
 data class EinsatzPaket(
     val von: String,
@@ -24,7 +24,7 @@ data class EinsatzPaket(
         const val VERSION = 1
 
         /** Was nie mitgeschickt wird. */
-        private val PRIVAT = setOf("id", "adresse", "notiz", "erstellt", "geaendert")
+        private val PRIVAT = setOf("id", "adresse", "notiz", "material", "erstellt", "geaendert")
 
         fun dateiname(einsaetze: List<Einsatz>): String {
             val einzeln = einsaetze.singleOrNull()?.nummer?.trim()?.replace(Regex("[^A-Za-z0-9_-]"), "")
@@ -62,7 +62,7 @@ data class EinsatzPaket(
             require(o.text("format") == KENNUNG) { "Keine Einsatz-Datei" }
             require(o.zahlInt("version", 1) <= VERSION) { "Die Datei stammt aus einer neueren App-Version – bitte erst die App aktualisieren." }
             val einsaetze = o.liste("einsaetze").objekte().map { j ->
-                JsonFormat.einsatzAus(j).copy(id = neueId(), adresse = "", notiz = "", erstellt = jetzt, geaendert = jetzt)
+                JsonFormat.einsatzAus(j).copy(id = neueId(), adresse = "", notiz = "", material = emptyList(), erstellt = jetzt, geaendert = jetzt)
             }
             val besatzung = o.liste("besatzung").objekte()
                 .map { Person(it.text("name").trim(), it.text("qualifikation").trim()) }

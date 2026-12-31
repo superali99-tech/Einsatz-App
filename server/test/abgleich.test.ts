@@ -152,6 +152,29 @@ describe("Abgleich", () => {
     expect(z?.daten).toEqual({ stundenMonat: 40, einsaetzeMonat: 0, stundenJahr: 8784, einsaetzeJahr: 0 });
   });
 
+  it("Material, Checklisten und Nachweise: gleicht sie ab und lässt sie löschen", async () => {
+    const { token } = await neuesKonto();
+    const material = [{ name: "Pflaster", menge: 2, aufgefuellt: true }, { name: "AED-Pads", menge: 1 }, { name: " ", menge: 1 }, { name: "Falsch", menge: -1 }];
+    const liste = { id: "falsch", name: " Fahrzeugcheck ", punkte: [{ text: "Tank", erledigt: true }, { text: " " }], beiDienstbeginn: true, verlauf: [10, 20, "x", -1], erstellt: 1, geaendert: 2 };
+    const r = await abgleich(token, 0, [
+      { schluessel: "einsatz:e1", daten: { ...einsatz("e1"), material }, geaendert: 1000, geloescht: 0, basis: 0 },
+      { schluessel: "checkliste:l1", daten: liste, geaendert: 1000, geloescht: 0, basis: 0 },
+      { schluessel: "nachweis:n1", daten: { titel: "Kurs", stunden: -4, gueltigBis: "2027-06-01", erinnerungTage: 9999, erstellt: 1, geaendert: 2 }, geaendert: 1000, geloescht: 0, basis: 0 },
+      { schluessel: "nachweis:n2", daten: { titel: " " }, geaendert: 1000, geloescht: 0, basis: 0 },
+    ]);
+    expect(r.abgelehnt.map((x) => x.schluessel)).toEqual(["nachweis:n2"]);
+    const daten = (await abgleich(token, 0)).datensaetze;
+    const hole = (s: string) => daten.find((d) => d.schluessel === s)?.daten;
+    expect(hole("einsatz:e1")).toMatchObject({ material: [{ name: "Pflaster", menge: 2, aufgefuellt: true }, { name: "AED-Pads", menge: 1 }] });
+    expect(hole("checkliste:l1")).toEqual({ id: "l1", name: "Fahrzeugcheck", punkte: [{ text: "Tank", erledigt: true }], beiDienstbeginn: true, verlauf: [20, 10], erstellt: 1, geaendert: 2 });
+    expect(hole("nachweis:n1")).toEqual({ id: "n1", titel: "Kurs", datum: "", gueltigBis: "2027-06-01", erinnerungTage: 365, erstellt: 1, geaendert: 2 });
+    const weg = await abgleich(token, 3, [
+      { schluessel: "checkliste:l1", daten: null, geaendert: 5000, geloescht: 5000, basis: 2 },
+      { schluessel: "nachweis:n1", daten: null, geaendert: 5000, geloescht: 5000, basis: 3 },
+    ]);
+    expect(weg.abgelehnt).toEqual([]);
+  });
+
   it("Löschen: Papierkorb und Grabsteine", async () => {
     const { token } = await neuesKonto();
     await abgleich(token, 0, [

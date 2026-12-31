@@ -1,5 +1,20 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.ui.NachweisDialog
+import de.firstresponder.einsatzstatistik.ui.ChecklisteDialog
+import de.firstresponder.einsatzstatistik.logik.sprachBeispiel
+import de.firstresponder.einsatzstatistik.ui.ChecklistenSeite
+import de.firstresponder.einsatzstatistik.ui.MaterialSeite
+import de.firstresponder.einsatzstatistik.ui.FristenSeite
+import de.firstresponder.einsatzstatistik.ui.SpracheDialog
+import de.firstresponder.einsatzstatistik.ui.MaterialFelder
+import de.firstresponder.einsatzstatistik.ui.AbschnittKarte
+import de.firstresponder.einsatzstatistik.logik.CHECKLISTEN_VORSCHLAEGE
+import de.firstresponder.einsatzstatistik.logik.alsListe
+import de.firstresponder.einsatzstatistik.logik.alsMillis
+import de.firstresponder.einsatzstatistik.logik.spracheErkennen
+import de.firstresponder.einsatzstatistik.data.Verbrauch
+import de.firstresponder.einsatzstatistik.data.Nachweis
 import de.firstresponder.einsatzstatistik.ui.bildAufzeichnen
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -537,6 +552,69 @@ class BildschirmTest {
         paparazzi.snapshot("v110_statistik") {
             Rahmen { Geruest(Bereich.STATISTIK) { StatistikScreen(d, onBericht = {}, onDienste = {}, onFilter = {}, onRueckblick = {}, onErfolge = {}, onBild = {}, onZiele = {}, onTag = {}) } }
         }
+    }
+
+    // ------------------------------------------------------------------ Neu in 1.11.0
+
+    @Test
+    fun spracheChecklistenMaterialFristen() {
+        val jetzt = LocalDateTime(2026, 12, 9, 19, 30)
+        val heute = jetzt.date
+        val check = CHECKLISTEN_VORSCHLAEGE.first().alsListe().let { l ->
+            l.copy(id = "l1", punkte = l.punkte.mapIndexed { i, p -> p.copy(erledigt = i < 3) }, verlauf = listOf(LocalDateTime(2026, 12, 5, 18, 10).alsMillis()))
+        }
+        val d = daten.copy(
+            einsaetze = daten.einsaetze.mapIndexed { i, e ->
+                when (i) {
+                    0 -> e.copy(material = listOf(Verbrauch("Handschuhe (Paar)", 4), Verbrauch("Kompressen", 2)))
+                    1 -> e.copy(material = listOf(Verbrauch("Handschuhe (Paar)", 2), Verbrauch("AED-Pads", 1), Verbrauch("Rettungsdecke", 1, aufgefuellt = true)))
+                    else -> e
+                }
+            },
+            dienste = listOf(Dienst(beginn = "2026-12-09T18:00", fahrzeug = "RTW 1")),
+            checklisten = listOf(check, CHECKLISTEN_VORSCHLAEGE[2].alsListe().copy(id = "l2")),
+            nachweise = listOf(
+                Nachweis(id = "1", titel = "Führerschein-Kontrolle", datum = "2026-06-20", gueltigBis = "2026-12-20"),
+                Nachweis(id = "2", titel = "Betriebsärztliche Untersuchung", datum = "2023-12-01", gueltigBis = "2026-12-01"),
+                Nachweis(id = "3", titel = "Rettungsdienst-Fortbildung", datum = "2026-10-10", stunden = 30.0, gueltigBis = "2027-10-10", notiz = "Schwerpunkt Kindernotfälle"),
+                Nachweis(id = "4", titel = "Reanimationstraining", datum = "2026-11-14", stunden = 2.5),
+            ),
+        )
+        val leer = d.copy(checklisten = emptyList(), nachweise = emptyList(), einsaetze = emptyList(), dienste = emptyList())
+        val vm = vm()
+        val s = SnackbarHostState()
+        val listen: @Composable () -> Unit = { ChecklistenSeite(vm, d, s, {}) }
+        paparazzi.snapshot("v111_listen") { Rahmen(inhalt = listen) }
+        paparazzi.snapshot("v111_listen_hell") { Rahmen(dunkel = false, inhalt = listen) }
+        paparazzi.snapshot("v111_listen_leer") { Rahmen { ChecklistenSeite(vm, leer, s, {}) } }
+        val material: @Composable () -> Unit = { MaterialSeite(vm, d, s, {}) }
+        paparazzi.snapshot("v111_material") { Rahmen(inhalt = material) }
+        paparazzi.snapshot("v111_material_hell") { Rahmen(dunkel = false, inhalt = material) }
+        paparazzi.snapshot("v111_material_leer") { Rahmen { MaterialSeite(vm, leer, s, {}) } }
+        val fristen: @Composable () -> Unit = { FristenSeite(vm, d, s, {}, heute) }
+        paparazzi.snapshot("v111_fristen") { Rahmen(inhalt = fristen) }
+        paparazzi.snapshot("v111_fristen_hell") { Rahmen(dunkel = false, inhalt = fristen) }
+        paparazzi.snapshot("v111_fristen_nacht") { Rahmen(nacht = true, inhalt = fristen) }
+        paparazzi.snapshot("v111_fristen_leer") { Rahmen { FristenSeite(vm, leer, s, {}, heute) } }
+        paparazzi.snapshot("v111_felder") {
+            Rahmen {
+                Column(Modifier.padding(16.dp)) {
+                    AbschnittKarte("Material", untertitel = "Verbrauchtes – daraus wird die Liste zum Auffüllen") {
+                        MaterialFelder(d.einsaetze[1].material, d.einsaetze) {}
+                    }
+                }
+            }
+        }
+        val gesagt = sprachBeispiel(d) + ", Transport ins Krankenhaus, übergeben an NEF"
+        paparazzi.snapshot("v111_sprache") { Rahmen { SpracheDialog(false, sprachBeispiel(d), { spracheErkennen(it, d, heute) }, {}, {}, gesagt) } }
+        paparazzi.snapshot("v111_sprache_leer") { Rahmen(dunkel = false) { SpracheDialog(false, sprachBeispiel(d), { spracheErkennen(it, d, heute) }, {}, {}) } }
+        paparazzi.snapshot("v111_nachweis_neu") { Rahmen { NachweisDialog(Nachweis(id = "x", titel = "", datum = "2026-12-09"), true, heute, { null }, {}, {}) } }
+        paparazzi.snapshot("v111_nachweis") { Rahmen(dunkel = false) { NachweisDialog(d.nachweise[0], false, heute, { null }, {}, {}) } }
+        paparazzi.snapshot("v111_liste_dialog") { Rahmen { ChecklisteDialog(check, false, { null }, {}, {}) } }
+        paparazzi.snapshot("v111_start") { Rahmen { Start(d, jetzt) } }
+        paparazzi.snapshot("v111_start_hell") { Rahmen(dunkel = false) { Start(d, jetzt) } }
+        paparazzi.snapshot("v111_start_gross") { Rahmen(gross = true) { Start(d, jetzt) } }
+        paparazzi.snapshot("v111_start_leer") { Rahmen { Start(leer, jetzt) } }
     }
 
     // ------------------------------------------------------------------ Neu in 1.6.0

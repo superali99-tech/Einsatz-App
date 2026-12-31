@@ -2,6 +2,10 @@
 
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.logik.FristErinnerung
+import de.firstresponder.einsatzstatistik.logik.monatNummer
+import platform.UserNotifications.UNCalendarNotificationTrigger
+import platform.Foundation.NSDateComponents
 import de.firstresponder.einsatzstatistik.data.Entwurf
 import de.firstresponder.einsatzstatistik.plattform.DATEISYSTEM
 import de.firstresponder.einsatzstatistik.plattform.Einstellungen
@@ -191,6 +195,29 @@ class IosPlattform : Plattform {
         val k = listOf(IosBenachrichtigung.ERINNERUNG + einsatzId)
         z.removePendingNotificationRequestsWithIdentifiers(k)
         z.removeDeliveredNotificationsWithIdentifiers(k)
+    }
+
+    override fun fristenPlanen(erinnerungen: List<FristErinnerung>) {
+        val zentrale = UNUserNotificationCenter.currentNotificationCenter()
+        zentrale.getPendingNotificationRequestsWithCompletionHandler { alle ->
+            val alte = alle.orEmpty().mapNotNull { (it as? UNNotificationRequest)?.identifier }.filter { it.startsWith(IosBenachrichtigung.FRIST) }
+            if (alte.isNotEmpty()) zentrale.removePendingNotificationRequestsWithIdentifiers(alte)
+            erinnerungen.forEach { f ->
+                val inhalt = UNMutableNotificationContent()
+                inhalt.setTitle(f.titel)
+                inhalt.setBody(f.text)
+                inhalt.setSound(UNNotificationSound.defaultSound)
+                val wann = NSDateComponents()
+                wann.setYear(f.am.year.toLong())
+                wann.setMonth(f.am.date.monatNummer.toLong())
+                wann.setDay(f.am.day.toLong())
+                wann.setHour(f.am.hour.toLong())
+                wann.setMinute(f.am.minute.toLong())
+                val ausloeser = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(wann, repeats = false)
+                val anfrage = UNNotificationRequest.requestWithIdentifier(IosBenachrichtigung.FRIST + f.id, content = inhalt, trigger = ausloeser)
+                zentrale.addNotificationRequest(anfrage, withCompletionHandler = null)
+            }
+        }
     }
 
     override suspend fun httpGet(url: String, kopfzeilen: Map<String, String>): HttpAntwort =

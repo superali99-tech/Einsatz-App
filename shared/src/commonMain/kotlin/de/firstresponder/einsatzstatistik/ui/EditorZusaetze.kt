@@ -47,7 +47,7 @@ internal fun NotizFeld(wert: String, onAendern: (String) -> Unit) {
         value = wert,
         onValueChange = { onAendern(it.take(NOTIZ_MAX)) },
         label = { Text("Notiz (optional)") },
-        placeholder = { Text("z. B. Besonderheiten, Material, Übergabe") },
+        placeholder = { Text("z. B. Besonderheiten, Übergabe") },
         supportingText = {
             Row {
                 Text("Keine Patientennamen oder Geburtsdaten.", modifier = Modifier.weight(1f))

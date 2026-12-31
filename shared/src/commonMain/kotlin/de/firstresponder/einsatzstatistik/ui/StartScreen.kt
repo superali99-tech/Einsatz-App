@@ -1,5 +1,17 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.ButtonDefaults
+import de.firstresponder.einsatzstatistik.ExtraSeite
+import kotlinx.datetime.LocalDate
+import de.firstresponder.einsatzstatistik.logik.auffuellListe
+import de.firstresponder.einsatzstatistik.logik.faellige
+import de.firstresponder.einsatzstatistik.logik.fristText
+import de.firstresponder.einsatzstatistik.logik.offeneDienstListen
+import de.firstresponder.einsatzstatistik.logik.stundenImJahr
 import de.firstresponder.einsatzstatistik.logik.zielStaende
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,6 +90,8 @@ class StartAktionen(
     val unvollstaendige: () -> Unit = {},
     val rueckblick: (Int) -> Unit = {},
     val ziele: () -> Unit = {},
+    val sprache: () -> Unit = {},
+    val seite: (ExtraSeite) -> Unit = {},
 )
 
 /** Startseite: Begrüßung, großer Knopf „Neuer Einsatz“ und Kacheln mit den wichtigsten Zahlen. */
@@ -151,11 +165,26 @@ fun StartScreen(
                         Icons.Filled.WorkHistory,
                         if (daten.laufenderDienst == null) "Dienst beginnen" else "Dienste",
                         neben.weight(1f).fillMaxHeight(),
-                        aktionen.dienste,
+                        onClick = aktionen.dienste,
                     )
-                    NebenKnopf(Icons.Filled.ContentPaste, "Alarmtext", neben.weight(1f).fillMaxHeight(), aktionen.alarmText)
+                    NebenKnopf(Icons.Filled.ContentPaste, "Alarmtext", neben.weight(1f).fillMaxHeight(), onClick = aktionen.alarmText)
+                }
+                val offeneListen = remember(daten.checklisten, daten.dienste) { offeneDienstListen(daten) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                    NebenKnopf(Icons.Filled.Mic, "Per Sprache", neben.weight(1f).fillMaxHeight(), onClick = aktionen.sprache)
+                    NebenKnopf(
+                        Icons.Filled.Checklist,
+                        when (offeneListen.size) {
+                            0 -> "Checklisten"
+                            1 -> "Offen: ${offeneListen.first().name}"
+                            else -> "${offeneListen.size} Listen offen"
+                        },
+                        neben.weight(1f).fillMaxHeight(),
+                        hervorheben = offeneListen.isNotEmpty(),
+                    ) { aktionen.seite(ExtraSeite.CHECKLISTEN) }
                 }
                 Kacheln(zahlen, monat, heute.year, aktionen)
+                DienstKacheln(daten, heute, aktionen)
                 val staende = remember(daten.ziele, daten.einsaetze, daten.dienste, jetzt) { zielStaende(daten, jetzt) }
                 if (staende.isNotEmpty()) ZieleKarte(staende, aktionen.ziele)
                 zahlen.letzter?.let { e ->
@@ -207,8 +236,18 @@ private fun HauptKnopf(laeuft: Boolean, beendet: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun NebenKnopf(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, shape = RoundedCornerShape(18.dp), modifier = modifier) {
+private fun NebenKnopf(icon: ImageVector, text: String, modifier: Modifier, hervorheben: Boolean = false, onClick: () -> Unit) {
+    val farben = MaterialTheme.colorScheme
+    FilledTonalButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = if (hervorheben) {
+            ButtonDefaults.filledTonalButtonColors(containerColor = farben.tertiaryContainer, contentColor = farben.onTertiaryContainer)
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        },
+        modifier = modifier,
+    ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, textAlign = TextAlign.Center)
@@ -251,6 +290,35 @@ private fun Kacheln(z: StartZahlen, monat: String, jahr: Int, aktionen: StartAkt
                 )
             } else {
                 Kachel(Icons.Filled.TaskAlt, "0", "Unvollständig", "Alles eingetragen", m, onClick = aktionen.statistik)
+            }
+        },
+    )
+}
+
+/** „Auffüllen“ und „Fristen“ – hervorgehoben, sobald etwas zu tun ist. */
+@Composable
+private fun DienstKacheln(daten: AppDaten, heute: LocalDate, aktionen: StartAktionen) {
+    val fehlt = remember(daten.einsaetze) { auffuellListe(daten.einsaetze) }
+    val faellig = remember(daten.nachweise, heute) { daten.nachweise.faellige(heute) }
+    KachelZeile(
+        { m ->
+            Kachel(
+                Icons.Filled.Inventory2, zahlDeutsch(fehlt.size), if (fehlt.isEmpty()) "Aufzufüllen" else "Auffüllen",
+                if (fehlt.isEmpty()) "Alles vollständig" else fehlt.take(2).joinToString(", ") { it.name } + if (fehlt.size > 2) " …" else "",
+                m, hervorheben = fehlt.isNotEmpty(),
+            ) { aktionen.seite(ExtraSeite.MATERIAL) }
+        },
+        { m ->
+            if (faellig.isNotEmpty()) {
+                Kachel(
+                    Icons.Filled.School, zahlDeutsch(faellig.size), if (faellig.size == 1) "Frist beachten" else "Fristen beachten",
+                    "${faellig.first().titel}: ${fristText(faellig.first(), heute)}", m, hervorheben = true,
+                ) { aktionen.seite(ExtraSeite.FRISTEN) }
+            } else {
+                Kachel(
+                    Icons.Filled.School, "${zahlDeutsch(daten.nachweise.stundenImJahr(heute.year), 1)} h", "Fortbildung ${heute.year}",
+                    "Fortbildungen & Fristen", m,
+                ) { aktionen.seite(ExtraSeite.FRISTEN) }
             }
         },
     )

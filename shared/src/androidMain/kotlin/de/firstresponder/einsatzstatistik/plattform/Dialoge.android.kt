@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.plattform
 
+import android.speech.RecognizerIntent
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
@@ -407,6 +408,32 @@ private fun dateiName(ctx: Context, uri: Uri): String? = runCatching {
         if (c.moveToFirst()) c.getString(0) else null
     }
 }.getOrNull()
+
+/**
+ * Öffnet den Sprach-Dialog des Handys (meist von Google). Das Mikrofon benutzt dieser Dialog – die App
+ * selbst braucht und hat keine Erlaubnis dafür und bekommt nur den erkannten Text.
+ */
+@Composable
+actual fun rememberSpracheingabe(hinweis: String, text: (String) -> Unit): (() -> Unit)? {
+    val ctx = LocalContext.current
+    val aktuell by rememberUpdatedState(text)
+    val frage = remember(hinweis) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, hinweis)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    }
+    val vorhanden = remember(frage) { runCatching { frage.resolveActivity(ctx.packageManager) != null }.getOrDefault(false) }
+    if (!vorhanden) return null
+    val starter = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { ergebnis ->
+        if (ergebnis.resultCode == Activity.RESULT_OK) {
+            ergebnis.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+                ?.takeIf { it.isNotEmpty() }?.let { aktuell(it) }
+        }
+    }
+    return remember(starter, frage) { { runCatching { starter.launch(frage) } } }
+}
 
 @Composable
 actual fun BildschirmWachHalten() {

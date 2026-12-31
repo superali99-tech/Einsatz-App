@@ -20,10 +20,16 @@
     <!-- App-Sperre mit Fingerabdruck oder Gesicht -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Erinnerung an ablaufende Nachweise auch nach einem Neustart des Handys -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
-    <!-- Namen der Apps für die Auswahl „Alarm-App koppeln“ -->
+    <!-- Namen der Apps für die Auswahl „Alarm-App koppeln“; Spracheingabe des Handys („Einsatz per Sprache“) -->
     <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -116,6 +122,16 @@
         <receiver
             android:name=".handy.ErinnerungEmpfaenger"
             android:exported="false" />
+
+        <!-- Erinnerung an ablaufende Nachweise; nach Neustart oder Update neu planen -->
+        <receiver
+            android:name=".handy.FristenEmpfaenger"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Nach einem automatischen Update: kurzer Hinweis „Einsatz-App aktualisiert“ -->
         <receiver

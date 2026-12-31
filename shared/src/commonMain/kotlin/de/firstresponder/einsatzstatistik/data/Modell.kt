@@ -37,6 +37,8 @@ data class Einsatz(
     val stichwort: String = "",
     /** Freie Notiz zu Besonderheiten – ausdrücklich ohne Patientennamen. */
     val notiz: String = "",
+    /** Verbrauchtes Material – daraus entsteht die Liste zum Auffüllen. */
+    val material: List<Verbrauch> = emptyList(),
     val erstellt: Long = jetztMillis(),
     val geaendert: Long = jetztMillis(),
 ) {
@@ -47,6 +49,14 @@ data class Einsatz(
         1 -> copy(person2 = name)
         2 -> copy(person3 = name)
         else -> copy(person4 = name)
+    }
+}
+
+/** Bei einem Einsatz verbrauchtes Material. [aufgefuellt]: im Fahrzeug oder Rucksack schon ersetzt. */
+data class Verbrauch(val name: String, val menge: Int = 1, val aufgefuellt: Boolean = false) {
+    companion object {
+        const val HOECHSTENS = 999
+        const val MAX_NAME = 100
     }
 }
 
@@ -188,6 +198,50 @@ data class Ziele(
     }
 }
 
+/** Ein Punkt einer Checkliste; [erledigt] gilt für den laufenden Durchgang. */
+data class CheckPunkt(val text: String, val erledigt: Boolean = false)
+
+/**
+ * Eine Checkliste zum Abhaken, z. B. „Fahrzeugcheck“. [verlauf]: wann sie zuletzt abgeschlossen wurde
+ * (neueste zuerst). [beiDienstbeginn]: Die App erinnert während eines Dienstes daran.
+ */
+data class Checkliste(
+    val id: String = neueId(),
+    val name: String,
+    val punkte: List<CheckPunkt> = emptyList(),
+    val beiDienstbeginn: Boolean = false,
+    val verlauf: List<Long> = emptyList(),
+    val erstellt: Long = jetztMillis(),
+    val geaendert: Long = jetztMillis(),
+) {
+    companion object {
+        /** So viele Durchgänge merkt sich eine Liste. */
+        const val MAX_VERLAUF = 50
+    }
+}
+
+/**
+ * Fortbildung oder Nachweis (z. B. Führerschein-Kontrolle, G25, Rettungsdienst-Fortbildung).
+ * [datum] und [gueltigBis] im Format yyyy-MM-dd oder leer; [stunden] zählen als Fortbildungsstunden.
+ */
+data class Nachweis(
+    val id: String = neueId(),
+    val titel: String,
+    val datum: String = "",
+    val stunden: Double? = null,
+    val gueltigBis: String = "",
+    /** So viele Tage vor dem Ablauf erinnert die App (0 = nur am letzten Tag, -1 = gar nicht). */
+    val erinnerungTage: Int = 30,
+    val notiz: String = "",
+    val erstellt: Long = jetztMillis(),
+    val geaendert: Long = jetztMillis(),
+) {
+    companion object {
+        const val OHNE_ERINNERUNG = -1
+        const val MAX_ERINNERUNG = 365
+    }
+}
+
 /** Gesamter Datenbestand der App. */
 data class AppDaten(
     val einsaetze: List<Einsatz> = emptyList(),
@@ -198,6 +252,8 @@ data class AppDaten(
     val dienste: List<Dienst> = emptyList(),
     val vorlagen: List<Vorlage> = emptyList(),
     val ziele: Ziele = Ziele(),
+    val checklisten: List<Checkliste> = emptyList(),
+    val nachweise: List<Nachweis> = emptyList(),
     /** Nur in der App-Datei, nicht in Backups. */
     val papierkorb: List<Geloescht> = emptyList(),
 ) {

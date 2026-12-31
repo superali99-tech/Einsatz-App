@@ -5,6 +5,21 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.11.0",
+        listOf(
+            "Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm " +
+                "14 Uhr 20“ sagen. Die App zeigt, was sie verstanden hat, und füllt das Formular aus. Fahrzeuge, " +
+                "Orte, Stichwörter und Namen erkennt sie aus deinen Stammdaten.",
+            "Checklisten zum Abhaken: Fahrzeugcheck, Nach dem Einsatz und Desinfektion als Vorschlag, dazu eigene " +
+                "Listen. Auf Wunsch erinnert die Startseite bei Dienstbeginn daran.",
+            "Material: beim Einsatz antippen, was du verbraucht hast. Daraus entsteht die Liste „Auffüllen“ – zum " +
+                "Abhaken oder Verschicken.",
+            "Fortbildungen & Fristen: Stunden sammeln und Nachweise mit Ablaufdatum eintragen, zum Beispiel die " +
+                "Führerschein-Kontrolle. Die App erinnert dich rechtzeitig vorher.",
+            "Die Datenschutzerklärung beschreibt die neuen Angaben und die Spracheingabe.",
+        ),
+    ),
+    Neuigkeit(
         "1.10.0",
         listOf(
             "Erfolge: Abzeichen in Bronze, Silber und Gold – für Einsätze, Nachteinsätze, Wochenenden, Festtage, " +

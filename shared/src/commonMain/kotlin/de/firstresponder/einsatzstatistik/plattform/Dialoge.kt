@@ -99,6 +99,13 @@ expect fun rememberKalenderErlaubnis(): Erlaubnis
 @Composable
 expect fun rememberSicherungsDateiWaehlen(gewaehlt: (ziel: String, name: String) -> Unit): (() -> Unit)?
 
+/**
+ * Spracheingabe des Handys starten; [text] bekommt das Gesprochene. Null, wenn das Gerät keine eigene
+ * Spracheingabe anbietet (dann geht es über das Mikrofon der Tastatur).
+ */
+@Composable
+expect fun rememberSpracheingabe(hinweis: String, text: (String) -> Unit): (() -> Unit)?
+
 /** Der Bildschirm bleibt an, solange dieses Element angezeigt wird (Einsatz-Cockpit). */
 @Composable
 expect fun BildschirmWachHalten()

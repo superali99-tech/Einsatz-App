@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.handy.Fristen
+import de.firstresponder.einsatzstatistik.SCHNELL_FRISTEN
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -138,6 +140,10 @@ class MainActivity : ComponentActivity() {
         if (einsatz != null) {
             vm.schnellaktion(SCHNELL_BEARBEITEN + einsatz)
             intent.removeExtra(Erinnerung.EXTRA_EINSATZ)
+        }
+        if (intent?.getBooleanExtra(Fristen.EXTRA_FRISTEN, false) == true) {
+            vm.schnellaktion(SCHNELL_FRISTEN)
+            intent.removeExtra(Fristen.EXTRA_FRISTEN)
         }
     }
 

@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.handy.Fristen
+import de.firstresponder.einsatzstatistik.logik.FristErinnerung
 import android.content.Context
 import android.content.pm.PackageManager
 import de.firstresponder.einsatzstatistik.benachrichtigung.EinsatzBenachrichtigung
@@ -93,6 +95,8 @@ class AndroidPlattform(ctx: Context) : Plattform {
         Erinnerung.planen(app, einsatzId, nachMinuten)
 
     override fun erinnerungEntfernen(einsatzId: String) = Erinnerung.entfernen(app, einsatzId)
+
+    override fun fristenPlanen(erinnerungen: List<FristErinnerung>) = Fristen.planen(app, erinnerungen)
 
     override val kannUpdateInstallieren: Boolean = true
 

@@ -26,7 +26,7 @@ object Rechtliches {
     const val STAND = "2026-12-12"
 
     /** Datum der aktuellen Texte (auch kleine Ergänzungen ohne neue Zustimmung). */
-    const val STAND_TEXT = "12. Dezember 2026"
+    const val STAND_TEXT = "31. Dezember 2026"
 
     private const val GITHUB_DATENSCHUTZ =
         "https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement"
@@ -75,13 +75,16 @@ object Rechtliches {
                             "es wird keine SMS und keine E-Mail verschickt.",
                         "• Deine Einsätze: Einsatznummer, Datum und Uhrzeiten, Alarmierung, Einsatzart, " +
                             "Sonderrechte, Geschlecht und Altersgruppe des Patienten, Fahrzeuge, Einsatzort und " +
-                            "Adresse, Kilometer, Besatzung, Transport, Krankenhaus, RTH, Stichwort und deine Notiz.",
+                            "Adresse, Kilometer, Besatzung, Transport, Krankenhaus, RTH, Stichwort, verbrauchtes Material und deine Notiz.",
                         "• Deine Dienste: Beginn und Ende, Fahrzeug, Besatzung und Notiz.",
                         "• Deine Vorlagen: was eine Vorlage ausfüllt, also Alarmierung, Einsatzart, Sonderrechte, " +
                             "Fahrzeuge, Ort, Besatzung, Transport, Krankenhaus, RTH und Stichwort – nie Zeiten, " +
                             "Adresse, Notiz oder Angaben zum Patienten.",
                         "• Deine Stammdaten: Fahrzeuge, Orte, Krankenhäuser, Stichwörter sowie Namen und " +
                             "Qualifikation der Besatzung.",
+                        "• Deine Checklisten: Punkte, Haken und wann du sie zuletzt abgeschlossen hast.",
+                        "• Deine Fortbildungen und Nachweise: Bezeichnung, Datum, Stunden, Ablaufdatum, Erinnerung und " +
+                            "Notiz. Trage hier keine Befunde oder Diagnosen ein – „Untersuchung gültig bis …“ genügt.",
                         "• Deine eigenen Ziele, z. B. Dienststunden im Monat. Abzeichen rechnet die App jedes Mal " +
                             "neu aus und speichert sie nicht.",
                         "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen, die Verbindung zum " +
@@ -185,7 +188,8 @@ object Rechtliches {
                             "und EU-Standardvertragsklauseln.",
                         "• Auf den Server kommen: deine Einsätze mit allen Angaben – auch Geschlecht und Altersgruppe " +
                             "des Patienten, Adresse und Notiz –, der Papierkorb, Dienste, Vorlagen, Auswahllisten, die " +
-                            "Besatzung (Namen und Qualifikation), Stichwörter und deine Ziele. Dazu speichert der Server, wann das " +
+                            "Besatzung (Namen und Qualifikation), Stichwörter, Checklisten, Fortbildungen und Nachweise und deine " +
+                            "Ziele. Dazu speichert der Server, wann das " +
                             "Konto angelegt und zuletzt benutzt wurde, deine Zeitzone und den Zugangsschlüssel (nur als " +
                             "Prüfsumme). Dein Profil (Name, E-Mail, Telefon), deine Einstellungen und Passwörter bleiben " +
                             "auf dem Handy. Zugriffsprotokolle führt der Server nicht; IP-Adressen speichert er nur als " +
@@ -251,6 +255,20 @@ object Rechtliches {
                                 "Uhrzeit sowie – wenn sie in deinen Listen stehen – Alarmierung und Stichwort. Der Text " +
                                 "selbst wird nicht gespeichert. Die Zwischenablage liest die App nur, wenn du " +
                                 "„Aus der Zwischenablage einfügen“ tippst.",
+                        )
+                        add(
+                            "• Einsatz per Sprache: Das Gesprochene wandelt nicht die App in Text um, sondern die " +
+                                (
+                                    if (ios) {
+                                        "Diktierfunktion deiner iPhone-Tastatur (Apple). "
+                                    } else {
+                                        "Spracheingabe deines Handys, meist von Google. "
+                                    }
+                                    ) +
+                                "Je nach Einstellung des Handys wird die Aufnahme dafür an diesen Anbieter geschickt; es " +
+                                "gilt dessen Datenschutzerklärung. Die Einsatz-App bekommt nur den fertigen Text, wertet " +
+                                "ihn auf dem Handy aus und speichert ihn nicht – nur die Angaben, die du übernimmst. " +
+                                "Sprich keine Patientennamen.",
                         )
                         add(
                             "• Kalender-Eintrag (aus, bis du es einschaltest): Die App trägt Einsätze als Termine in " +
@@ -326,11 +344,12 @@ object Rechtliches {
                         "• Einsätze an die Besatzung: die Einsätze, die du auswählst, mit Nummer, Datum, Uhrzeiten, " +
                             "Alarmierung, Einsatzart, Sonderrechten, Geschlecht und Altersgruppe des Patienten, " +
                             "Fahrzeugen, Ort, Kilometern, Besatzung mit Qualifikation, Transport, Krankenhaus, RTH und " +
-                            "Stichwort, dazu dein Name als Absender – ohne Adresse und Notiz. Wer die Datei mit der " +
+                            "Stichwort, dazu dein Name als Absender – ohne Adresse, Notiz und Material. Wer die Datei mit der " +
                             "Einsatz-App öffnet, kann die Einsätze in seine Liste übernehmen.",
                         "• Statistik als Bild: nur Zahlen, z. B. Einsätze, Dienststunden, Kilometer und Einsätze je " +
                             "Monat – ohne Namen, Orte, Einsatzarten und Patientenangaben.",
-                        "• Excel-Export und Backup: alle Einsätze (mit Notizen), Dienste, Vorlagen und Stammdaten " +
+                        "• Excel-Export: alle Einsätze (mit Notizen), Dienste und Stammdaten. Backup: zusätzlich Vorlagen, " +
+                            "Material, Checklisten, Fortbildungen und Nachweise und deine Ziele " +
                             "(ohne dein Konto und ohne den Papierkorb).",
                         "• Backup mit Passwort (aus, bis du es einschaltest): Gespeicherte Backups und die automatische " +
                             "Sicherung werden mit AES-256 verschlüsselt; der Schlüssel wird mit PBKDF2 aus deinem " +
@@ -362,7 +381,7 @@ object Rechtliches {
                     "10. Berechtigungen",
                     if (ios) {
                         listOf(
-                            "• Mitteilungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken. Das " +
+                            "• Mitteilungen: für die Benachrichtigung im Einsatz und die Erinnerungen (Lücken, Fristen). Das " +
                                 "iPhone fragt vorher nach.",
                             "• Standort: nur für „GPS: Kilometer & Ort“. Gemessen wird nur zwischen Status 3 und " +
                                 "Status 4 eines laufenden Einsatzes; das iPhone zeigt das oben am Bildschirm an.",
@@ -373,7 +392,7 @@ object Rechtliches {
                         )
                     } else {
                         listOf(
-                            "• Benachrichtigungen: für die Benachrichtigung im Einsatz und die Erinnerung bei Lücken " +
+                            "• Benachrichtigungen: für die Benachrichtigung im Einsatz und die Erinnerungen (Lücken, Fristen) " +
                                 "(ab Android 13 fragt Android vorher).",
                             "• Internet: für Updates und – wenn du es einrichtest – für Cloud & KI.",
                             "• Apps installieren: damit die App ihre eigenen Updates installieren kann. Android " +
@@ -383,6 +402,8 @@ object Rechtliches {
                             "• Standort: nur für „GPS: Kilometer & Ort“, nur zwischen Status 3 und Status 4 eines " +
                                 "laufenden Einsatzes und nur mit sichtbarer Benachrichtigung. Zugriff „immer“ fordert " +
                                 "die App nicht an.",
+                            "• Nach dem Einschalten starten: damit Erinnerungen an ablaufende Nachweise auch nach einem " +
+                                "Neustart des Handys kommen.",
                             "• Kalender: nur für den Kalender-Eintrag.",
                             "• Biometrie: nur für die App-Sperre.",
                             "• Benachrichtigungszugriff: nur für „Alarm-App koppeln“. Den erteilst du selbst in den " +

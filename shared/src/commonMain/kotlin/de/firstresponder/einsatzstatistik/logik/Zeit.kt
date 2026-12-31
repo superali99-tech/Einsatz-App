@@ -2,11 +2,13 @@ package de.firstresponder.einsatzstatistik.logik
 
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -52,3 +54,10 @@ fun wochenImJahr(isoJahr: Int): Int = kwVon(LocalDate(isoJahr, 12, 28))
 
 /** Monat 1–12. */
 val LocalDate.monatNummer: Int get() = month.number
+
+/** Ortszeit des Handys → Millisekunden seit 1970. */
+fun LocalDateTime.alsMillis(): Long = toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+/** Millisekunden seit 1970 → Ortszeit des Handys. */
+fun ortszeit(millis: Long): LocalDateTime =
+    kotlin.time.Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault())

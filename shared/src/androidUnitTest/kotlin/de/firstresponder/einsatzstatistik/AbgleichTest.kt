@@ -586,7 +586,7 @@ class NachgebauterServer(private val uhr: () -> Long) {
         val mitschicken = LinkedHashSet<String>()
         for (roh in body.liste("aenderungen").objekte()) {
             val s = roh.text("schluessel")
-            val gueltig = Regex("^(einsatz|dienst|vorlage):[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$|^liste:(drk|hlr|kliniken|orte|alarmierung|rth)$|^besatzung$|^stichworte$|^ziele$").matches(s)
+            val gueltig = Regex("^(einsatz|dienst|vorlage|checkliste|nachweis):[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$|^liste:(drk|hlr|kliniken|orte|alarmierung|rth)$|^besatzung$|^stichworte$|^ziele$").matches(s)
             if (!gueltig) {
                 abgelehnt += s to "unbekannter_schluessel"
                 continue
@@ -600,7 +600,7 @@ class NachgebauterServer(private val uhr: () -> Long) {
             val geaendert = roh.zahlLong("geaendert", jetzt).coerceAtMost(jetzt)
             val streng = (roh["streng"] as? JsonPrimitive)?.booleanOrNull == true
             val daten = roh["daten"] as? JsonObject
-            val loeschbar = s.startsWith("einsatz:") || s.startsWith("dienst:") || s.startsWith("vorlage:")
+            val loeschbar = listOf("einsatz:", "dienst:", "vorlage:", "checkliste:", "nachweis:").any { s.startsWith(it) }
             if (geloescht > 0 && !loeschbar) {
                 abgelehnt += s to "ungueltig: Kann nicht gelöscht werden"
                 continue

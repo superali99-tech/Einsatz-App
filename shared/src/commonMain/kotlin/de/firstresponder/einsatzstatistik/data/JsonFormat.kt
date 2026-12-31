@@ -33,6 +33,8 @@ object JsonFormat {
         putJsonArray("dienste") { d.dienste.forEach { add(dienstJson(it)) } }
         putJsonArray("vorlagen") { d.vorlagen.forEach { add(vorlageJson(it)) } }
         if (!d.ziele.leer) put("ziele", zieleJson(d.ziele))
+        if (d.checklisten.isNotEmpty()) putJsonArray("checklisten") { d.checklisten.forEach { add(checklisteJson(it)) } }
+        if (d.nachweise.isNotEmpty()) putJsonArray("nachweise") { d.nachweise.forEach { add(nachweisJson(it)) } }
         if (mitPapierkorb && d.papierkorb.isNotEmpty()) {
             putJsonArray("papierkorb") {
                 d.papierkorb.forEach { g ->
@@ -85,6 +87,8 @@ object JsonFormat {
             dienste = dienste,
             vorlagen = vorlagen,
             ziele = o.objekt("ziele")?.let(::zieleAus) ?: Ziele(),
+            checklisten = o.liste("checklisten").objekte().mapNotNull { checklisteAus(it) },
+            nachweise = o.liste("nachweise").objekte().mapNotNull { nachweisAus(it) },
             papierkorb = papierkorb,
         )
     }
@@ -100,6 +104,64 @@ object JsonFormat {
         fun ziel(name: String) = o.zahlInt(name, 0).coerceIn(0, Ziele.HOECHSTENS)
         return Ziele(ziel("stundenMonat"), ziel("einsaetzeMonat"), ziel("stundenJahr"), ziel("einsaetzeJahr"))
     }
+
+    fun checklisteJson(c: Checkliste): JsonObject = buildJsonObject {
+        put("id", c.id)
+        put("name", c.name)
+        putJsonArray("punkte") {
+            c.punkte.forEach { p -> add(buildJsonObject { put("text", p.text); put("erledigt", p.erledigt) }) }
+        }
+        put("beiDienstbeginn", c.beiDienstbeginn)
+        putJsonArray("verlauf") { c.verlauf.forEach { add(it) } }
+        put("erstellt", c.erstellt)
+        put("geaendert", c.geaendert)
+    }
+
+    fun checklisteAus(o: JsonObject): Checkliste? {
+        val name = o.text("name").trim()
+        if (name.isEmpty()) return null
+        return Checkliste(
+            id = o.text("id").ifBlank { neueId() },
+            name = name,
+            punkte = o.liste("punkte").objekte().map { CheckPunkt(it.text("text").trim(), it.wahr("erledigt", false)) }.filter { it.text.isNotEmpty() },
+            beiDienstbeginn = o.wahr("beiDienstbeginn", false),
+            verlauf = o.liste("verlauf").texte().mapNotNull { it.toLongOrNull() }.filter { it > 0 }.sortedDescending().take(Checkliste.MAX_VERLAUF),
+            erstellt = o.zahlLong("erstellt", jetztMillis()),
+            geaendert = o.zahlLong("geaendert", jetztMillis()),
+        )
+    }
+
+    fun nachweisJson(n: Nachweis): JsonObject = buildJsonObject {
+        put("id", n.id)
+        put("titel", n.titel)
+        put("datum", n.datum)
+        n.stunden?.let { put("stunden", it) }
+        put("gueltigBis", n.gueltigBis)
+        put("erinnerungTage", n.erinnerungTage)
+        if (n.notiz.isNotEmpty()) put("notiz", n.notiz)
+        put("erstellt", n.erstellt)
+        put("geaendert", n.geaendert)
+    }
+
+    fun nachweisAus(o: JsonObject): Nachweis? {
+        val titel = o.text("titel").trim()
+        if (titel.isEmpty()) return null
+        return Nachweis(
+            id = o.text("id").ifBlank { neueId() },
+            titel = titel,
+            datum = o.text("datum"),
+            stunden = o.zahlDouble("stunden")?.takeIf { it > 0 && it <= Ziele.HOECHSTENS },
+            gueltigBis = o.text("gueltigBis"),
+            erinnerungTage = o.zahlInt("erinnerungTage", 30).coerceIn(Nachweis.OHNE_ERINNERUNG, Nachweis.MAX_ERINNERUNG),
+            notiz = o.text("notiz"),
+            erstellt = o.zahlLong("erstellt", jetztMillis()),
+            geaendert = o.zahlLong("geaendert", jetztMillis()),
+        )
+    }
+
+    private fun materialAus(o: JsonObject): List<Verbrauch> = o.liste("material").objekte()
+        .map { Verbrauch(it.text("name").trim().take(Verbrauch.MAX_NAME), it.zahlInt("menge", 1), it.wahr("aufgefuellt", false)) }
+        .filter { it.name.isNotEmpty() && it.menge in 1..Verbrauch.HOECHSTENS }
 
     fun vorlageJson(v: Vorlage): JsonObject = buildJsonObject {
         put("id", v.id)
@@ -171,6 +233,19 @@ object JsonFormat {
         put("rth", e.rth)
         put("stichwort", e.stichwort)
         if (e.notiz.isNotEmpty()) put("notiz", e.notiz)
+        if (e.material.isNotEmpty()) {
+            putJsonArray("material") {
+                e.material.forEach { v ->
+                    add(
+                        buildJsonObject {
+                            put("name", v.name)
+                            put("menge", v.menge)
+                            if (v.aufgefuellt) put("aufgefuellt", true)
+                        },
+                    )
+                }
+            }
+        }
         put("erstellt", e.erstellt)
         put("geaendert", e.geaendert)
     }
@@ -203,6 +278,7 @@ object JsonFormat {
         rth = o.text("rth"),
         stichwort = o.text("stichwort"),
         notiz = o.text("notiz"),
+        material = materialAus(o),
         erstellt = o.zahlLong("erstellt", jetztMillis()),
         geaendert = o.zahlLong("geaendert", jetztMillis()),
     )

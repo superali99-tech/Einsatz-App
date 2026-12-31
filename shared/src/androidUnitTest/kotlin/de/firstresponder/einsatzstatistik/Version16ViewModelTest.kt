@@ -1,5 +1,13 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.data.CheckPunkt
+import de.firstresponder.einsatzstatistik.data.Checkliste
+import de.firstresponder.einsatzstatistik.data.Nachweis
+import de.firstresponder.einsatzstatistik.data.Verbrauch
+import de.firstresponder.einsatzstatistik.logik.FristErinnerung
+import de.firstresponder.einsatzstatistik.logik.auffuellListe
+import de.firstresponder.einsatzstatistik.logik.plusTage
+import org.junit.Assert.assertNotNull
 import de.firstresponder.einsatzstatistik.data.Ziele
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
@@ -554,6 +562,106 @@ class Version16ViewModelTest {
         assertTrue(wieder.daten.value.ziele.leer)
     }
 
+    // ------------------------------------------------------------------ Neu in 1.11.0
+
+    @Test
+    fun einsatzPerSpracheFuelltDasFormular() {
+        val vm = vm(geraet())
+        val m = mitschreiben(vm)
+        vm.spracheOeffnen()
+        vm.spracheUebernehmen("Sturz, männlich, 12 Kilometer")
+        assertFalse(vm.spracheOffen)
+        assertTrue(vm.editorSichtbar)
+        assertEquals("Sturz", vm.entwurf!!.stichwort)
+        assertEquals(12.0, vm.entwurf!!.kilometer!!, 0.0)
+        assertTrue(m.texte.last(), m.texte.last().startsWith("Übernommen: "))
+        // Noch einmal sprechen ergänzt denselben Einsatz.
+        val id = vm.entwurf!!.id
+        vm.spracheUebernehmen("Transport ja")
+        assertEquals(id, vm.entwurf!!.id)
+        assertEquals("Ja", vm.entwurf!!.transport)
+        assertEquals("Sturz", vm.entwurf!!.stichwort)
+        val vorher = vm.entwurf
+        vm.spracheUebernehmen("bla bla")
+        assertEquals(vorher, vm.entwurf)
+    }
+
+    @Test
+    fun checklisteAbhakenAbschliessenUndZuruecknehmen() {
+        val p = geraet()
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+        val l = Checkliste(id = "l1", name = " Fahrzeugcheck ", punkte = listOf(CheckPunkt("Tank"), CheckPunkt(" "), CheckPunkt("Funk")), beiDienstbeginn = true)
+        assertEquals("Bitte einen Namen eingeben", vm.checklisteSpeichern(l.copy(name = " ")))
+        assertEquals("Bitte mindestens einen Punkt eintragen", vm.checklisteSpeichern(l.copy(punkte = emptyList())))
+        assertNull(vm.checklisteSpeichern(l))
+        assertEquals("Eine Liste mit diesem Namen gibt es schon", vm.checklisteSpeichern(l.copy(id = "l2", name = "fahrzeugcheck")))
+        fun liste() = vm.daten.value.checklisten.single()
+        assertEquals("Fahrzeugcheck" to 2, liste().name to liste().punkte.size)
+        vm.checkPunktSetzen("l1", 1, true)
+        assertEquals(listOf(false, true), liste().punkte.map { it.erledigt })
+        vm.checklisteAbschliessen("l1")
+        assertEquals(0 to 1, liste().punkte.count { it.erledigt } to liste().verlauf.size)
+        m.aktionen.last().aktion()
+        assertEquals(1 to 0, liste().punkte.count { it.erledigt } to liste().verlauf.size)
+        // Dienst beginnt: die offene Liste wird angeboten.
+        assertNull(vm.dienstSpeichern(vm.dienstVorschlag()))
+        assertEquals("Dienst läuft – Fahrzeugcheck steht an", m.aktionen.last().text)
+        m.aktionen.last().aktion()
+        assertEquals(ExtraSeite.CHECKLISTEN, vm.extraSeite)
+        vm.checklisteLoeschen("l1")
+        assertTrue(vm.daten.value.checklisten.isEmpty())
+        m.aktionen.last().aktion()
+        assertEquals("l1", liste().id)
+        warten("gespeichert") { Speicher(p.datenOrdner).laden().checklisten.size == 1 }
+    }
+
+    @Test
+    fun auffuellenMitRueckgaengigAuchImOffenenFormular() {
+        val e = Einsatz(id = "e1", nummer = "1", datum = "2026-12-05", material = listOf(Verbrauch("Pflaster", 2), Verbrauch("AED-Pads")))
+        val vm = vm(geraet(stamm().copy(einsaetze = listOf(e))))
+        val m = mitschreiben(vm)
+        fun offen() = auffuellListe(vm.daten.value.einsaetze).map { it.name }
+        vm.bearbeiten("e1")
+        vm.materialAufgefuellt("Pflaster")
+        assertEquals(listOf("AED-Pads"), offen())
+        assertTrue(vm.entwurf!!.material.first().aufgefuellt)
+        m.aktionen.last().aktion()
+        assertEquals(listOf("Pflaster", "AED-Pads"), offen())
+        assertFalse(vm.entwurf!!.material.first().aufgefuellt)
+        vm.materialAufgefuellt(null)
+        assertTrue(offen().isEmpty())
+        val meldungen = m.aktionen.size
+        vm.materialAufgefuellt(null)
+        assertEquals(meldungen, m.aktionen.size)
+    }
+
+    @Test
+    fun fristenWerdenGeplantUndGeprueft() {
+        val p = geraet()
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+        assertTrue(p.fristen.isEmpty())
+        val bis = heute().plusTage(100).alsIso()
+        val n = Nachweis(id = "n1", titel = "Führerschein-Kontrolle", datum = heute().alsIso(), gueltigBis = bis)
+        assertEquals("Bitte eintragen, worum es geht", vm.nachweisSpeichern(n.copy(titel = " ")))
+        assertEquals("Das Ablaufdatum liegt vor dem Datum", vm.nachweisSpeichern(n.copy(gueltigBis = heute().plusTage(-1).alsIso())))
+        assertNotNull(vm.nachweisSpeichern(n.copy(stunden = 0.0)))
+        assertTrue(p.fristen.isEmpty())
+        assertNull(vm.nachweisSpeichern(n))
+        assertEquals(listOf("n1-30", "n1-7", "n1-0"), p.fristen.map { it.id })
+        // Nach einem Neustart wird neu geplant, nach dem Löschen nicht mehr erinnert.
+        warten("gespeichert") { Speicher(p.datenOrdner).laden().nachweise.size == 1 }
+        p.fristen = emptyList()
+        val wieder = vm(p)
+        warten("geplant") { p.fristen.size == 3 }
+        wieder.nachweisLoeschen("n1")
+        assertTrue(p.fristen.isEmpty())
+        vm.schnellaktion(SCHNELL_FRISTEN)
+        assertEquals(ExtraSeite.FRISTEN, vm.extraSeite)
+        assertEquals("„Führerschein-Kontrolle“ gespeichert", m.texte.last())
+    }
+
     // ------------------------------------------------------------------ Hilfen
 
     private class Mitschrift {
@@ -641,6 +749,12 @@ private class Geraet16(ordner: File) : Plattform {
     val erinnerungenEntfernt: MutableList<String> = Collections.synchronizedList(mutableListOf())
     override fun erinnerungEntfernen(einsatzId: String) {
         erinnerungenEntfernt += einsatzId
+    }
+
+    @Volatile
+    var fristen: List<FristErinnerung> = emptyList()
+    override fun fristenPlanen(erinnerungen: List<FristErinnerung>) {
+        fristen = erinnerungen
     }
 
     override suspend fun updateBereit(update: VerfuegbaresUpdate): Boolean = false

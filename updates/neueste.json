@@ -2,18 +2,19 @@
   "format": 1,
   "seite": "https://github.com/superali99-tech/Einsatz-App/tree/HEAD/updates",
   "android": {
-    "version": "1.10.0",
-    "versionsnummer": 12,
-    "titel": "Version 1.10.0",
+    "version": "1.11.0",
+    "versionsnummer": 13,
+    "titel": "Version 1.11.0",
     "neuerungen": [
-      "Erfolge: Abzeichen in Bronze, Silber und Gold – für Einsätze, Nachteinsätze, Wochenenden, Festtage, Dienststunden, Kilometer und mehr. Du siehst, wann du sie geschafft hast und wie viel bis zur nächsten Stufe fehlt.",
-      "Eigene Ziele: zum Beispiel 40 Dienststunden im Monat. Ein Ring auf der Startseite und in der Statistik zeigt, wie weit du bist.",
-      "Jahreskalender unter „Statistik → Monate & Jahre“: das ganze Jahr als kleine Kästchen, je mehr Einsätze an einem Tag, desto kräftiger die Farbe. Tag antippen und die Einsätze ansehen.",
-      "Statistik als Bild: Monat oder Jahr aussuchen, Farbe wählen und an WhatsApp oder den Status schicken. Auf dem Bild stehen nur Zahlen – keine Orte, Namen oder Angaben zu Patienten."
+      "Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm 14 Uhr 20“ sagen. Die App zeigt, was sie verstanden hat, und füllt das Formular aus. Fahrzeuge, Orte, Stichwörter und Namen erkennt sie aus deinen Stammdaten.",
+      "Checklisten zum Abhaken: Fahrzeugcheck, Nach dem Einsatz und Desinfektion als Vorschlag, dazu eigene Listen. Auf Wunsch erinnert die Startseite bei Dienstbeginn daran.",
+      "Material: beim Einsatz antippen, was du verbraucht hast. Daraus entsteht die Liste „Auffüllen“ – zum Abhaken oder Verschicken.",
+      "Fortbildungen & Fristen: Stunden sammeln und Nachweise mit Ablaufdatum eintragen, zum Beispiel die Führerschein-Kontrolle. Die App erinnert dich rechtzeitig vorher.",
+      "Die Datenschutzerklärung beschreibt die neuen Angaben und die Spracheingabe."
     ],
-    "datei": "Einsatz-App-1.10.0.apk",
-    "sha256": "f532cfe6381f37994f714ce7cf67386dc72805179cf9614e46b5f10b5b49465e",
-    "groesse": 2421462
+    "datei": "Einsatz-App-1.11.0.apk",
+    "sha256": "e955d48a2a30f068200ff72a15846074972795470edc1a1f3b56866ee876011c",
+    "groesse": 2470758
   },
   "iphone": {
     "version": "1.7.0",
