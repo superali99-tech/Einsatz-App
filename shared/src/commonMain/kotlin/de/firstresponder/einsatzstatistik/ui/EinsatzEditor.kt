@@ -1,5 +1,10 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.Check
 import de.firstresponder.einsatzstatistik.logik.monatNummer
 import de.firstresponder.einsatzstatistik.logik.wochentagNummer
 import androidx.compose.foundation.layout.Arrangement
@@ -198,6 +203,7 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
 
     ZurueckTaste { schliessen() }
 
+    val gross = LocalGrosseKnoepfe.current
     val quali = remember(daten.besatzung) { daten.qualifikationen() }
     val gruppeVon = remember(daten.stichworte) { daten.stichworte.associate { it.stichwort to it.gruppe } }
     val doppelt = remember(daten.einsaetze, e.nummer, e.id) {
@@ -273,8 +279,10 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                             Icon(Icons.Filled.Delete, contentDescription = "Einsatz verwerfen")
                         }
                     }
-                    TextButton(onClick = { speichern() }) {
-                        Text("Speichern", fontWeight = FontWeight.SemiBold)
+                    if (!gross) {
+                        TextButton(onClick = { speichern() }) {
+                            Text("Speichern", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     Box {
                         IconButton(onClick = { menueOffen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Weitere Aktionen") }
@@ -314,12 +322,26 @@ fun EinsatzEditor(vm: AppViewModel, daten: AppDaten, e: Einsatz, snackbar: Snack
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
+        bottomBar = {
+            if (gross) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    GrosserKnopf(
+                        Icons.Filled.Check,
+                        "Speichern",
+                        Modifier
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) { speichern() }
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)),
@@ -682,6 +704,7 @@ private fun ZeitZeile(
     onSetzen: (String) -> Unit,
     onJetzt: (String) -> Unit = onSetzen,
 ) {
+    val gross = LocalGrosseKnoepfe.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         KlickFeld(
             label = label,
@@ -695,8 +718,8 @@ private fun ZeitZeile(
         Spacer(Modifier.width(8.dp))
         FilledTonalButton(
             onClick = { onJetzt(jetztZeit().alsText()) },
-            modifier = Modifier.widthIn(min = 84.dp),
-        ) { Text("Jetzt") }
+            modifier = if (gross) Modifier.widthIn(min = 104.dp).heightIn(min = 64.dp) else Modifier.widthIn(min = 84.dp),
+        ) { Text("Jetzt", style = if (gross) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge) }
     }
 }
 

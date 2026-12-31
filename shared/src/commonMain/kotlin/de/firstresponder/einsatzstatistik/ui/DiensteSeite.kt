@@ -90,7 +90,7 @@ private class DienstBearbeitung(val dienst: Dienst, val neu: Boolean)
 
 /** Jetzt, alle 30 Sekunden aufgefrischt (für laufende Dienste). */
 @Composable
-private fun jetztLaufend(): LocalDateTime {
+internal fun jetztLaufend(): LocalDateTime {
     val jetzt by produceState(jetztLokal()) {
         while (true) {
             delay(30_000)

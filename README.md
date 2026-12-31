@@ -141,8 +141,13 @@ Zugriff für ChatGPT und Claude.
 - **Einstellungen → Updates:** „Nach Updates suchen“, Stand des Downloads, **„Aktualisieren“** bzw.
   **„Jetzt installieren“** und die Neuerungen. Auf dem iPhone öffnet „Aktualisieren“ die Download-Seite.
   Zusätzlich ein Hinweis über der Einsatzliste und nach einem Update einmal „Was ist neu“
+- **Startseite:** großer Knopf „Neuer Einsatz“, Kacheln mit Einsätzen im Monat und Jahr, Dienststunden und
+  unvollständigen Einsätzen, dazu der letzte Einsatz; Antippen führt direkt dorthin
 - **Darstellung:** dunkel, hell oder wie das System, sechs Akzentfarben und drei Schriftgrößen;
   Hinweise und Quellen aus der Vorlage
+- **Nachtdienst-Modus:** schwarz mit gedämpftem Rot, aus, immer an oder automatisch (z. B. 21:00–06:00)
+- **Bunte Einsatz-Karten** (Farbe und Symbol je Einsatzart) und **Große Knöpfe** für eine Hand oder Handschuhe
+- **Neujahrs-Design:** vom 31. Dezember bis 15. Januar Nachtblau und Gold mit Feuerwerk, abschaltbar
 - Schnell auch mit Tausenden Einsätzen: Große Auswertungen rechnen im Hintergrund
 - **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
   (*Mehr → Infos & Rechtliches*); bei der Registrierung wird zugestimmt
@@ -342,6 +347,7 @@ Bildschirmfotos aller Ansichten (ohne Gerät, mit erfundenen Beispieldaten):
 | `updates/` | Veröffentlichte Versionen und `neueste.json` – hier holt sich die App ihre Updates |
 | `werkzeuge/` | `update_veroeffentlichen.py`: neue Version in `updates/` eintragen |
 | `iosApp/` | iPhone-App: Xcode-Projekt (XcodeGen), App-Symbol, Startbild |
+| `werkzeuge/symbol-normal/` | Das normale App-Symbol, solange die App das Neujahrs-Symbol trägt |
 | `server/` | Server für Cloud & KI (Cloudflare Workers, Durable Objects, MCP und OAuth für ChatGPT und Claude) |
 
 Kotlin · Compose Multiplatform · Material 3 · Android ab 8.0 (minSdk 26, targetSdk 36) · iOS ab 16

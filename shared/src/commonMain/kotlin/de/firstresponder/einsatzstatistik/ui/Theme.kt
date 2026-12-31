@@ -1,18 +1,26 @@
 package de.firstresponder.einsatzstatistik.ui
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.Akzent
+import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.Schriftgroesse
+import de.firstresponder.einsatzstatistik.logik.jetztLokal
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDateTime
 
 /*
  * Farbwelt der Excel-Vorlage: Hintergrund #101319, Kopfzeilen #273B49,
@@ -99,6 +107,86 @@ private val HelleFarben = lightColorScheme(
 )
 
 /**
+ * Nachtdienst-Modus: ganz schwarzer Hintergrund und gedämpftes Rot. Rotes Licht blendet im Dunkeln
+ * am wenigsten; Text bleibt mit mindestens 4,5:1 gut lesbar.
+ */
+private val NachtFarben = darkColorScheme(
+    primary = Color(0xFFE5786D),
+    onPrimary = Color(0xFF2B0400),
+    primaryContainer = Color(0xFF3A100C),
+    onPrimaryContainer = Color(0xFFF0A79E),
+    secondary = Color(0xFFC98078),
+    onSecondary = Color(0xFF2A0906),
+    secondaryContainer = Color(0xFF2E1210),
+    onSecondaryContainer = Color(0xFFE3A8A1),
+    tertiary = Color(0xFFD08A5A),
+    onTertiary = Color(0xFF2A1400),
+    tertiaryContainer = Color(0xFF38200C),
+    onTertiaryContainer = Color(0xFFE5B48C),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFD9958D),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFD9958D),
+    surfaceVariant = Color(0xFF1E0E0C),
+    onSurfaceVariant = Color(0xFFB57771),
+    surfaceTint = Color(0xFFE5786D),
+    surfaceBright = Color(0xFF241210),
+    surfaceDim = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0A0403),
+    surfaceContainer = Color(0xFF120806),
+    surfaceContainerHigh = Color(0xFF1A0C0A),
+    surfaceContainerHighest = Color(0xFF241210),
+    outline = Color(0xFF7A4A45),
+    outlineVariant = Color(0xFF3A1D1A),
+    inverseSurface = Color(0xFF3A1D1A),
+    inverseOnSurface = Color(0xFFE3A8A1),
+    inversePrimary = Color(0xFFF0A79E),
+    error = Color(0xFFFF6B5E),
+    onError = Color(0xFF2B0000),
+    errorContainer = Color(0xFF5A0F0A),
+    onErrorContainer = Color(0xFFFFB3AA),
+    scrim = Color(0xFF000000),
+)
+
+/** Neujahrs-Design: Nachtblau und Gold wie das App-Symbol (hell: Violett und Gold). */
+private val NeujahrDunkel = DunkleFarben.copy(
+    primary = Color(0xFFFFD166),
+    onPrimary = Color(0xFF2A1D00),
+    primaryContainer = Color(0xFF4A3A12),
+    onPrimaryContainer = Color(0xFFFFE9B0),
+    secondary = Color(0xFFFF9AD5),
+    onSecondary = Color(0xFF4A0A33),
+    secondaryContainer = Color(0xFF3B2353),
+    onSecondaryContainer = Color(0xFFF6DAFA),
+    background = Color(0xFF0C1026),
+    surface = Color(0xFF0C1026),
+    surfaceVariant = Color(0xFF252A4A),
+    onSurfaceVariant = Color(0xFFB9BFDD),
+    surfaceTint = Color(0xFFFFD166),
+    surfaceBright = Color(0xFF2E3460),
+    surfaceDim = Color(0xFF080B1B),
+    surfaceContainerLowest = Color(0xFF080B1B),
+    surfaceContainerLow = Color(0xFF121732),
+    surfaceContainer = Color(0xFF171C3B),
+    surfaceContainerHigh = Color(0xFF1E2447),
+    surfaceContainerHighest = Color(0xFF282F57),
+    outline = Color(0xFF6A719A),
+    outlineVariant = Color(0xFF30375F),
+    inversePrimary = Color(0xFF5B3FA8),
+)
+
+private val NeujahrHell = HelleFarben.copy(
+    primary = Color(0xFF5B3FA8),
+    primaryContainer = Color(0xFFFFE7A8),
+    onPrimaryContainer = Color(0xFF2A1D00),
+    background = Color(0xFFF4F1FB),
+    surface = Color(0xFFF4F1FB),
+    surfaceTint = Color(0xFF5B3FA8),
+    inversePrimary = Color(0xFFFFD166),
+)
+
+/**
  * Diagrammfarben. Kategoriale Reihenfolge (Cyan, Bernstein, Magenta, Violett) mit dem
  * Paletten-Prüfskript validiert: Helligkeitsband, Chroma, Farbfehlsichtigkeit (benachbart
  * ΔE ≥ 8) und Kontrast ≥ 3:1 gegen die Kartenfläche – getrennt für Hell und Dunkel.
@@ -135,7 +223,30 @@ val DiagrammHell = DiagrammFarben(
     heatLeer = Color(0xFFF3F5F8),
 )
 
+/** Im Nachtdienst-Modus: nur warme, gedämpfte Töne. Alle Diagramme haben Beschriftungen, die Farbe steht nie allein. */
+val DiagrammNacht = DiagrammFarben(
+    reihen = listOf(Color(0xFFE5786D), Color(0xFFB98A3C), Color(0xFFB0527A), Color(0xFF8C6A62)),
+    nebensache = Color(0xFF5A3833),
+    gitter = Color(0xFF2A1512),
+    achse = Color(0xFF5A3833),
+    heatNiedrig = Color(0xFF2E100D),
+    heatHoch = Color(0xFFFF6B5E),
+    heatLeer = Color(0xFF140907),
+)
+
 val LocalDiagrammFarben = staticCompositionLocalOf { DiagrammDunkel }
+
+/** Nachtdienst-Modus gerade an? */
+val LocalNacht = staticCompositionLocalOf { false }
+
+/** „Große Knöpfe“ eingeschaltet? */
+val LocalGrosseKnoepfe = staticCompositionLocalOf { false }
+
+/** Einsatzkarten mit Farbe und Symbol der Einsatzart? */
+val LocalBunteKarten = staticCompositionLocalOf { true }
+
+/** Neujahrs-Design gerade an? */
+val LocalFestlich = staticCompositionLocalOf { false }
 
 /** Farbe für berechnete Werte (in der Excel-Vorlage gelb hervorgehoben). */
 val LocalBerechnetFarbe = staticCompositionLocalOf { Color(0xFFE7ED9D) }
@@ -171,19 +282,56 @@ internal fun farbschema(dunkel: Boolean, akzent: Akzent): ColorScheme {
     )
 }
 
+/** Was von der Uhr abhängt: Nachtdienst-Modus und Neujahrs-Design – jede halbe Minute neu geprüft. */
+class UhrAussehen(val nacht: Boolean, val festlich: Boolean)
+
+@Composable
+fun uhrAussehen(vm: AppViewModel): UhrAussehen {
+    val jetzt: LocalDateTime by produceState(jetztLokal()) {
+        while (true) {
+            delay(30_000)
+            value = jetztLokal()
+        }
+    }
+    val nacht = vm.nachtAktiv(jetzt.time)
+    return UhrAussehen(nacht = nacht, festlich = !nacht && vm.festlichAktiv(jetzt.date))
+}
+
+/**
+ * Farben, Schrift und Bedienung der App. [nacht] geht vor allem anderen; [festlich] ersetzt rund um
+ * Neujahr die gewählte Farbe.
+ */
 @Composable
 fun EinsatzTheme(
     dunkel: Boolean,
     akzent: Akzent = Akzent.TUERKIS,
     schrift: Schriftgroesse = Schriftgroesse.NORMAL,
+    nacht: Boolean = false,
+    grosseKnoepfe: Boolean = false,
+    bunteKarten: Boolean = true,
+    festlich: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val farben = farbschema(dunkel, akzent)
+    val farben = when {
+        nacht -> NachtFarben
+        festlich -> if (dunkel) NeujahrDunkel else NeujahrHell
+        else -> farbschema(dunkel, akzent)
+    }
     val dichte = LocalDensity.current
     MaterialTheme(colorScheme = farben) {
         CompositionLocalProvider(
-            LocalDiagrammFarben provides if (dunkel) DiagrammDunkel else DiagrammHell,
+            LocalDiagrammFarben provides when {
+                nacht -> DiagrammNacht
+                dunkel -> DiagrammDunkel
+                else -> DiagrammHell
+            },
             LocalBerechnetFarbe provides farben.tertiary,
+            LocalNacht provides nacht,
+            LocalGrosseKnoepfe provides grosseKnoepfe,
+            LocalBunteKarten provides bunteKarten,
+            LocalFestlich provides (festlich && !nacht),
+            // Größere Tippflächen für alle Knöpfe, Schalter und Chips.
+            LocalMinimumInteractiveComponentSize provides if (grosseKnoepfe) 56.dp else 48.dp,
             // Größere Schrift zusätzlich zur Einstellung des Handys.
             LocalDensity provides Density(dichte.density, dichte.fontScale * schrift.faktor),
             content = content,

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Neujahr 2027: Stern des Lebens in Gold mit Feuerwerk. Das gewohnte Symbol steht in werkzeuge/symbol-normal. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -6,5 +7,11 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M61.60,28.00 L46.40,28.00 L46.40,80.00 L61.60,80.00 ZM80.32,47.58 L72.72,34.42 L27.68,60.42 L35.28,73.58 ZM72.72,73.58 L80.32,60.42 L35.28,34.42 L27.68,47.58 Z" />
+        android:pathData="M59.17,26.82 L48.83,26.82 L48.83,62.18 L59.17,62.18 Z M71.9,40.13 L66.73,31.19 L36.1,48.87 L41.27,57.81 Z M66.73,57.81 L71.9,48.87 L41.27,31.19 L36.1,40.13 Z" />
+    <path
+        android:pathData="M34.3,70.4 A3.2,3.2 0 0 1 40.7,70.4 C40.7,72.6 38.3,73.8 34.3,77.6 L40.7,77.6 M45.3,70.4 A3.2,3.2 0 0 1 51.7,70.4 L51.7,74.4 A3.2,3.2 0 0 1 45.3,74.4 Z M56.3,70.4 A3.2,3.2 0 0 1 62.7,70.4 C62.7,72.6 60.3,73.8 56.3,77.6 L62.7,77.6 M67.3,67.2 L73.7,67.2 L69.5,77.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

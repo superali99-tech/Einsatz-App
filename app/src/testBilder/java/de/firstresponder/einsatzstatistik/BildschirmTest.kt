@@ -50,6 +50,7 @@ import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
 import de.firstresponder.einsatzstatistik.ui.CloudSeite
+import de.firstresponder.einsatzstatistik.ui.DarstellungKarte
 import de.firstresponder.einsatzstatistik.ui.Bereich
 import de.firstresponder.einsatzstatistik.ui.DatenCheckSeite
 import de.firstresponder.einsatzstatistik.ui.DiensteSeite
@@ -67,6 +68,8 @@ import de.firstresponder.einsatzstatistik.ui.NeuigkeitenInhalt
 import de.firstresponder.einsatzstatistik.ui.PapierkorbSeite
 import de.firstresponder.einsatzstatistik.ui.RechtsSeiteAnzeige
 import de.firstresponder.einsatzstatistik.ui.StammdatenScreen
+import de.firstresponder.einsatzstatistik.ui.StartAktionen
+import de.firstresponder.einsatzstatistik.ui.StartScreen
 import de.firstresponder.einsatzstatistik.ui.StatistikScreen
 import de.firstresponder.einsatzstatistik.ui.VorlagenSeite
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
@@ -83,6 +86,7 @@ import org.junit.Rule
 import org.junit.Test
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import kotlinx.datetime.LocalDateTime
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -218,7 +222,13 @@ class BildschirmTest {
     }
 
     @Composable
-    private fun Rahmen(dunkel: Boolean = true, inhalt: @Composable () -> Unit) {
+    private fun Rahmen(
+        dunkel: Boolean = true,
+        nacht: Boolean = false,
+        gross: Boolean = false,
+        festlich: Boolean = false,
+        inhalt: @Composable () -> Unit,
+    ) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val zurueck = object : OnBackPressedDispatcherOwner {
             override val lifecycle = lifecycle
@@ -240,7 +250,7 @@ class BildschirmTest {
             // Wie in der Vorschau: Diagramme sind sofort ausgewachsen (Bildschirmfotos zeigen nur ein Bild).
             LocalInspectionMode provides true,
         ) {
-            EinsatzTheme(dunkel = dunkel, content = inhalt)
+            EinsatzTheme(dunkel = dunkel, nacht = nacht, grosseKnoepfe = gross, festlich = festlich, content = inhalt)
         }
     }
 
@@ -422,6 +432,41 @@ class BildschirmTest {
     @Composable
     private fun Geruest(bereich: Bereich, mehrPunkt: Boolean = false, inhalt: @Composable () -> Unit) {
         AppGeruest(bereich = bereich, onBereich = {}, mehrPunkt = mehrPunkt) { inhalt() }
+    }
+
+    // ------------------------------------------------------------------ Neu in 1.9.0
+
+    @Composable
+    private fun Start(d: AppDaten, jetzt: LocalDateTime) = Geruest(Bereich.START) {
+        StartScreen(d, "Max", SnackbarHostState(), StartAktionen(), jetzt = jetzt)
+    }
+
+    @Test
+    fun startseite() {
+        val mitDienst = daten.copy(dienste = listOf(Dienst(beginn = "2026-12-05T18:00", ende = "2026-12-06T06:30")))
+        val dezember = LocalDateTime(2026, 12, 9, 19, 30)
+        val neujahr = LocalDateTime(2027, 1, 1, 9, 5)
+        paparazzi.snapshot("v19_start") { Rahmen { Start(mitDienst, dezember) } }
+        paparazzi.snapshot("v19_start_hell") { Rahmen(dunkel = false) { Start(mitDienst, dezember) } }
+        paparazzi.snapshot("v19_start_nacht") { Rahmen(nacht = true) { Start(mitDienst, dezember) } }
+        paparazzi.snapshot("v19_start_gross") { Rahmen(gross = true) { Start(mitDienst, dezember) } }
+        paparazzi.snapshot("v19_start_neujahr") { Rahmen(festlich = true) { Start(mitDienst, neujahr) } }
+        paparazzi.snapshot("v19_start_neujahr_hell") { Rahmen(dunkel = false, festlich = true) { Start(mitDienst, neujahr) } }
+        paparazzi.snapshot("v19_start_silvester") { Rahmen(festlich = true) { Start(mitDienst, LocalDateTime(2026, 12, 31, 18, 0)) } }
+        paparazzi.snapshot("v19_start_leer") { Rahmen(festlich = true) { Start(AppDaten.mitVorgaben(), neujahr) } }
+    }
+
+    @Test
+    fun aussehen() {
+        val liste: @Composable () -> Unit = { Geruest(Bereich.EINSAETZE) { EinsaetzeScreen(daten, {}, {}, SnackbarHostState(), onFilter = {}) } }
+        paparazzi.snapshot("v19_liste_nacht") { Rahmen(nacht = true, inhalt = liste) }
+        paparazzi.snapshot("v19_liste_gross") { Rahmen(gross = true, inhalt = liste) }
+        paparazzi.snapshot("v19_statistik_nacht") { Rahmen(nacht = true) { Geruest(Bereich.STATISTIK) { StatistikScreen(daten, startBereich = 0) } } }
+        val vm = vm()
+        vm.nachtmodusSetzen(Nachtmodus.AUTO)
+        paparazzi.snapshot("v19_formular_gross") { Rahmen(gross = true) { EinsatzEditor(vm, daten, daten.einsaetze.last(), SnackbarHostState()) } }
+        paparazzi.snapshot("v19_darstellung") { Rahmen { Column(Modifier.padding(16.dp)) { DarstellungKarte(vm) } } }
+        paparazzi.snapshot("v19_laden_neujahr") { Rahmen(festlich = true) { LadeBildschirm() } }
     }
 
     // ------------------------------------------------------------------ Neu in 1.6.0

@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.neujahrsGruss
 import androidx.compose.animation.AnimatedContent
 import de.firstresponder.einsatzstatistik.ZUSTIMMUNG_FEHLT
 import de.firstresponder.einsatzstatistik.RechtsSeite
@@ -129,6 +131,8 @@ fun LadeBildschirm(modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
+        val festlich = LocalFestlich.current
+        if (festlich) Feuerwerk(Modifier.fillMaxWidth().height(320.dp).align(Alignment.TopCenter), einmalig = false)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             EinsatzLogo(
                 stern = MaterialTheme.colorScheme.primary,
@@ -141,6 +145,12 @@ fun LadeBildschirm(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            if (festlich) {
+                neujahrsGruss(heute())?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
             Spacer(Modifier.height(20.dp))
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }

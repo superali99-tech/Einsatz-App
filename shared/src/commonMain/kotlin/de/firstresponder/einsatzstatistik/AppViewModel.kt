@@ -67,9 +67,11 @@ import de.firstresponder.einsatzstatistik.logik.erinnerungNoetig
 import de.firstresponder.einsatzstatistik.logik.erinnerungText
 import de.firstresponder.einsatzstatistik.logik.erinnerungTitel
 import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.inZeitspanne
 import de.firstresponder.einsatzstatistik.logik.jetztLokal
 import de.firstresponder.einsatzstatistik.logik.kalenderTermin
 import de.firstresponder.einsatzstatistik.logik.minutenIndex
+import de.firstresponder.einsatzstatistik.logik.neujahr
 import de.firstresponder.einsatzstatistik.logik.sicherungMonatsName
 import de.firstresponder.einsatzstatistik.logik.vorbelegung
 import de.firstresponder.einsatzstatistik.logik.zeitpunktAus
@@ -107,6 +109,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
@@ -167,6 +170,18 @@ enum class Schriftgroesse(val schluessel: String, val titel: String, val faktor:
 
     companion object {
         fun aus(s: String): Schriftgroesse = entries.firstOrNull { it.schluessel == s } ?: NORMAL
+    }
+}
+
+/** Nachtdienst-Modus: schwarzer Bildschirm mit gedämpftem Rot. */
+enum class Nachtmodus(val schluessel: String, val titel: String) {
+    AUS("aus", "Aus"),
+    AUTO("auto", "Automatisch"),
+    AN("an", "An"),
+    ;
+
+    companion object {
+        fun aus(s: String): Nachtmodus = entries.firstOrNull { it.schluessel == s } ?: AUS
     }
 }
 
@@ -447,6 +462,12 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         darstellung = Darstellung.DUNKEL
         akzent = Akzent.TUERKIS
         schrift = Schriftgroesse.NORMAL
+        nachtmodus = Nachtmodus.AUS
+        nachtVon = NACHT_VON
+        nachtBis = NACHT_BIS
+        bunteKarten = true
+        grosseKnoepfe = false
+        festlichAus = ""
         sortierung = Sortierung.NEUESTE
         listenFilter = EinsatzFilter()
         statistikFilter = EinsatzFilter()
@@ -1506,6 +1527,64 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         prefs.setzen(P_SCHRIFT to s.schluessel)
     }
 
+    var nachtmodus by mutableStateOf(Nachtmodus.aus(prefs.text(P_NACHT, "")))
+        private set
+
+    /** Zeitraum für „Automatisch“ (HH:mm). */
+    var nachtVon by mutableStateOf(prefs.text(P_NACHT_VON, NACHT_VON))
+        private set
+    var nachtBis by mutableStateOf(prefs.text(P_NACHT_BIS, NACHT_BIS))
+        private set
+
+    /** Karten mit Farbe und Symbol je Einsatzart. */
+    var bunteKarten by mutableStateOf(prefs.wahr(P_BUNT, true))
+        private set
+    var grosseKnoepfe by mutableStateOf(prefs.wahr(P_GROSS, false))
+        private set
+
+    /** Jahr, für das das Neujahrs-Design ausgeschaltet wurde (nächstes Jahr ist es wieder da). */
+    private var festlichAus by mutableStateOf(prefs.text(P_FESTLICH_AUS, ""))
+
+    fun nachtmodusSetzen(n: Nachtmodus) {
+        nachtmodus = n
+        prefs.setzen(P_NACHT to n.schluessel)
+    }
+
+    fun nachtZeitSetzen(von: String = nachtVon, bis: String = nachtBis) {
+        nachtVon = von
+        nachtBis = bis
+        prefs.setzen(P_NACHT_VON to von, P_NACHT_BIS to bis)
+    }
+
+    fun bunteKartenSetzen(an: Boolean) {
+        bunteKarten = an
+        prefs.setzen(P_BUNT to an)
+    }
+
+    fun grosseKnoepfeSetzen(an: Boolean) {
+        grosseKnoepfe = an
+        prefs.setzen(P_GROSS to an)
+    }
+
+    /** Gilt gerade der Nachtdienst-Modus? */
+    fun nachtAktiv(jetzt: LocalTime): Boolean = when (nachtmodus) {
+        Nachtmodus.AUS -> false
+        Nachtmodus.AN -> true
+        Nachtmodus.AUTO -> {
+            val von = zeitAus(nachtVon)
+            val bis = zeitAus(nachtBis)
+            von != null && bis != null && inZeitspanne(jetzt, von, bis)
+        }
+    }
+
+    /** Neujahrs-Design: nur rund um Neujahr und nur, wenn es nicht ausgeschaltet wurde. */
+    fun festlichAktiv(heute: LocalDate): Boolean = neujahr(heute)?.let { it.toString() != festlichAus } ?: false
+
+    fun festlichSetzen(an: Boolean, heute: LocalDate) {
+        festlichAus = if (an) "" else neujahr(heute)?.toString().orEmpty()
+        prefs.setzen(P_FESTLICH_AUS to festlichAus)
+    }
+
     // ------------------------------------------------------------ Dienste & Stunden
 
     /** Seite „Dienste & Stunden“ offen? */
@@ -2362,13 +2441,24 @@ private const val P_DARSTELLUNG = "darstellung"
 private const val P_AKZENT = "akzent"
 private const val P_SCHRIFT = "schrift"
 private const val P_SORTIERUNG = "sortierung"
+private const val P_NACHT = "nachtmodus"
+private const val P_NACHT_VON = "nacht_von"
+private const val P_NACHT_BIS = "nacht_bis"
+private const val P_BUNT = "bunte_karten"
+private const val P_GROSS = "grosse_knoepfe"
+private const val P_FESTLICH_AUS = "neujahr_aus"
+
+/** Wann „Automatisch“ in den Nachtdienst-Modus wechselt, wenn nichts anderes gewählt ist. */
+private const val NACHT_VON = "21:00"
+private const val NACHT_BIS = "06:00"
 
 /** Eine Uhrzeit im Alarmtext gilt als Alarmzeit, wenn sie höchstens so lange zurückliegt. */
 private const val ALARMTEXT_HOECHSTENS_MIN = 3 * 60
 
 /** Was „Konto und alle Daten löschen“ zurücksetzt ("Was ist neu" gesehen bleibt – das ist kein Inhalt). */
 private val GELOESCHTE_EINSTELLUNGEN = listOf(
-    P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_AKZENT, P_SCHRIFT, P_SORTIERUNG, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
+    P_KONTO, P_ANGEMELDET, P_DARSTELLUNG, P_AKZENT, P_SCHRIFT, P_SORTIERUNG,
+    P_NACHT, P_NACHT_VON, P_NACHT_BIS, P_BUNT, P_GROSS, P_FESTLICH_AUS, P_UPDATE, P_GEPRUEFT, P_AUTOMATISCH, P_AUSGEBLENDET,
     UpdateSchluessel.STILL, UpdateSchluessel.STILL_ZEIT, UpdateSchluessel.STILL_FEHLER,
 ) + Schalter.ALLE
 

@@ -20,6 +20,7 @@ import de.firstresponder.einsatzstatistik.handy.Erinnerung
 import de.firstresponder.einsatzstatistik.plattform.uriEingabe
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
+import de.firstresponder.einsatzstatistik.ui.uhrAussehen
 
 private const val SCHNELL_PRAEFIX = "de.firstresponder.einsatzstatistik.SCHNELL_"
 
@@ -56,7 +57,8 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val systemDunkel = isSystemInDarkTheme()
-            val dunkel = when (vm.darstellung) {
+            val uhr = uhrAussehen(vm)
+            val dunkel = uhr.nacht || when (vm.darstellung) {
                 Darstellung.DUNKEL -> true
                 Darstellung.HELL -> false
                 Darstellung.SYSTEM -> systemDunkel
@@ -70,7 +72,15 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = stil, navigationBarStyle = stil)
                 onDispose { }
             }
-            EinsatzTheme(dunkel = dunkel, akzent = vm.akzent, schrift = vm.schrift) {
+            EinsatzTheme(
+                dunkel = dunkel,
+                akzent = vm.akzent,
+                schrift = vm.schrift,
+                nacht = uhr.nacht,
+                grosseKnoepfe = vm.grosseKnoepfe,
+                bunteKarten = vm.bunteKarten,
+                festlich = uhr.festlich,
+            ) {
                 EinsatzApp(vm)
             }
         }

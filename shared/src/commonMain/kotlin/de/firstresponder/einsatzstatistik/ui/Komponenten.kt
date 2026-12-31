@@ -1,5 +1,7 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -154,6 +156,22 @@ fun KlickFeld(
     )
 }
 
+/** Knopf über die ganze Breite für „Große Knöpfe“ (unten, mit dem Daumen erreichbar). */
+@Composable
+internal fun GrosserKnopf(icon: ImageVector, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /** Einfachauswahl als Chips; erneutes Antippen hebt die Auswahl auf. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -163,15 +181,17 @@ fun AuswahlChips(
     gewaehlt: String,
     onWahl: (String) -> Unit,
 ) {
+    val gross = LocalGrosseKnoepfe.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             optionen.forEach { o ->
                 val aktiv = o == gewaehlt
                 FilterChip(
+                    modifier = if (gross) Modifier.heightIn(min = 52.dp) else Modifier,
                     selected = aktiv,
                     onClick = { onWahl(if (aktiv) "" else o) },
-                    label = { Text(o) },
+                    label = { Text(o, style = if (gross) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge) },
                     leadingIcon = if (aktiv) {
                         { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     } else {

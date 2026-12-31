@@ -77,6 +77,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -175,6 +177,18 @@ fun EinsaetzeScreen(
         auswahl = emptySet()
     }
     ZurueckTaste(aktiv = auswahlModus) { auswahlBeenden() }
+
+    val gross = LocalGrosseKnoepfe.current
+    val neuIcon = when {
+        !laeuftEinsatz -> Icons.Filled.Add
+        einsatzBeendet -> Icons.Filled.Check
+        else -> Icons.Filled.PlayArrow
+    }
+    val neuText = when {
+        !laeuftEinsatz -> "Neuer Einsatz"
+        einsatzBeendet -> "Einsatz abschließen"
+        else -> "Einsatz fortsetzen"
+    }
 
     Scaffold(
         topBar = {
@@ -301,30 +315,17 @@ fun EinsaetzeScreen(
             }
         },
         floatingActionButton = {
-            if (!auswahlModus) {
+            if (!auswahlModus && !gross) {
                 ExtendedFloatingActionButton(
                     onClick = onNeu,
-                    icon = {
-                        Icon(
-                            when {
-                                !laeuftEinsatz -> Icons.Filled.Add
-                                einsatzBeendet -> Icons.Filled.Check
-                                else -> Icons.Filled.PlayArrow
-                            },
-                            contentDescription = null,
-                        )
-                    },
-                    text = {
-                        Text(
-                            when {
-                                !laeuftEinsatz -> "Neuer Einsatz"
-                                einsatzBeendet -> "Einsatz abschließen"
-                                else -> "Einsatz fortsetzen"
-                            },
-                        )
-                    },
+                    icon = { Icon(neuIcon, contentDescription = null) },
+                    text = { Text(neuText) },
                 )
             }
+        },
+        bottomBar = {
+            // Große Knöpfe: über die ganze Breite, gut mit dem Daumen erreichbar.
+            if (!auswahlModus && gross) GrosserKnopf(neuIcon, neuText, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), onClick = onNeu)
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -545,9 +546,10 @@ private fun WischHintergrund(richtung: SwipeToDismissBoxValue) {
     }
 }
 
+/** Ein Einsatz als Karte; mit „Bunte Einsatz-Karten“ tragen Rand und Symbol die Farbe der Einsatzart. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EinsatzKarte(
+internal fun EinsatzKarte(
     e: Einsatz,
     heute: LocalDate,
     modifier: Modifier = Modifier,
@@ -558,6 +560,7 @@ private fun EinsatzKarte(
     onClick: () -> Unit,
 ) {
     val form = RoundedCornerShape(16.dp)
+    val stil = if (LocalBunteKarten.current) einsatzartStil(e.einsatzart) else null
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (gewaehlt) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
@@ -572,7 +575,15 @@ private fun EinsatzKarte(
                 if (aktionen.isNotEmpty()) customActions = aktionen
             },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = if (stil == null) {
+                Modifier
+            } else {
+                Modifier.drawBehind { drawRect(stil.farbe, size = Size(5.dp.toPx(), size.height)) }
+            },
+        ) {
+            if (stil != null && !auswahlModus) EinsatzartSymbol(stil, Modifier.padding(start = 16.dp), groesse = 36.dp)
             if (auswahlModus) {
                 Icon(
                     if (gewaehlt) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
@@ -641,7 +652,7 @@ private fun KartenInhalt(e: Einsatz, heute: LocalDate, modifier: Modifier = Modi
             tage != null && tage in 0..30 && e.fehlendeAngaben().isNotEmpty()
         }
         if (hatOrt || hatTransport || hatRth || hatNotiz || unvollstaendig) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hatOrt) Merkmal(Icons.Filled.Place, e.ort, Modifier.weight(1f, fill = false))
                 if (hatTransport) Merkmal(Icons.Filled.LocalHospital, e.krankenhaus.ifBlank { "Transport" }, Modifier.weight(1f, fill = false))
                 if (hatRth) Merkmal(Icons.Filled.Flight, e.rth.substringBefore("|").trim(), Modifier.weight(1f, fill = false))

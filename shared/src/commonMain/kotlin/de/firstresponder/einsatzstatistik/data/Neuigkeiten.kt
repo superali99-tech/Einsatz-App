@@ -5,6 +5,20 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.9.0",
+        listOf(
+            "Frohes neues Jahr 2027! Neues App-Symbol und ein festliches Design in Nachtblau und Gold mit Feuerwerk. " +
+                "Es endet von selbst am 15. Januar und lässt sich unter „Mehr → Einstellungen → Darstellung“ ausschalten.",
+            "Neue Startseite mit Kacheln: großer Knopf „Neuer Einsatz“, Einsätze im Monat und im Jahr, Dienststunden, " +
+                "unvollständige Einsätze und dein letzter Einsatz. Antippen führt direkt dorthin.",
+            "Bunte Einsatz-Karten: Jede Einsatzart hat ihre eigene Farbe und ihr eigenes Symbol.",
+            "Nachtdienst-Modus: ganz schwarz mit gedämpftem Rot, damit das Handy nachts nicht blendet. Auf Wunsch " +
+                "schaltet er sich abends von selbst ein und morgens wieder aus.",
+            "Große Knöpfe: größere Tippflächen, „Neuer Einsatz“ und „Speichern“ unten über die ganze Breite – gut mit " +
+                "einer Hand oder mit Handschuhen. Einschalten unter „Darstellung“.",
+        ),
+    ),
+    Neuigkeit(
         "1.8.0",
         listOf(
             "Neu und freiwillig: „Cloud & KI“ unter „Mehr“. Mit einem Verbindungslink gleicht die App Einsätze, " +

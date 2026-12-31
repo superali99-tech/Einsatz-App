@@ -30,6 +30,8 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -458,6 +460,55 @@ class Version16ViewModelTest {
         assertEquals(Sortierung.DAUER, wieder.sortierung)
         assertEquals(Akzent.LILA, wieder.akzent)
         assertEquals(Schriftgroesse.SEHR_GROSS, wieder.schrift)
+    }
+
+    // ------------------------------------------------------------------ Aussehen (1.9.0)
+
+    @Test
+    fun aussehenBleibtGemerktUndWirdMitAllenDatenGeloescht() {
+        val p = geraet()
+        val vm = vm(p)
+        val nachts = LocalTime(23, 0)
+        val neujahr = LocalDate(2027, 1, 1)
+        assertEquals(Nachtmodus.AUS, vm.nachtmodus)
+        assertFalse(vm.nachtAktiv(nachts))
+        assertTrue(vm.bunteKarten)
+        assertFalse(vm.grosseKnoepfe)
+        assertTrue(vm.festlichAktiv(neujahr))
+        assertFalse(vm.festlichAktiv(LocalDate(2027, 2, 1)))
+
+        vm.nachtmodusSetzen(Nachtmodus.AUTO)
+        assertTrue(vm.nachtAktiv(nachts))
+        assertFalse(vm.nachtAktiv(LocalTime(12, 0)))
+        vm.nachtZeitSetzen(von = "23:30")
+        assertFalse(vm.nachtAktiv(nachts))
+        vm.bunteKartenSetzen(false)
+        vm.grosseKnoepfeSetzen(true)
+        vm.festlichSetzen(false, neujahr)
+
+        val wieder = vm(p)
+        assertEquals(Nachtmodus.AUTO, wieder.nachtmodus)
+        assertEquals("23:30", wieder.nachtVon)
+        assertEquals("06:00", wieder.nachtBis)
+        assertFalse(wieder.bunteKarten)
+        assertTrue(wieder.grosseKnoepfe)
+        assertFalse(wieder.festlichAktiv(neujahr))
+        // Ausgeschaltet gilt nur für dieses Neujahr.
+        assertTrue(wieder.festlichAktiv(LocalDate(2028, 1, 1)))
+        wieder.festlichSetzen(true, neujahr)
+        assertTrue(wieder.festlichAktiv(neujahr))
+        wieder.nachtmodusSetzen(Nachtmodus.AN)
+        assertTrue(wieder.nachtAktiv(LocalTime(12, 0)))
+
+        wieder.allesLoeschen()
+        warten("zurückgesetzt") { wieder.nachtmodus == Nachtmodus.AUS && !wieder.grosseKnoepfe }
+        assertEquals("21:00", wieder.nachtVon)
+        assertTrue(wieder.bunteKarten)
+        val danach = vm(p)
+        assertEquals(Nachtmodus.AUS, danach.nachtmodus)
+        assertEquals("21:00", danach.nachtVon)
+        assertTrue(danach.bunteKarten)
+        assertFalse(danach.grosseKnoepfe)
     }
 
     // ------------------------------------------------------------------ Hilfen

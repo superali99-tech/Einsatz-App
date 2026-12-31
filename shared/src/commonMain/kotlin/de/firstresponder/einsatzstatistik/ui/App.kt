@@ -20,13 +20,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -58,6 +61,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.firstresponder.einsatzstatistik.AppViewModel
@@ -66,6 +70,10 @@ import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Dienst
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.logik.EinsatzFilter
+import de.firstresponder.einsatzstatistik.logik.alsIso
+import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.monatsFilter
+import de.firstresponder.einsatzstatistik.logik.plusTage
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
 import de.firstresponder.einsatzstatistik.plattform.rememberTeilen
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
@@ -73,6 +81,7 @@ import kotlinx.coroutines.launch
 import de.firstresponder.einsatzstatistik.logik.zeitpunktDeutsch
 
 enum class Bereich(val titel: String, val icon: ImageVector, val iconAktiv: ImageVector) {
+    START("Start", Icons.Outlined.Home, Icons.Filled.Home),
     EINSAETZE("Einsätze", Icons.AutoMirrored.Outlined.ListAlt, Icons.AutoMirrored.Filled.ListAlt),
     STATISTIK("Statistik", Icons.Outlined.BarChart, Icons.Filled.BarChart),
     STAMMDATEN("Stammdaten", Icons.Outlined.Tune, Icons.Filled.Tune),
@@ -83,7 +92,7 @@ enum class Bereich(val titel: String, val icon: ImageVector, val iconAktiv: Imag
 fun EinsatzApp(vm: AppViewModel) {
     val daten by vm.daten.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var bereich by rememberSaveable { mutableStateOf(Bereich.EINSAETZE) }
+    var bereich by rememberSaveable { mutableStateOf(Bereich.START) }
 
     LaunchedEffect(vm) {
         launch {
@@ -110,8 +119,8 @@ fun EinsatzApp(vm: AppViewModel) {
         vm.listeWaehlen -> Phase.LISTE
         else -> Phase.APP
     }
-    // Nach dem Abmelden oder Löschen beginnt man wieder bei den Einsätzen.
-    LaunchedEffect(phase) { if (phase == Phase.ANMELDEN) bereich = Bereich.EINSAETZE }
+    // Nach dem Abmelden oder Löschen beginnt man wieder auf der Startseite.
+    LaunchedEffect(phase) { if (phase == Phase.ANMELDEN) bereich = Bereich.START }
 
     val rechtsSeite = vm.rechtsSeite
     val letzteRechtsSeite = remember { arrayOfNulls<RechtsSeite>(1) }
@@ -230,6 +239,31 @@ private fun HauptBereich(
             modifier = if (ueberBereichen) Modifier.clearAndSetSemantics { } else Modifier,
         ) { b ->
             when (b) {
+                Bereich.START -> StartScreen(
+                    daten = daten,
+                    vorname = vm.konto?.vorname,
+                    snackbar = snackbar,
+                    aktionen = StartAktionen(
+                        neuerEinsatz = vm::neuerEinsatz,
+                        dienste = vm::dienstSeiteOeffnen,
+                        alarmText = { vm.alarmTextOeffnen() },
+                        einsatzOeffnen = vm::bearbeiten,
+                        monatZeigen = {
+                            vm.listenFilterSetzen(monatsFilter(heute()))
+                            onBereich(Bereich.EINSAETZE)
+                        },
+                        statistik = { onBereich(Bereich.STATISTIK) },
+                        unvollstaendige = {
+                            val heute = heute()
+                            vm.listenFilterSetzen(EinsatzFilter(von = heute.plusTage(-30).alsIso(), nurUnvollstaendig = true))
+                            onBereich(Bereich.EINSAETZE)
+                        },
+                        rueckblick = { rueckblickJahr = it },
+                    ),
+                    laeuftEinsatz = entwurf != null && !vm.editorSichtbar,
+                    einsatzBeendet = entwurf != null && entwurf.ende.isNotBlank(),
+                    kopf = { EinsaetzeKopf(vm, daten) },
+                )
                 Bereich.EINSAETZE -> EinsaetzeScreen(
                     daten = daten,
                     onNeu = vm::neuerEinsatz,
@@ -446,7 +480,7 @@ private fun updateBannerTexte(vm: AppViewModel, u: VerfuegbaresUpdate): Pair<Str
 }
 
 /**
- * Grundgerüst der App: untere Leiste und die vier Bereiche mit ruhigem Übergang (kurzes
+ * Grundgerüst der App: untere Leiste und die fünf Bereiche mit ruhigem Übergang (kurzes
  * Einblenden, nichts wackelt). Jeder Bereich behält beim Wechseln seinen Zustand (z. B. die Scrollposition).
  */
 @Composable
@@ -486,6 +520,7 @@ private fun AnimatedContentTransitionScope<Bereich>.bereichsWechsel(): ContentTr
 @Composable
 private fun UntereLeiste(aktiv: Bereich, onWahl: (Bereich) -> Unit, mehrPunkt: Boolean) {
     val haptik = LocalHapticFeedback.current
+    val gross = LocalGrosseKnoepfe.current
     NavigationBar {
         Bereich.entries.forEach { b ->
             val gewaehlt = aktiv == b
@@ -499,10 +534,22 @@ private fun UntereLeiste(aktiv: Bereich, onWahl: (Bereich) -> Unit, mehrPunkt: B
                 },
                 icon = {
                     BadgedBox(badge = { if (b == Bereich.MEHR && mehrPunkt) Badge() }) {
-                        Icon(if (gewaehlt) b.iconAktiv else b.icon, contentDescription = null)
+                        Icon(
+                            if (gewaehlt) b.iconAktiv else b.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(if (gross) 30.dp else 24.dp),
+                        )
                     }
                 },
-                label = { Text(b.titel, fontWeight = if (gewaehlt) FontWeight.SemiBold else null) },
+                label = {
+                    Text(
+                        b.titel,
+                        fontWeight = if (gewaehlt) FontWeight.SemiBold else null,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                    )
+                },
             )
         }
     }

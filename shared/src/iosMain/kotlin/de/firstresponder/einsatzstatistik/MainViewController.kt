@@ -8,6 +8,7 @@ import de.firstresponder.einsatzstatistik.plattform.STANDORT
 import de.firstresponder.einsatzstatistik.plattform.urlEingabe
 import de.firstresponder.einsatzstatistik.ui.EinsatzApp
 import de.firstresponder.einsatzstatistik.ui.EinsatzTheme
+import de.firstresponder.einsatzstatistik.ui.uhrAussehen
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSURL
 import platform.UIKit.UIStatusBarStyle
@@ -94,16 +95,27 @@ private class Huelle : UIViewController(nibName = null, bundle = null) {
     private val inhalt: UIViewController = ComposeUIViewController {
         val vm = IosApp.vm
         val systemDunkel = isSystemInDarkTheme()
-        val d = when (vm.darstellung) {
+        val uhr = uhrAussehen(vm)
+        // Im Nachtdienst-Modus sind auch Tastatur und Systemdialoge dunkel.
+        val gewuenscht = if (uhr.nacht) Darstellung.DUNKEL else vm.darstellung
+        val d = when (gewuenscht) {
             Darstellung.DUNKEL -> true
             Darstellung.HELL -> false
             Darstellung.SYSTEM -> systemDunkel
         }
         SideEffect {
             dunkel = d
-            if (darstellung != vm.darstellung) darstellung = vm.darstellung
+            if (darstellung != gewuenscht) darstellung = gewuenscht
         }
-        EinsatzTheme(dunkel = d, akzent = vm.akzent, schrift = vm.schrift) {
+        EinsatzTheme(
+            dunkel = d,
+            akzent = vm.akzent,
+            schrift = vm.schrift,
+            nacht = uhr.nacht,
+            grosseKnoepfe = vm.grosseKnoepfe,
+            bunteKarten = vm.bunteKarten,
+            festlich = uhr.festlich,
+        ) {
             EinsatzApp(vm)
         }
     }

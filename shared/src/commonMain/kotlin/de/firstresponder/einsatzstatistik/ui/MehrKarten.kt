@@ -13,7 +13,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -41,15 +45,21 @@ import androidx.compose.ui.unit.dp
 import de.firstresponder.einsatzstatistik.Akzent
 import de.firstresponder.einsatzstatistik.AppViewModel
 import de.firstresponder.einsatzstatistik.Darstellung
+import de.firstresponder.einsatzstatistik.Nachtmodus
 import de.firstresponder.einsatzstatistik.Schriftgroesse
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.PAPIERKORB_TAGE
+import de.firstresponder.einsatzstatistik.logik.NEUJAHR_BIS_TAG
+import de.firstresponder.einsatzstatistik.logik.alsText
+import de.firstresponder.einsatzstatistik.logik.heute
+import de.firstresponder.einsatzstatistik.logik.neujahr
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
+import de.firstresponder.einsatzstatistik.logik.zeitAus
 
 /** Hell/Dunkel, Akzentfarbe und Schriftgröße. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DarstellungKarte(vm: AppViewModel) {
+fun DarstellungKarte(vm: AppViewModel) {
     AbschnittKarte("Darstellung", icon = Icons.Filled.Palette) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val alle = Darstellung.entries
@@ -66,6 +76,32 @@ internal fun DarstellungKarte(vm: AppViewModel) {
             "Dunkel entspricht den Farben der Excel-Vorlage. „System“ folgt der Einstellung des Handys.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        NachtdienstWahl(vm)
+        val heute = heute()
+        neujahr(heute)?.let { jahr ->
+            SchalterZeile(
+                icon = Icons.Filled.Celebration,
+                titel = "Neujahrs-Design $jahr",
+                text = "Nachtblau und Gold mit Feuerwerk. Endet von selbst am $NEUJAHR_BIS_TAG. Januar. " +
+                    "Solange es an ist, gelten seine Farben statt der Farbe unten.",
+                an = vm.festlichAktiv(heute),
+                onAendern = { vm.festlichSetzen(it, heute) },
+            )
+        }
+        SchalterZeile(
+            icon = Icons.Filled.ColorLens,
+            titel = "Bunte Einsatz-Karten",
+            text = "Jede Einsatzart hat in der Liste ihre eigene Farbe und ihr eigenes Symbol.",
+            an = vm.bunteKarten,
+            onAendern = vm::bunteKartenSetzen,
+        )
+        SchalterZeile(
+            icon = Icons.Filled.TouchApp,
+            titel = "Große Knöpfe",
+            text = "Größere Tippflächen und die wichtigsten Knöpfe unten über die ganze Breite – gut mit einer Hand oder mit Handschuhen.",
+            an = vm.grosseKnoepfe,
+            onAendern = vm::grosseKnoepfeSetzen,
         )
         Text("Farbe", style = MaterialTheme.typography.titleSmall)
         val dunkel = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -126,6 +162,53 @@ internal fun DarstellungKarte(vm: AppViewModel) {
             "Zusätzlich zur Schriftgröße des Handys – hilft im Einsatz und bei wenig Licht.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Nachtdienst-Modus: aus, automatisch in einem Zeitraum oder immer an. */
+@Composable
+private fun NachtdienstWahl(vm: AppViewModel) {
+    var zeitFuer by remember { mutableStateOf<Boolean?>(null) } // true = Beginn, false = Ende
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text("  Nachtdienst-Modus", style = MaterialTheme.typography.titleSmall)
+    }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        val alle = Nachtmodus.entries
+        alle.forEachIndexed { i, n ->
+            SegmentedButton(
+                selected = vm.nachtmodus == n,
+                onClick = { vm.nachtmodusSetzen(n) },
+                shape = SegmentedButtonDefaults.itemShape(i, alle.size),
+                label = { Text(n.titel, maxLines = 1) },
+            )
+        }
+    }
+    if (vm.nachtmodus == Nachtmodus.AUTO) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KlickFeld(label = "Von", wert = vm.nachtVon, onClick = { zeitFuer = true }, modifier = Modifier.weight(1f))
+            KlickFeld(label = "Bis", wert = vm.nachtBis, onClick = { zeitFuer = false }, modifier = Modifier.weight(1f))
+        }
+    }
+    Text(
+        if (vm.nachtmodus == Nachtmodus.AUTO && vm.nachtVon == vm.nachtBis) {
+            "Beginn und Ende sind gleich – so schaltet er sich nie ein."
+        } else {
+            "Ganz schwarz mit gedämpftem Rot, damit das Handy nachts nicht blendet."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    zeitFuer?.let { beginn ->
+        ZeitDialog(
+            titel = if (beginn) "Nachtdienst-Modus ab" else "Nachtdienst-Modus bis",
+            initial = zeitAus(if (beginn) vm.nachtVon else vm.nachtBis),
+            onOk = {
+                if (beginn) vm.nachtZeitSetzen(von = it.alsText()) else vm.nachtZeitSetzen(bis = it.alsText())
+                zeitFuer = null
+            },
+            onAbbrechen = { zeitFuer = null },
         )
     }
 }
