@@ -2,19 +2,18 @@
   "format": 1,
   "seite": "https://github.com/superali99-tech/Einsatz-App/tree/HEAD/updates",
   "android": {
-    "version": "1.9.0",
-    "versionsnummer": 11,
-    "titel": "Version 1.9.0",
+    "version": "1.10.0",
+    "versionsnummer": 12,
+    "titel": "Version 1.10.0",
     "neuerungen": [
-      "Frohes neues Jahr 2027! Neues App-Symbol und ein festliches Design in Nachtblau und Gold mit Feuerwerk. Es endet von selbst am 15. Januar und lässt sich unter „Mehr → Einstellungen → Darstellung“ ausschalten.",
-      "Neue Startseite mit Kacheln: großer Knopf „Neuer Einsatz“, Einsätze im Monat und im Jahr, Dienststunden, unvollständige Einsätze und dein letzter Einsatz. Antippen führt direkt dorthin.",
-      "Bunte Einsatz-Karten: Jede Einsatzart hat ihre eigene Farbe und ihr eigenes Symbol.",
-      "Nachtdienst-Modus: ganz schwarz mit gedämpftem Rot, damit das Handy nachts nicht blendet. Auf Wunsch schaltet er sich abends von selbst ein und morgens wieder aus.",
-      "Große Knöpfe: größere Tippflächen, „Neuer Einsatz“ und „Speichern“ unten über die ganze Breite – gut mit einer Hand oder mit Handschuhen. Einschalten unter „Darstellung“."
+      "Erfolge: Abzeichen in Bronze, Silber und Gold – für Einsätze, Nachteinsätze, Wochenenden, Festtage, Dienststunden, Kilometer und mehr. Du siehst, wann du sie geschafft hast und wie viel bis zur nächsten Stufe fehlt.",
+      "Eigene Ziele: zum Beispiel 40 Dienststunden im Monat. Ein Ring auf der Startseite und in der Statistik zeigt, wie weit du bist.",
+      "Jahreskalender unter „Statistik → Monate & Jahre“: das ganze Jahr als kleine Kästchen, je mehr Einsätze an einem Tag, desto kräftiger die Farbe. Tag antippen und die Einsätze ansehen.",
+      "Statistik als Bild: Monat oder Jahr aussuchen, Farbe wählen und an WhatsApp oder den Status schicken. Auf dem Bild stehen nur Zahlen – keine Orte, Namen oder Angaben zu Patienten."
     ],
-    "datei": "Einsatz-App-1.9.0.apk",
-    "sha256": "23477c8d9ed7d973d84904464f2fcee0b05941cf64dfbd5b7351f834f14ae646",
-    "groesse": 2388690
+    "datei": "Einsatz-App-1.10.0.apk",
+    "sha256": "f532cfe6381f37994f714ce7cf67386dc72805179cf9614e46b5f10b5b49465e",
+    "groesse": 2421462
   },
   "iphone": {
     "version": "1.7.0",
