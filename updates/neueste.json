@@ -16,18 +16,17 @@
     "groesse": 2503526
   },
   "iphone": {
-    "version": "1.7.0",
-    "versionsnummer": 9,
-    "titel": "Version 1.7.0",
+    "version": "1.12.0",
+    "versionsnummer": 14,
+    "titel": "Version 1.12.0",
     "neuerungen": [
-      "Kollegen einladen mit Code: „Einladung senden“ verschickt eine Nachricht mit Einladungscode – per WhatsApp, SMS oder E-Mail. Eine Datei ist nicht mehr nötig.",
-      "Einladung bekommen? Nachricht kopieren und bei „Einladungscode eingeben“ einfügen – unter „Mehr → Kollegen einladen“ oder gleich beim ersten Start. Die App zeigt sofort, was drin ist.",
-      "Auf Android geht es auch über „Teilen“ direkt an die Einsatz-App. Die App-Datei (APK) schickst du mit einem eigenen Knopf.",
-      "„Meine Listen ersetzen“ behält deine Besatzung, wenn die Einladung keine enthält.",
-      "Ältere Einladungsdateien lassen sich weiter öffnen. Die Datenschutzerklärung erklärt den Einladungscode."
+      "„Mehr“ ist neu geordnet: eine Übersicht mit Kacheln statt einer langen Seite. Jede Kachel öffnet ihre eigene kurze Seite, zum Beispiel „Daten & Backup“, „Aussehen“ oder „Updates“.",
+      "Funktionssuche: unter „Mehr“ oben eintippen, was du suchst, zum Beispiel „Backup“, „Schrift“ oder „Papierkorb“. Ein Tipp auf den Treffer öffnet die Funktion. Kleine Tippfehler machen nichts.",
+      "Neuer Update-Balken: Du siehst Prozent, geladene MB, ungefähr wie lange es noch dauert und welcher Schritt gerade läuft – auch auf der Startseite.",
+      "Klappt das Laden eines Updates nicht, steht der Grund da, mit „Nochmal versuchen“."
     ],
-    "datei": "Einsatz-App-1.7.0.ipa",
-    "sha256": "041c5e9b441e245cf85ae700fdaa1f0f14bf3ebd0044fac7a9964090578f45c9",
-    "groesse": 16474919
+    "datei": "Einsatz-App-1.12.0.ipa",
+    "sha256": "3179c7d69858741c11223f87016649bc2b69811cce54c79a648b0071821537ad",
+    "groesse": 18754542
   }
 }
