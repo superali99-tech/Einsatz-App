@@ -153,9 +153,20 @@ fun PulsPunkt(farbe: Color) {
     }
 }
 
-/** Hinweis über der Einsatzliste, wenn eine neue Version bereitsteht ([titel] und [text] je nach Stand). */
+/**
+ * Hinweis über der Einsatzliste, wenn eine neue Version bereitsteht ([titel] und [text] je nach Stand).
+ * [laedt]: mit Balken, der zeigt, wie weit sie geladen ist ([anteil] 0..1, null = noch keine Verbindung).
+ */
 @Composable
-fun UpdateBanner(titel: String, text: String, onAnsehen: () -> Unit, onSpaeter: () -> Unit, modifier: Modifier = Modifier) {
+fun UpdateBanner(
+    titel: String,
+    text: String,
+    onAnsehen: () -> Unit,
+    onSpaeter: () -> Unit,
+    modifier: Modifier = Modifier,
+    laedt: Boolean = false,
+    anteil: Float? = null,
+) {
     val vordergrund = MaterialTheme.colorScheme.onTertiaryContainer
     Card(
         onClick = onAnsehen,
@@ -178,6 +189,7 @@ fun UpdateBanner(titel: String, text: String, onAnsehen: () -> Unit, onSpaeter: 
                     style = MaterialTheme.typography.bodySmall,
                     color = vordergrund.copy(alpha = 0.8f),
                 )
+                if (laedt) Balken(anteil, vordergrund, Modifier.padding(top = 8.dp, bottom = 2.dp), hoehe = 10.dp)
             }
             IconButton(onClick = onSpaeter) {
                 Icon(Icons.Filled.Close, contentDescription = "Später", tint = vordergrund)

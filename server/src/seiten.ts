@@ -75,7 +75,7 @@ export interface KoppelSeite {
 }
 
 const DATENSCHUTZ_HINWEIS =
-  "Was mit den Daten passiert, steht in der Einsatz-App unter <i>Mehr → Infos &amp; Rechtliches → Datenschutzerklärung</i> (Abschnitt 6).";
+  "Was mit den Daten passiert, steht in der Einsatz-App unter <i>Mehr → Sicherheit → Datenschutzerklärung</i> (Abschnitt 6).";
 
 const RECHTE_TEXT: Record<string, string> = {
   "einsaetze:lesen": "Einsätze, Dienste, Vorlagen und Stammdaten lesen, Statistiken berechnen",

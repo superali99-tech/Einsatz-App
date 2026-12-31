@@ -2,19 +2,18 @@
   "format": 1,
   "seite": "https://github.com/superali99-tech/Einsatz-App/tree/HEAD/updates",
   "android": {
-    "version": "1.11.0",
-    "versionsnummer": 13,
-    "titel": "Version 1.11.0",
+    "version": "1.12.0",
+    "versionsnummer": 14,
+    "titel": "Version 1.12.0",
     "neuerungen": [
-      "Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm 14 Uhr 20“ sagen. Die App zeigt, was sie verstanden hat, und füllt das Formular aus. Fahrzeuge, Orte, Stichwörter und Namen erkennt sie aus deinen Stammdaten.",
-      "Checklisten zum Abhaken: Fahrzeugcheck, Nach dem Einsatz und Desinfektion als Vorschlag, dazu eigene Listen. Auf Wunsch erinnert die Startseite bei Dienstbeginn daran.",
-      "Material: beim Einsatz antippen, was du verbraucht hast. Daraus entsteht die Liste „Auffüllen“ – zum Abhaken oder Verschicken.",
-      "Fortbildungen & Fristen: Stunden sammeln und Nachweise mit Ablaufdatum eintragen, zum Beispiel die Führerschein-Kontrolle. Die App erinnert dich rechtzeitig vorher.",
-      "Die Datenschutzerklärung beschreibt die neuen Angaben und die Spracheingabe."
+      "„Mehr“ ist neu geordnet: eine Übersicht mit Kacheln statt einer langen Seite. Jede Kachel öffnet ihre eigene kurze Seite, zum Beispiel „Daten & Backup“, „Aussehen“ oder „Updates“.",
+      "Funktionssuche: unter „Mehr“ oben eintippen, was du suchst, zum Beispiel „Backup“, „Schrift“ oder „Papierkorb“. Ein Tipp auf den Treffer öffnet die Funktion. Kleine Tippfehler machen nichts.",
+      "Neuer Update-Balken: Du siehst Prozent, geladene MB, ungefähr wie lange es noch dauert und welcher Schritt gerade läuft – auch auf der Startseite.",
+      "Klappt das Laden eines Updates nicht, steht der Grund da, mit „Nochmal versuchen“."
     ],
-    "datei": "Einsatz-App-1.11.0.apk",
-    "sha256": "e955d48a2a30f068200ff72a15846074972795470edc1a1f3b56866ee876011c",
-    "groesse": 2470758
+    "datei": "Einsatz-App-1.12.0.apk",
+    "sha256": "d11bab2f826360d4bf57e17ce95932649a6783b9b1628298e4a8ca198d187704",
+    "groesse": 2503526
   },
   "iphone": {
     "version": "1.7.0",

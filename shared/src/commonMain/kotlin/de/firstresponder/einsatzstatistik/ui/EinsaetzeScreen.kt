@@ -362,7 +362,7 @@ fun EinsaetzeScreen(
                     icon = Icons.Filled.MedicalServices,
                     titel = "Noch keine Einsätze erfasst",
                     text = "Tippe auf „Neuer Einsatz“, um den ersten Einsatz zu dokumentieren. " +
-                        "Bestehende Einsätze aus der Excel-Tabelle lassen sich unter „Mehr“ importieren.",
+                        "Bestehende Einsätze aus der Excel-Tabelle lassen sich unter „Mehr → Daten & Backup“ importieren.",
                 )
                 gefiltert.isEmpty() -> LeerZustand(
                     icon = Icons.Filled.Search,

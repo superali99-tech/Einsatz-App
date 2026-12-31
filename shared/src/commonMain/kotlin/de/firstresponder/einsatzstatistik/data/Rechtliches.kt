@@ -135,12 +135,12 @@ object Rechtliches {
                         add(
                             if (ios) {
                                 "• „Aktualisieren“ öffnet die Download-Seite im Browser. Die automatische Suche lässt " +
-                                    "sich unter Mehr → Einstellungen → Updates ausschalten."
+                                    "sich unter Mehr → Updates ausschalten."
                             } else {
                                 "• Automatische Updates: Gibt es eine neue Version, lädt die App sie von GitHub und " +
                                     "installiert sie, sobald du die App verlässt – nie während eines laufenden Einsatzes. " +
                                     "Vorher prüft sie, ob die Datei vollständig, unverändert und mit demselben Schlüssel " +
-                                    "signiert ist wie die installierte App. Unter Mehr → Einstellungen → Updates kannst " +
+                                    "signiert ist wie die installierte App. Unter Mehr → Updates kannst " +
                                     "du das ausschalten; dann lädt die App erst, wenn du „Aktualisieren“ tippst."
                             },
                         )

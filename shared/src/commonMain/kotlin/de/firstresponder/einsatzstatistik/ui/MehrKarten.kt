@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -56,11 +57,10 @@ import de.firstresponder.einsatzstatistik.logik.neujahr
 import de.firstresponder.einsatzstatistik.logik.zahlDeutsch
 import de.firstresponder.einsatzstatistik.logik.zeitAus
 
-/** Hell/Dunkel, Akzentfarbe und Schriftgröße. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Hell/Dunkel, Nachtdienst-Modus und Neujahrs-Design. */
 @Composable
-fun DarstellungKarte(vm: AppViewModel) {
-    AbschnittKarte("Darstellung", icon = Icons.Filled.Palette) {
+internal fun HellDunkelKarte(vm: AppViewModel) {
+    AbschnittKarte("Hell & dunkel", icon = Icons.Filled.DarkMode) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val alle = Darstellung.entries
             alle.forEachIndexed { i, d ->
@@ -89,21 +89,14 @@ fun DarstellungKarte(vm: AppViewModel) {
                 onAendern = { vm.festlichSetzen(it, heute) },
             )
         }
-        SchalterZeile(
-            icon = Icons.Filled.ColorLens,
-            titel = "Bunte Einsatz-Karten",
-            text = "Jede Einsatzart hat in der Liste ihre eigene Farbe und ihr eigenes Symbol.",
-            an = vm.bunteKarten,
-            onAendern = vm::bunteKartenSetzen,
-        )
-        SchalterZeile(
-            icon = Icons.Filled.TouchApp,
-            titel = "Große Knöpfe",
-            text = "Größere Tippflächen und die wichtigsten Knöpfe unten über die ganze Breite – gut mit einer Hand oder mit Handschuhen.",
-            an = vm.grosseKnoepfe,
-            onAendern = vm::grosseKnoepfeSetzen,
-        )
-        Text("Farbe", style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Akzentfarbe und bunte Einsatz-Karten. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FarbeKarte(vm: AppViewModel) {
+    AbschnittKarte("Farbe", icon = Icons.Filled.Palette) {
         val dunkel = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Akzent.entries.forEach { a ->
@@ -143,10 +136,20 @@ fun DarstellungKarte(vm: AppViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.FormatSize, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Text("  Schriftgröße", style = MaterialTheme.typography.titleSmall)
-        }
+        SchalterZeile(
+            icon = Icons.Filled.ColorLens,
+            titel = "Bunte Einsatz-Karten",
+            text = "Jede Einsatzart hat in der Liste ihre eigene Farbe und ihr eigenes Symbol.",
+            an = vm.bunteKarten,
+            onAendern = vm::bunteKartenSetzen,
+        )
+    }
+}
+
+/** Schriftgröße und große Knöpfe. */
+@Composable
+internal fun GroesseKarte(vm: AppViewModel) {
+    AbschnittKarte("Schrift & Knöpfe", icon = Icons.Filled.FormatSize) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val alle = Schriftgroesse.entries
             alle.forEachIndexed { i, s ->
@@ -159,9 +162,16 @@ fun DarstellungKarte(vm: AppViewModel) {
             }
         }
         Text(
-            "Zusätzlich zur Schriftgröße des Handys – hilft im Einsatz und bei wenig Licht.",
+            "Schriftgröße zusätzlich zu der des Handys – hilft im Einsatz und bei wenig Licht.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SchalterZeile(
+            icon = Icons.Filled.TouchApp,
+            titel = "Große Knöpfe",
+            text = "Größere Tippflächen und die wichtigsten Knöpfe unten über die ganze Breite – gut mit einer Hand oder mit Handschuhen.",
+            an = vm.grosseKnoepfe,
+            onAendern = vm::grosseKnoepfeSetzen,
         )
     }
 }

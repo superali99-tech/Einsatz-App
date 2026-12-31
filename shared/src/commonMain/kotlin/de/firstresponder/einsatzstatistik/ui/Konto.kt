@@ -1064,7 +1064,7 @@ fun KollegenKarte(vm: AppViewModel, daten: AppDaten) {
         Text(
             "Die Nachricht im Chat lange drücken → Kopieren, dann hier einfügen." +
                 (if (KANN_APP_MITSENDEN) " Bietet die Chat-App „Teilen“ an, geht auch: Teilen → Einsatz-App." else "") +
-                " Ältere Einladungsdateien öffnest du unter „Daten sichern & austauschen“.",
+                " Ältere Einladungsdateien öffnest du unter „Mehr → Daten & Backup“.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

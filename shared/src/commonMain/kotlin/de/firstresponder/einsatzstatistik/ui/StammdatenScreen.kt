@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import androidx.compose.runtime.LaunchedEffect
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,7 @@ import de.firstresponder.einsatzstatistik.data.ListenTyp
 import de.firstresponder.einsatzstatistik.data.Person
 import de.firstresponder.einsatzstatistik.data.Stichwort
 
-private fun ListenTyp.icon(): ImageVector = when (this) {
+internal fun ListenTyp.icon(): ImageVector = when (this) {
     ListenTyp.DRK -> Icons.Filled.DirectionsCar
     ListenTyp.HLR -> Icons.Filled.LocalShipping
     ListenTyp.KLINIKEN -> Icons.Filled.LocalHospital
@@ -94,6 +95,13 @@ fun StammdatenScreen(
     startSeite: String? = null,
 ) {
     var offen by rememberSaveable { mutableStateOf(startSeite) }
+    // Von der Funktionssuche: gleich die richtige Liste öffnen.
+    LaunchedEffect(vm.stammdatenSeite) {
+        vm.stammdatenSeite?.let {
+            offen = it
+            vm.stammdatenSeiteGezeigt()
+        }
+    }
     val schluessel = offen
     val typ = schluessel?.let { ListenTyp.ausSchluessel(it) }
     if (schluessel == "vorlagen") {

@@ -159,7 +159,8 @@ fun EinsatzApp(vm: AppViewModel) {
 
         if (gesperrt) SperrBildschirm(vm)
     }
-    ZurueckTaste(aktiv = rechtsSeite != null) { vm.rechtsSeiteSchliessen() }
+    // Erst beim Öffnen dazu: So kommt sie vor der Zurück-Taste der Seite darunter dran.
+    if (rechtsSeite != null) ZurueckTaste { vm.rechtsSeiteSchliessen() }
     if (gesperrt) return
 
     // Nach dem Update auf eine Version mit neuen Texten einmal zustimmen (erst nach „Was ist neu“).
@@ -240,7 +241,11 @@ private fun HauptBereich(
     Box(Modifier.fillMaxSize()) {
         AppGeruest(
             bereich = bereich,
-            onBereich = onBereich,
+            onBereich = { b ->
+                // „Mehr“ in der Leiste führt immer zur Übersicht – auch von einer Unterseite aus.
+                if (b == Bereich.MEHR) vm.mehrUebersicht()
+                onBereich(b)
+            },
             mehrPunkt = vm.update != null,
             modifier = if (ueberBereichen) Modifier.clearAndSetSemantics { } else Modifier,
         ) { b ->
@@ -315,7 +320,14 @@ private fun HauptBereich(
                     BerichtWahl(vm, daten, berichtOffen) { berichtOffen = false }
                 }
                 Bereich.STAMMDATEN -> StammdatenScreen(vm, daten, snackbar)
-                Bereich.MEHR -> MehrScreen(vm, daten, snackbar)
+                Bereich.MEHR -> MehrScreen(
+                    vm,
+                    daten,
+                    snackbar,
+                    onBereich = onBereich,
+                    onZiele = { zieleOffen = true },
+                    onRueckblick = { rueckblickJahr = it },
+                )
             }
         }
         // Dienste & Stunden: eigene Seite über den Bereichen (der Einsatz-Editor liegt darüber).
@@ -435,6 +447,7 @@ private fun HauptBereich(
             bereit = vm.updateBereit,
         )
     }
+    if (update != null && vm.updateBalkenOffen) UpdateLadeDialog(vm)
     if (vm.neuigkeitenZeigen) {
         // Nach dem Update auf eine Version mit automatischen Updates gleich die Erlaubnis anbieten.
         val erlauben = if (vm.updateErlaubnisZeigen) {
@@ -514,7 +527,15 @@ private fun EinsaetzeKopf(vm: AppViewModel, daten: AppDaten) {
         AnimatedVisibility(visible = bannerZeigen, enter = rein, exit = raus) {
             merkerUpdate[0]?.let {
                 val (titel, text) = updateBannerTexte(vm, it)
-                UpdateBanner(titel, text, onAnsehen = vm::updateAnsehen, onSpaeter = vm::updateAusblenden, modifier = Modifier.padding(top = 4.dp))
+                UpdateBanner(
+                    titel,
+                    text,
+                    onAnsehen = vm::updateAnsehen,
+                    onSpaeter = vm::updateAusblenden,
+                    modifier = Modifier.padding(top = 4.dp),
+                    laedt = vm.updateLaedt,
+                    anteil = vm.updateFortschritt,
+                )
             }
         }
     }
@@ -523,8 +544,7 @@ private fun EinsaetzeKopf(vm: AppViewModel, daten: AppDaten) {
 /** Überschrift und Zeile des Update-Hinweises – je nachdem, wie weit die neue Version ist. */
 private fun updateBannerTexte(vm: AppViewModel, u: VerfuegbaresUpdate): Pair<String, String> = when {
     vm.updateLaedt -> "Version ${u.version} wird geladen" to
-        ((vm.updateFortschritt?.let { "${(it * 100).toInt()} %" } ?: "Einen Moment …") +
-            if (vm.updateOhneNachfrage) " – danach kommt sie von selbst" else "")
+        ladeanzeige(vm).let { a -> listOf(a.prozent, a.detail).filter { it.isNotEmpty() }.joinToString(" · ") }
     vm.updateWirdInstalliert -> "Version ${u.version} wird installiert" to "Danach die App einfach wieder öffnen"
     vm.updateBereit && vm.updateOhneNachfrage -> "Version ${u.version} ist bereit" to "Wird installiert, sobald du die App verlässt"
     vm.updateBereit -> "Version ${u.version} ist bereit" to "Antippen zum Installieren"
@@ -579,10 +599,8 @@ private fun UntereLeiste(aktiv: Bereich, onWahl: (Bereich) -> Unit, mehrPunkt: B
             NavigationBarItem(
                 selected = gewaehlt,
                 onClick = {
-                    if (!gewaehlt) {
-                        haptik.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onWahl(b)
-                    }
+                    if (!gewaehlt) haptik.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onWahl(b)
                 },
                 icon = {
                     BadgedBox(badge = { if (b == Bereich.MEHR && mehrPunkt) Badge() }) {

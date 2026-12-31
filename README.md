@@ -22,12 +22,12 @@ Zugriff für ChatGPT und Claude.
   **Einladungscode eines Kollegen** starten
 
 **Kollegen einladen**
-- Unter *Mehr → Kollegen einladen* „Einladung senden“ oder „Einladung kopieren“: eine Nachricht mit
+- Unter *Mehr → Kollegen* „Einladung senden“ oder „Einladung kopieren“: eine Nachricht mit
   kurzer Anleitung und **Einladungscode** (WhatsApp, SMS, Mail, …). Der Code enthält die eigene Liste –
   Fahrzeuge, Orte, Krankenhäuser, Alarmierungsarten, Stichwörter und auf Wunsch die Besatzung, **nie
   Einsätze**
 - Der Kollege kopiert die ganze Nachricht und fügt sie bei **„Einladungscode eingeben“** ein (unter
-  *Mehr → Kollegen einladen* oder beim ersten Start); die App zeigt sofort, was erkannt wurde. Auf
+  *Mehr → Kollegen* oder beim ersten Start); die App zeigt sofort, was erkannt wurde. Auf
   Android geht es auch über „Teilen“ an die Einsatz-App
 - Ohne Server: Der Code trägt die Liste selbst (komprimiert, Crockford-Base32 mit Prüfsumme,
   beginnt mit „EA1“). Einträge aus der Vorlage werden nur als Verweis gespeichert – mit der Vorlage ist
@@ -37,7 +37,7 @@ Zugriff für ChatGPT und Claude.
 - Danach Vorschau: zur eigenen Liste hinzufügen (ohne Doppelte) oder die eigenen Listen ersetzen
   (ohne mitgeschickte Besatzung bleibt die eigene)
 - Auf Android lässt sich die App (APK) mit einem eigenen Knopf verschicken; ältere Einladungsdateien
-  öffnet *Mehr → Excel, Backup oder Einladung öffnen*
+  öffnet *Mehr → Daten & Backup → Excel, Backup oder Einladung öffnen*
 - **Einsätze an die Besatzung schicken:** In der Einsatzliste lange drücken, Einsätze auswählen und
   teilen. Wer mitgefahren ist, öffnet die Datei mit der Einsatz-App und übernimmt sie mit einem Tipp
   (ohne Doppelte, mit Besatzung und Qualifikation). Adresse, Notiz und Material bleiben beim Absender
@@ -136,6 +136,10 @@ Zugriff für ChatGPT und Claude.
 - Umbenennen ändert auch alle bereits erfassten Einsätze
 
 **Mehr**
+- **Übersicht mit Kacheln** statt einer langen Seite: Dein Profil, Kollegen, Dienst & Fristen, Berichte, Im
+  Einsatz, Alarm/GPS/Kalender, Daten & Backup, Cloud & KI, Aussehen, Sicherheit, Updates, Hilfe & Infos
+- **Funktionssuche** oben auf der Seite: findet jede Funktion auch mit Alltagswörtern („Handywechsel“,
+  „Fingerabdruck“) und kleinen Tippfehlern; ein Tipp öffnet sie direkt
 - **Excel-Export** (.xlsx mit Einsätzen, Statistik, Besatzung, Stammdaten und Stichwortkatalog)
 - **Excel-Import** der bisherigen Arbeitsmappe – vorhandene Einsätze werden nicht doppelt übernommen
   (gleicher Tag mit gleicher Nummer oder gleicher Alarmzeit); auch Backups und Einladungen werden über
@@ -149,10 +153,10 @@ Zugriff für ChatGPT und Claude.
 - **Automatische Updates (Android):** Die App sucht beim Öffnen (höchstens einmal pro Stunde) nach einer
   neuen Version, lädt sie im Hintergrund, prüft sie (gleiche App, neuer, gleicher Schlüssel, Prüfsumme)
   und installiert sie, **sobald man die App verlässt – nie während eines laufenden Einsatzes**. Ab Android 12
-  geht das ohne Nachfrage, wenn der App einmal „Apps installieren“ erlaubt wurde (*Mehr → Einstellungen →
-  Updates*); danach kurz die Meldung „Einsatz-App aktualisiert“. Sonst fragt die App einmal „Version … ist
-  bereit – Jetzt installieren“. Abschaltbar unter *Mehr → Einstellungen → Updates*
-- **Einstellungen → Updates:** „Nach Updates suchen“, Stand des Downloads, **„Aktualisieren“** bzw.
+  geht das ohne Nachfrage, wenn der App einmal „Apps installieren“ erlaubt wurde
+  (*Mehr → Updates*); danach kurz die Meldung „Einsatz-App aktualisiert“. Sonst fragt die App einmal „Version … ist
+  bereit – Jetzt installieren“. Abschaltbar unter *Mehr → Updates*
+- **Mehr → Updates:** „Nach Updates suchen“, Balken mit Prozent, MB und Restzeit, **„Aktualisieren“** bzw.
   **„Jetzt installieren“** und die Neuerungen. Auf dem iPhone öffnet „Aktualisieren“ die Download-Seite.
   Zusätzlich ein Hinweis über der Einsatzliste und nach einem Update einmal „Was ist neu“
 - **Startseite:** großer Knopf „Neuer Einsatz“, Kacheln mit Einsätzen im Monat und Jahr, Dienststunden und
@@ -164,7 +168,7 @@ Zugriff für ChatGPT und Claude.
 - **Neujahrs-Design:** vom 31. Dezember bis 15. Januar Nachtblau und Gold mit Feuerwerk, abschaltbar
 - Schnell auch mit Tausenden Einsätzen: Große Auswertungen rechnen im Hintergrund
 - **Datenschutzerklärung, Nutzungsbedingungen und Open-Source-Lizenzen** in der App
-  (*Mehr → Infos & Rechtliches*); bei der Registrierung wird zugestimmt
+  (*Mehr → Sicherheit*); bei der Registrierung wird zugestimmt
 - **Konto und alle Daten löschen** (*Mehr → Dein Profil*)
 - Ruhige Bedienung: Seiten wechseln ohne Wackeln (nur kurzes Einblenden), die untere Leiste bleibt stehen
 
@@ -200,7 +204,7 @@ Einladungscodes (ohne Einsätze, nur verpackt, nicht verschlüsselt) und Einsät
 bei GitHub die Datei `updates/neueste.json` dieses Projekts (`raw.githubusercontent.com`, früher
 `api.github.com`) und lädt neue Versionen von dort. Dabei sieht GitHub die IP-Adresse und die
 Versionsnummer der App – Einsatzdaten werden nie gesendet. Die automatischen Updates (Suche höchstens
-einmal pro Stunde beim Öffnen) lassen sich unter *Mehr → Einstellungen → Updates* abschalten.
+einmal pro Stunde beim Öffnen) lassen sich unter *Mehr → Updates* abschalten.
 Keine Patientennamen eintragen – auch nicht in die Notiz.
 
 Die Handy-Funktionen sind aus, bis man sie einschaltet (außer „Besatzung merken“ und „Erinnerung bei
@@ -230,10 +234,10 @@ mit Name und Anschrift ergänzen.
 4. Ab Android 13 fragt die App beim ersten laufenden Einsatz, ob sie Benachrichtigungen zeigen darf.
 
 **Updates:** Ab Version 1.4.0 kommen sie von selbst (siehe oben). Damit es ganz ohne Nachfrage geht,
-einmal unter *Mehr → Einstellungen → Updates* auf **„Einmal erlauben: Apps installieren“** tippen und
+einmal unter *Mehr → Updates* auf **„Einmal erlauben: Apps installieren“** tippen und
 den Schalter für die Einsatz-App einschalten. Von Hand: dort **„Aktualisieren“** tippen, oder die neue
 APK wie oben über die alte installieren. Das klappt nur, wenn sie mit demselben Schlüssel signiert ist –
-dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter *Mehr → Backup speichern* sichern,
+dann bleiben alle Einsätze erhalten. Sonst vorher in der App unter *Mehr → Daten & Backup → Backup speichern* sichern,
 die alte App deinstallieren, die neue installieren und das Backup wiederherstellen.
 
 Versionen bis 1.3.1 suchen nur unter den GitHub-Releases; dort einmal 1.4.0 von Hand installieren.
@@ -258,7 +262,7 @@ Entwicklerkonto wird sie mit der eigenen, kostenlosen Apple-ID über einen Compu
 **Wichtig:** Mit einer kostenlosen Apple-ID läuft die Installation nach **7 Tagen** ab. Dann Schritt 3
 wiederholen (Sideloadly kann das auch automatisch im selben WLAN). Die Einsätze bleiben erhalten, solange
 die App nicht gelöscht wird und dieselbe Apple-ID benutzt wird – zur Sicherheit regelmäßig unter
-*Mehr → Backup speichern* sichern.
+*Mehr → Daten & Backup → Backup speichern* sichern.
 
 Gebaut wird die `.ipa` auf einem Mac von GitHub (Workflow `.github/workflows/ios.yml`, Artefakt
 „Einsatz-App-iPhone-…“ auf der Seite des Workflow-Laufs; gebaut wird parallel auf einem Mac mit

@@ -9,8 +9,8 @@ options:
   developmentLanguage: de
 settings:
   base:
-    MARKETING_VERSION: "1.11.0"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "1.12.0"
+    CURRENT_PROJECT_VERSION: "14"
 targets:
   EinsatzApp:
     type: application

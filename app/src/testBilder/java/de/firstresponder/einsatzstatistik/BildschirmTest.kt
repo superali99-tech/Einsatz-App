@@ -1,5 +1,9 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.MehrKarte
+import de.firstresponder.einsatzstatistik.MehrSeite
+import de.firstresponder.einsatzstatistik.ui.UpdateBalken
+import de.firstresponder.einsatzstatistik.update.ladeanzeige
 import de.firstresponder.einsatzstatistik.ui.NachweisDialog
 import de.firstresponder.einsatzstatistik.ui.ChecklisteDialog
 import de.firstresponder.einsatzstatistik.logik.sprachBeispiel
@@ -85,7 +89,6 @@ import de.firstresponder.einsatzstatistik.plattform.Schalter
 import de.firstresponder.einsatzstatistik.ui.AnmeldeBereich
 import de.firstresponder.einsatzstatistik.ui.AppGeruest
 import de.firstresponder.einsatzstatistik.ui.CloudSeite
-import de.firstresponder.einsatzstatistik.ui.DarstellungKarte
 import de.firstresponder.einsatzstatistik.ui.Bereich
 import de.firstresponder.einsatzstatistik.ui.DatenCheckSeite
 import de.firstresponder.einsatzstatistik.ui.DiensteSeite
@@ -358,11 +361,26 @@ class BildschirmTest {
         }
     }
 
+    /** „Mehr“: Übersicht mit Kacheln, Suche und alle Unterseiten. */
     @Test
     fun mehr() {
-        updateGefunden()
         val vm = vm()
-        seiten("mehr", 11) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
+        val seite: @Composable () -> Unit = { Geruest(Bereich.MEHR) { MehrScreen(vm, daten, SnackbarHostState()) } }
+        paparazzi.snapshot("mehr") { Rahmen(inhalt = seite) }
+        paparazzi.snapshot("mehr_hell") { Rahmen(dunkel = false, inhalt = seite) }
+        paparazzi.snapshot("mehr_nacht") { Rahmen(nacht = true, inhalt = seite) }
+        paparazzi.snapshot("mehr_gross") { Rahmen(gross = true, inhalt = seite) }
+        listOf("schrift", "backup", "bakcup", "fingerabdruck", "pizza").forEach {
+            vm.mehrSuche = it
+            paparazzi.snapshot("mehr_suche_$it") { Rahmen(inhalt = seite) }
+        }
+        vm.mehrUebersicht()
+        MehrSeite.entries.filter { it != MehrSeite.CLOUD }.forEach {
+            vm.mehrSeiteOeffnen(it)
+            seiten("mehr_${it.name.lowercase()}", 2, inhalt = seite)
+        }
+        vm.mehrKarteOeffnen(MehrKarte.GROESSE)
+        paparazzi.snapshot("mehr_treffer") { Rahmen(inhalt = seite) }
     }
 
     @Test
@@ -372,8 +390,31 @@ class BildschirmTest {
         check(vm.update?.version == neuereVersion && vm.updateDirekt)
         vm.aktualisieren()
         check(vm.updateLaedt && vm.updateFortschritt == 0.42f)
-        paparazzi.snapshot("mehr_update_laedt") {
-            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        check(vm.updateBalkenOffen && !vm.updateDialogOffen)
+        paparazzi.snapshot("mehr_update_streifen") { Rahmen { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        vm.mehrSeiteOeffnen(MehrSeite.UPDATES)
+        paparazzi.snapshot("mehr_update_laedt") { Rahmen { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+        paparazzi.snapshot("mehr_update_laedt_hell") { Rahmen(dunkel = false) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+    }
+
+    /** Fenster mit dem Balken nach „Aktualisieren“ und der Hinweis auf der Einsatzliste. */
+    @Test
+    fun updateBalken() {
+        updateGefunden()
+        val vm = geladenesVm()
+        vm.aktualisieren()
+        check(vm.updateLaedt && vm.updateBalkenOffen)
+        paparazzi.snapshot("update_laedt_dialog") { Rahmen { EinsatzApp(vm) } }
+        vm.updateBalkenSchliessen()
+        paparazzi.snapshot("update_laedt_liste") { Rahmen { EinsatzApp(vm) } }
+        paparazzi.snapshot("update_balken") {
+            Rahmen {
+                Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                    listOf(null to null, 0.08f to 14, 0.42f to 9, 0.97f to 1, 1f to null).forEach { (anteil, rest) ->
+                        UpdateBalken(ladeanzeige(anteil, 9_800_000L, rest))
+                    }
+                } }
+            }
         }
     }
 
@@ -386,9 +427,8 @@ class BildschirmTest {
         vm.appSichtbar()
         check(vm.updateBereit && vm.updateOhneNachfrage && !vm.updateDialogOffen)
         paparazzi.snapshot("update_bereit_liste") { Rahmen { EinsatzApp(vm) } }
-        paparazzi.snapshot("mehr_update_bereit") {
-            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
-        }
+        vm.mehrSeiteOeffnen(MehrSeite.UPDATES)
+        paparazzi.snapshot("mehr_update_bereit") { Rahmen { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
     }
 
     /** Ohne Erlaubnis „Apps installieren“: einmal fragen, und unter „Mehr“ das Erlauben anbieten. */
@@ -402,12 +442,8 @@ class BildschirmTest {
         check(vm.updateBereit && vm.updateDialogOffen && vm.updateErlaubnisZeigen)
         paparazzi.snapshot("update_bereit_dialog") { Rahmen { EinsatzApp(vm) } }
         vm.updateDialogSchliessen()
-        paparazzi.snapshot("mehr_update_erlauben") {
-            Rahmen { Seite(2.85f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
-        }
-        paparazzi.snapshot("mehr_update_erlauben_2") {
-            Rahmen { Seite(3.6f, 6) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } } }
-        }
+        vm.mehrSeiteOeffnen(MehrSeite.UPDATES)
+        seiten("mehr_update_erlauben", 2) { Geruest(Bereich.MEHR, mehrPunkt = true) { MehrScreen(vm, daten, SnackbarHostState()) } }
         vm.neuigkeitenOeffnen()
         paparazzi.snapshot("neuigkeiten_erlauben") { Rahmen { EinsatzApp(vm) } }
     }
@@ -500,7 +536,8 @@ class BildschirmTest {
         val vm = vm()
         vm.nachtmodusSetzen(Nachtmodus.AUTO)
         paparazzi.snapshot("v19_formular_gross") { Rahmen(gross = true) { EinsatzEditor(vm, daten, daten.einsaetze.last(), SnackbarHostState()) } }
-        paparazzi.snapshot("v19_darstellung") { Rahmen { Column(Modifier.padding(16.dp)) { DarstellungKarte(vm) } } }
+        vm.mehrSeiteOeffnen(MehrSeite.AUSSEHEN)
+        seiten("v19_darstellung", 2) { Geruest(Bereich.MEHR) { MehrScreen(vm, daten, SnackbarHostState()) } }
         paparazzi.snapshot("v19_laden_neujahr") { Rahmen(festlich = true) { LadeBildschirm() } }
     }
 
@@ -881,7 +918,7 @@ class BildschirmTest {
         check(vm.cloud.stand.ausstehend == 0 && vm.cloud.stand.fehler == null) { vm.cloud.stand.toString() }
         seiten("v18_cloud_verbunden", 3) { CloudSeite(vm, SnackbarHostState()) {} }
         paparazzi.snapshot("v18_mehr_cloud") {
-            Rahmen { Seite(1, 11) { Geruest(Bereich.MEHR) { MehrScreen(vm, daten, SnackbarHostState()) } } }
+            Rahmen { Geruest(Bereich.MEHR) { MehrScreen(vm, daten, SnackbarHostState()) } }
         }
     }
 

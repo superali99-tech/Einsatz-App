@@ -561,7 +561,7 @@ internal fun SicherungKarte(vm: AppViewModel) {
             ) { vm.sicherungJetzt() }
             KleinerHinweis(
                 "Wiederherstellen: oben „Excel, Backup oder Einladung öffnen“ und die Sicherungsdatei wählen. " +
-                    "Die Datei ist nicht verschlüsselt – nicht an Fremde weitergeben." +
+                    (if (vm.backupPasswortAn) "Die Datei ist mit deinem Passwort verschlüsselt." else "Die Datei ist nicht verschlüsselt – nicht an Fremde weitergeben.") +
                     if (ios) " Ist das iCloud-Backup des iPhones an, ist der Ordner dort mit gesichert." else "",
             )
         }
@@ -569,25 +569,6 @@ internal fun SicherungKarte(vm: AppViewModel) {
 }
 
 // ============================================================================ Bericht & Dienste
-
-/** „Auswertung“: PDF-Bericht und Dienste & Stunden. */
-@Composable
-internal fun AuswertungKarte(vm: AppViewModel, onBericht: () -> Unit) {
-    AbschnittKarte("Bericht & Dienste") {
-        Aktion(
-            icon = Icons.Filled.PictureAsPdf,
-            titel = "Bericht als PDF",
-            text = "Monats- oder Jahresbericht mit Kennzahlen, Diagrammen und Einsatzliste – zum Ausdrucken oder Weitergeben.",
-            aktiv = !vm.arbeitet,
-        ) { onBericht() }
-        Aktion(
-            icon = Icons.Filled.WorkHistory,
-            titel = "Dienste & Stunden",
-            text = "Bereitschaftsdienste beginnen, beenden oder nachtragen – mit Stunden im Jahr.",
-            aktiv = true,
-        ) { vm.dienstSeiteOeffnen() }
-    }
-}
 
 /**
  * Auswahl für den PDF-Bericht: Zeitraum wählen, dann teilen oder speichern. Teilen und Speichern

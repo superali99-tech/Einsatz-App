@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.update.restSekunden
 import de.firstresponder.einsatzstatistik.data.Checkliste
 import de.firstresponder.einsatzstatistik.data.Nachweis
 import de.firstresponder.einsatzstatistik.data.Verbrauch
@@ -201,6 +202,24 @@ enum class Nachtmodus(val schluessel: String, val titel: String) {
 
 /** Seiten über den Bereichen, die nur Daten zeigen und keinen eigenen Zustand brauchen. */
 enum class ExtraSeite { ERFOLGE, BILD, CHECKLISTEN, MATERIAL, FRISTEN }
+
+/** Unterseiten von „Mehr“ – je eine Kachel in der Übersicht. */
+enum class MehrSeite { PROFIL, KOLLEGEN, DIENST, BERICHTE, EINSATZ, HANDY, DATEN, CLOUD, AUSSEHEN, SICHERHEIT, UPDATES, HILFE }
+
+/** Karten auf den Unterseiten von „Mehr“; die Funktionssuche springt direkt zu ihnen. */
+enum class MehrKarte(val seite: MehrSeite) {
+    PROFIL(MehrSeite.PROFIL),
+    KOLLEGEN(MehrSeite.KOLLEGEN),
+    DIENSTE(MehrSeite.DIENST), AUSRUESTUNG(MehrSeite.DIENST), NACHWEISE(MehrSeite.DIENST),
+    WEITERGEBEN(MehrSeite.BERICHTE), RUECKBLICK(MehrSeite.BERICHTE),
+    ERFASSEN(MehrSeite.EINSATZ), BENACHRICHTIGUNG(MehrSeite.EINSATZ), SCHNELLSTART(MehrSeite.EINSATZ),
+    ALARM(MehrSeite.HANDY), GPS(MehrSeite.HANDY), KALENDER(MehrSeite.HANDY),
+    AUSTAUSCH(MehrSeite.DATEN), SICHERUNG(MehrSeite.DATEN), PFLEGE(MehrSeite.DATEN),
+    HELL_DUNKEL(MehrSeite.AUSSEHEN), FARBE(MehrSeite.AUSSEHEN), GROESSE(MehrSeite.AUSSEHEN),
+    SPERRE(MehrSeite.SICHERHEIT), RECHTLICHES(MehrSeite.SICHERHEIT),
+    UPDATES(MehrSeite.UPDATES),
+    HINWEISE(MehrSeite.HILFE), UEBER(MehrSeite.HILFE), QUELLEN(MehrSeite.HILFE),
+}
 
 /** Womit eine neue Liste beginnt. */
 enum class ListenStart { LEER, VORLAGE }
@@ -498,6 +517,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         datenCheckOffen = false
         extraSeite = null
         cloudSeiteOffen = false
+        mehrUebersicht()
         rechtsSeite = null
         meldung("Alle Daten wurden von diesem Handy gelöscht")
     }
@@ -633,6 +653,18 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     /** Fortschritt beim Laden, 0..1; null = noch unbekannt. */
     var updateFortschritt by mutableStateOf<Float?>(null)
         private set
+
+    /** Geschätzte Restzeit beim Laden in Sekunden; null = noch nicht abzuschätzen. */
+    var updateRestSekunden by mutableStateOf<Int?>(null)
+        private set
+
+    /** Das Fenster mit dem Update-Balken ist offen (nach „Aktualisieren“). */
+    var updateBalkenOffen by mutableStateOf(false)
+        private set
+
+    fun updateBalkenSchliessen() {
+        updateBalkenOffen = false
+    }
 
     /** Die neue Version ist geladen, geprüft und kann installiert werden (Android). */
     var updateBereit by mutableStateOf(false)
@@ -784,7 +816,11 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
     }
 
     fun updateAnsehen() {
-        if (update != null) updateDialogOffen = true
+        when {
+            update == null -> Unit
+            updateLaedt -> updateBalkenOffen = true
+            else -> updateDialogOffen = true
+        }
     }
 
     /** Android: Einstellung „Apps installieren“ öffnen – danach kommen Updates ohne Nachfrage. */
@@ -805,11 +841,12 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             updateBereit -> mitNachfrageInstallieren(u)
             updateLaedt -> {
                 nachLadenInstallieren = true
-                meldung("Version ${u.version} wird geladen …")
+                updateBalkenOffen = true
             }
             else -> {
                 nachLadenInstallieren = true
-                laden(u, still = false)
+                updateBalkenOffen = true
+                laden(u)
             }
         }
     }
@@ -840,21 +877,29 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
                 !automatischeUpdates -> Unit
                 // Nach einem Fehler höchstens einmal pro Stunde neu versuchen (z. B. ohne Internet).
                 f != null && f.first == u.version && jetztMillis() - f.second < PRUEF_ABSTAND_MS -> Unit
-                else -> laden(u, still = true)
+                else -> laden(u)
             }
         }
     }
 
-    /** Lädt die neue Version. [still]: automatisch im Hintergrund (ohne Meldung). */
-    private fun laden(u: VerfuegbaresUpdate, still: Boolean) {
+    /** Lädt die neue Version – der Balken zeigt, wie weit sie ist. */
+    private fun laden(u: VerfuegbaresUpdate) {
         if (updateLaedt) return
         updateLaedt = true
         updateFortschritt = null
+        updateRestSekunden = null
         updateFehler = null
-        if (!still) meldung("Version ${u.version} wird geladen …")
+        var beginn = 0L
         viewModelScope.launch {
             val fehler = try {
-                plattform.updateLaden(u) { f -> viewModelScope.launch { updateFortschritt = f } }
+                plattform.updateLaden(u) { f ->
+                    viewModelScope.launch {
+                        val jetzt = jetztMillis()
+                        if (beginn == 0L) beginn = jetzt
+                        updateFortschritt = f
+                        updateRestSekunden = f?.let { restSekunden(it, jetzt - beginn) }
+                    }
+                }
                 null
             } catch (ex: CancellationException) {
                 throw ex
@@ -863,15 +908,21 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             }
             updateLaedt = false
             updateFortschritt = null
-            if (update?.version != u.version) return@launch
+            updateRestSekunden = null
+            if (update?.version != u.version) {
+                updateBalkenOffen = false
+                return@launch
+            }
             if (fehler != null) {
                 updateFehler = fehler
                 ladeFehler = u.version to jetztMillis()
-                if (nachLadenInstallieren) meldung(fehler)
+                // Ist das Fenster mit dem Balken offen, steht der Grund dort.
+                if (nachLadenInstallieren && !updateBalkenOffen) meldung(fehler)
                 nachLadenInstallieren = false
                 return@launch
             }
             ladeFehler = null
+            updateBalkenOffen = false
             updateBereit = true
             when {
                 nachLadenInstallieren -> {
@@ -1177,6 +1228,53 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             1 -> meldung("Einsatz ${zurueck[0].nummer} ist wieder da")
             else -> meldung("${zurueck.size} Einsätze sind wieder da")
         }
+    }
+
+    // ------------------------------------------------------------ „Mehr“: Übersicht, Unterseiten, Suche
+
+    /** Offene Unterseite von „Mehr“; null = Übersicht mit den Kacheln. */
+    var mehrSeite by mutableStateOf<MehrSeite?>(null)
+        private set
+
+    /** Von der Suche geöffnet: Zu dieser Karte wird gescrollt, und sie leuchtet kurz auf. */
+    var mehrKarte by mutableStateOf<MehrKarte?>(null)
+        private set
+
+    /** Eingabe in der Funktionssuche. */
+    var mehrSuche by mutableStateOf("")
+
+    fun mehrSeiteOeffnen(s: MehrSeite) {
+        mehrKarte = null
+        if (s == MehrSeite.CLOUD) cloudSeiteOeffnen() else mehrSeite = s
+    }
+
+    fun mehrKarteOeffnen(k: MehrKarte) {
+        mehrKarte = k
+        mehrSeite = k.seite
+    }
+
+    /** Zurück zur Übersicht; eine Suche bleibt stehen, damit man den nächsten Treffer antippen kann. */
+    fun mehrSeiteSchliessen() {
+        mehrSeite = null
+        mehrKarte = null
+    }
+
+    /** „Mehr“ in der unteren Leiste angetippt: immer zur Übersicht, ohne Suche. */
+    fun mehrUebersicht() {
+        mehrSeiteSchliessen()
+        mehrSuche = ""
+    }
+
+    /** Unterseite der Stammdaten, die die Suche öffnen will (z. B. „besatzung“). */
+    var stammdatenSeite by mutableStateOf<String?>(null)
+        private set
+
+    fun stammdatenSeiteOeffnen(s: String) {
+        stammdatenSeite = s
+    }
+
+    fun stammdatenSeiteGezeigt() {
+        stammdatenSeite = null
     }
 
     /** Seite „Cloud & KI“ offen? */

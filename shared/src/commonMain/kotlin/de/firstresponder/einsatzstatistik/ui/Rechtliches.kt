@@ -231,8 +231,8 @@ private fun LizenzText(titel: String, text: String) {
 fun RechtlichesKarte(vm: AppViewModel) {
     AbschnittKarte("Datenschutz & Rechtliches", icon = Icons.Filled.VerifiedUser) {
         Text(
-            "Alles bleibt auf deinem Handy. Keine Werbung, kein Tracking, kein Server – Internet nur für Updates " +
-                "und, wenn GPS an ist, für den Ortsnamen.",
+            "Alles bleibt auf deinem Handy – außer du richtest „Cloud & KI“ ein. Keine Werbung, kein Tracking. Internet " +
+                "sonst nur für Updates und, wenn GPS an ist, für den Ortsnamen.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Aktion(Icons.Filled.PrivacyTip, "Datenschutzerklärung", "Was die App speichert und was sie nie tut", aktiv = true) {

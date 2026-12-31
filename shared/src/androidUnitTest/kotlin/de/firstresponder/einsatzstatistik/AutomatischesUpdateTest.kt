@@ -221,10 +221,19 @@ class AutomatischesUpdateTest {
         vm.appSichtbar()
         assertEquals("Höchstens einmal pro Stunde neu versuchen", 1, p.ladeVersuche)
 
-        // „Aktualisieren“ versucht es sofort noch einmal und öffnet danach die Installation.
-        p.ladeFehler = null
+        assertFalse("Im Hintergrund geht kein Fenster auf", vm.updateBalkenOffen)
+
+        // Von Hand: Das Fenster mit dem Balken nennt den Grund, statt einfach zu verschwinden.
         vm.aktualisieren()
         assertEquals(2, p.ladeVersuche)
+        assertTrue(vm.updateBalkenOffen && !vm.updateLaedt)
+        assertEquals(p.ladeFehler, vm.updateFehler)
+
+        // „Nochmal versuchen“ lädt sofort und öffnet danach die Installation.
+        p.ladeFehler = null
+        vm.aktualisieren()
+        assertFalse(vm.updateBalkenOffen)
+        assertEquals(3, p.ladeVersuche)
         assertEquals(listOf("1.5.0" to false), p.installationen)
     }
 

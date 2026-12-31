@@ -1,6 +1,6 @@
 # Einsatz-App – neueste Version
 
-**Android:** [Einsatz-App-1.11.0.apk](Einsatz-App-1.11.0.apk) – Version 1.11.0
+**Android:** [Einsatz-App-1.12.0.apk](Einsatz-App-1.12.0.apk) – Version 1.12.0
 
 Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw file“) und die Datei antippen. Wer die App schon hat, muss nichts tun: Sie aktualisiert sich selbst.
 
@@ -8,12 +8,11 @@ Auf dem Handy öffnen, oben rechts „Herunterladen“ (bzw. „Download raw fil
 
 Am Computer herunterladen und mit Sideloadly auf das iPhone bringen (Anleitung im [README](https://github.com/superali99-tech/Einsatz-App#installation-auf-dem-iphone-ohne-apple-entwicklerkonto)).
 
-## Neu in Version 1.11.0
+## Neu in Version 1.12.0
 
-- Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm 14 Uhr 20“ sagen. Die App zeigt, was sie verstanden hat, und füllt das Formular aus. Fahrzeuge, Orte, Stichwörter und Namen erkennt sie aus deinen Stammdaten.
-- Checklisten zum Abhaken: Fahrzeugcheck, Nach dem Einsatz und Desinfektion als Vorschlag, dazu eigene Listen. Auf Wunsch erinnert die Startseite bei Dienstbeginn daran.
-- Material: beim Einsatz antippen, was du verbraucht hast. Daraus entsteht die Liste „Auffüllen“ – zum Abhaken oder Verschicken.
-- Fortbildungen & Fristen: Stunden sammeln und Nachweise mit Ablaufdatum eintragen, zum Beispiel die Führerschein-Kontrolle. Die App erinnert dich rechtzeitig vorher.
-- Die Datenschutzerklärung beschreibt die neuen Angaben und die Spracheingabe.
+- „Mehr“ ist neu geordnet: eine Übersicht mit Kacheln statt einer langen Seite. Jede Kachel öffnet ihre eigene kurze Seite, zum Beispiel „Daten & Backup“, „Aussehen“ oder „Updates“.
+- Funktionssuche: unter „Mehr“ oben eintippen, was du suchst, zum Beispiel „Backup“, „Schrift“ oder „Papierkorb“. Ein Tipp auf den Treffer öffnet die Funktion. Kleine Tippfehler machen nichts.
+- Neuer Update-Balken: Du siehst Prozent, geladene MB, ungefähr wie lange es noch dauert und welcher Schritt gerade läuft – auch auf der Startseite.
+- Klappt das Laden eines Updates nicht, steht der Grund da, mit „Nochmal versuchen“.
 
 Die Datei `neueste.json` lesen die Apps bei der Update-Suche. Deine Einsatzdaten bleiben bei jedem Update erhalten.

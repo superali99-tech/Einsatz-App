@@ -5,6 +5,18 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.12.0",
+        listOf(
+            "„Mehr“ ist neu geordnet: eine Übersicht mit Kacheln statt einer langen Seite. Jede Kachel öffnet ihre " +
+                "eigene kurze Seite, zum Beispiel „Daten & Backup“, „Aussehen“ oder „Updates“.",
+            "Funktionssuche: unter „Mehr“ oben eintippen, was du suchst, zum Beispiel „Backup“, „Schrift“ oder " +
+                "„Papierkorb“. Ein Tipp auf den Treffer öffnet die Funktion. Kleine Tippfehler machen nichts.",
+            "Neuer Update-Balken: Du siehst Prozent, geladene MB, ungefähr wie lange es noch dauert und welcher " +
+                "Schritt gerade läuft – auch auf der Startseite.",
+            "Klappt das Laden eines Updates nicht, steht der Grund da, mit „Nochmal versuchen“.",
+        ),
+    ),
+    Neuigkeit(
         "1.11.0",
         listOf(
             "Einsatz per Sprache: auf der Startseite „Per Sprache“ antippen und zum Beispiel „RTW, Atemnot, Alarm " +
