@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import de.firstresponder.einsatzstatistik.logik.zielStaende
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -76,6 +77,7 @@ class StartAktionen(
     val statistik: () -> Unit = {},
     val unvollstaendige: () -> Unit = {},
     val rueckblick: (Int) -> Unit = {},
+    val ziele: () -> Unit = {},
 )
 
 /** Startseite: Begrüßung, großer Knopf „Neuer Einsatz“ und Kacheln mit den wichtigsten Zahlen. */
@@ -154,6 +156,8 @@ fun StartScreen(
                     NebenKnopf(Icons.Filled.ContentPaste, "Alarmtext", neben.weight(1f).fillMaxHeight(), aktionen.alarmText)
                 }
                 Kacheln(zahlen, monat, heute.year, aktionen)
+                val staende = remember(daten.ziele, daten.einsaetze, daten.dienste, jetzt) { zielStaende(daten, jetzt) }
+                if (staende.isNotEmpty()) ZieleKarte(staende, aktionen.ziele)
                 zahlen.letzter?.let { e ->
                     Text(
                         "Letzter Einsatz",

@@ -1,7 +1,9 @@
 package de.firstresponder.einsatzstatistik.abgleich
 
+import de.firstresponder.einsatzstatistik.data.JsonFormat
 import de.firstresponder.einsatzstatistik.data.Person
 import de.firstresponder.einsatzstatistik.data.Stichwort
+import de.firstresponder.einsatzstatistik.data.Ziele
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -19,9 +21,18 @@ object Zusammenfuehren {
         Datensaetze.STICHWORTE -> Datensaetze.stichworteJson(
             nachSchluessel(basis?.let(Datensaetze::stichworteAus).orEmpty(), Datensaetze.stichworteAus(hier), Datensaetze.stichworteAus(server), Stichwort::stichwort),
         )
+        Datensaetze.ZIELE -> JsonFormat.zieleJson(
+            ziele(basis?.let(JsonFormat::zieleAus) ?: Ziele(), JsonFormat.zieleAus(hier), JsonFormat.zieleAus(server)),
+        )
         else -> Datensaetze.listeJson(
             nachSchluessel(basis?.let(Datensaetze::listeAus).orEmpty(), Datensaetze.listeAus(hier), Datensaetze.listeAus(server)) { it },
         )
+    }
+
+    /** Je Ziel: hier geändert → die Fassung von hier, sonst die vom Server. */
+    fun ziele(basis: Ziele, hier: Ziele, server: Ziele): Ziele {
+        fun wahl(wert: (Ziele) -> Int) = if (wert(hier) != wert(basis)) wert(hier) else wert(server)
+        return Ziele(wahl(Ziele::stundenMonat), wahl(Ziele::einsaetzeMonat), wahl(Ziele::stundenJahr), wahl(Ziele::einsaetzeJahr))
     }
 
     fun <T> nachSchluessel(basis: List<T>, hier: List<T>, server: List<T>, schluessel: (T) -> String): List<T> {

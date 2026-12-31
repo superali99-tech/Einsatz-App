@@ -82,6 +82,8 @@ object Rechtliches {
                             "Adresse, Notiz oder Angaben zum Patienten.",
                         "• Deine Stammdaten: Fahrzeuge, Orte, Krankenhäuser, Stichwörter sowie Namen und " +
                             "Qualifikation der Besatzung.",
+                        "• Deine eigenen Ziele, z. B. Dienststunden im Monat. Abzeichen rechnet die App jedes Mal " +
+                            "neu aus und speichert sie nicht.",
                         "• Einstellungen, z. B. Darstellung, Update-Suche, die Handy-Funktionen, die Verbindung zum " +
                             "Server von Cloud & KI (Adresse und Zugangsschlüssel) und deine Zustimmung zu diesen Texten.",
                         "Zweck ist allein deine persönliche Einsatzdokumentation und -statistik. Die Daten liegen im " +
@@ -183,7 +185,7 @@ object Rechtliches {
                             "und EU-Standardvertragsklauseln.",
                         "• Auf den Server kommen: deine Einsätze mit allen Angaben – auch Geschlecht und Altersgruppe " +
                             "des Patienten, Adresse und Notiz –, der Papierkorb, Dienste, Vorlagen, Auswahllisten, die " +
-                            "Besatzung (Namen und Qualifikation) und Stichwörter. Dazu speichert der Server, wann das " +
+                            "Besatzung (Namen und Qualifikation), Stichwörter und deine Ziele. Dazu speichert der Server, wann das " +
                             "Konto angelegt und zuletzt benutzt wurde, deine Zeitzone und den Zugangsschlüssel (nur als " +
                             "Prüfsumme). Dein Profil (Name, E-Mail, Telefon), deine Einstellungen und Passwörter bleiben " +
                             "auf dem Handy. Zugriffsprotokolle führt der Server nicht; IP-Adressen speichert er nur als " +
@@ -326,6 +328,8 @@ object Rechtliches {
                             "Fahrzeugen, Ort, Kilometern, Besatzung mit Qualifikation, Transport, Krankenhaus, RTH und " +
                             "Stichwort, dazu dein Name als Absender – ohne Adresse und Notiz. Wer die Datei mit der " +
                             "Einsatz-App öffnet, kann die Einsätze in seine Liste übernehmen.",
+                        "• Statistik als Bild: nur Zahlen, z. B. Einsätze, Dienststunden, Kilometer und Einsätze je " +
+                            "Monat – ohne Namen, Orte, Einsatzarten und Patientenangaben.",
                         "• Excel-Export und Backup: alle Einsätze (mit Notizen), Dienste, Vorlagen und Stammdaten " +
                             "(ohne dein Konto und ohne den Papierkorb).",
                         "• Backup mit Passwort (aus, bis du es einschaltest): Gespeicherte Backups und die automatische " +

@@ -89,6 +89,11 @@ Zugriff für ChatGPT und Claude.
 - **Statistik filtern** nach Fahrzeug, Einsatzart, Alarmierung, Stichwort und Ort
 - **Vergleich zum Vorjahr** im gleichen Zeitraum (1. Januar bis heute) mit ↑/↓ und aufsummierter Kurve
 - **Einsatz-Uhr:** 24-Stunden-Uhr, wann die Einsätze kommen – auch nur für bestimmte Wochentage
+- **Erfolge:** Abzeichen in Bronze, Silber und Gold mit Datum und Fortschritt bis zur nächsten Stufe; neue
+  Abzeichen meldet die App beim Speichern
+- **Eigene Ziele** für Dienststunden und Einsätze im Monat und Jahr, mit Ring in Statistik und auf der Startseite
+- **Jahreskalender:** das ganze Jahr als Kästchen, antippen öffnet die Einsätze des Tages
+- **Statistik als Bild** (1080 × 1350) für WhatsApp und Status – nur Zahlen, vier Farben
 - **Jahresrückblick** zum Durchwischen: Einsätze und Stunden, stärkster Monat, Tageszeit, häufigste
   Stichwörter und Orte, mit wem man am meisten unterwegs war, Bestwerte
 - **Bestwerte:** schnellstes Ausrücken, schnellste Anfahrt, längster Einsatz, weiteste Anfahrt, meiste

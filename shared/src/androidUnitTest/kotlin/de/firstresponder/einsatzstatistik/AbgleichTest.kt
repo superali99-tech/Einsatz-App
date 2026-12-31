@@ -65,7 +65,7 @@ class AbgleichTest {
         a.registrieren()
         assertTrue(a.ab().ok)
         // 2 Einsätze, 1 Dienst, 1 Vorlage, 6 Listen, Besatzung, Stichwörter
-        assertEquals(12, server.zeilen().size)
+        assertEquals(13, server.zeilen().size)
         assertEquals(0, a.ab().geschickt)
 
         val b = handy("b", AppDaten())
@@ -334,7 +334,7 @@ class AbgleichTest {
         val (a, _) = zweiHandys()
         server.zuruecksetzen()
         assertTrue(a.ab().ok)
-        assertEquals(12, server.zeilen().size)
+        assertEquals(13, server.zeilen().size)
         assertEquals(2, a.daten.einsaetze.size)
     }
 
@@ -390,7 +390,7 @@ class AbgleichTest {
     fun datensaetzeHinUndZurueck() {
         val d = beispielDaten()
         val alle = Datensaetze.alle(d)
-        assertEquals(12, alle.size)
+        assertEquals(13, alle.size)
         // Jeder Datensatz kommt vom Server genau so zurück, wie er hier aussieht.
         for ((k, s) in alle) {
             val zurueck = Datensaetze.ausServer(k, s.daten, s.geloescht)
@@ -586,7 +586,7 @@ class NachgebauterServer(private val uhr: () -> Long) {
         val mitschicken = LinkedHashSet<String>()
         for (roh in body.liste("aenderungen").objekte()) {
             val s = roh.text("schluessel")
-            val gueltig = Regex("^(einsatz|dienst|vorlage):[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$|^liste:(drk|hlr|kliniken|orte|alarmierung|rth)$|^besatzung$|^stichworte$").matches(s)
+            val gueltig = Regex("^(einsatz|dienst|vorlage):[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$|^liste:(drk|hlr|kliniken|orte|alarmierung|rth)$|^besatzung$|^stichworte$|^ziele$").matches(s)
             if (!gueltig) {
                 abgelehnt += s to "unbekannter_schluessel"
                 continue

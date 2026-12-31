@@ -17,8 +17,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -45,14 +43,16 @@ class CloudViewModelTest {
     private val planer = TestCoroutineScheduler()
     private val server = NachgebauterServer { System.currentTimeMillis() }
 
+    private val haupt = TestHaupt()
+
     @Before
     fun vorbereiten() {
-        Dispatchers.setMain(UnconfinedTestDispatcher(planer))
+        haupt.starten(UnconfinedTestDispatcher(planer))
     }
 
     @After
     fun aufraeumen() {
-        Dispatchers.resetMain()
+        haupt.beenden()
     }
 
     @Test
@@ -61,7 +61,7 @@ class CloudViewModelTest {
         assertNull(vm.cloud.zugang)
 
         vm.cloud.verbinden("Dein Link: https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
-        warten("verbunden und abgeglichen") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 9 }
+        warten("verbunden und abgeglichen") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 10 }
         assertNull(vm.cloud.verbindenFehler)
         assertEquals("https://einsatz.example/mcp", vm.cloud.mcpAdresse)
         assertTrue(vm.cloud.stand.verbunden)
@@ -99,7 +99,7 @@ class CloudViewModelTest {
         val geraet = CloudGeraet(server)
         val vm = vm(geraet, startDaten())
         vm.cloud.verbinden("https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
-        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 9 }
+        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 10 }
         val abgleiche = server.anfragen.count { it == "POST /api/v1/abgleich" }
 
         vm.allesLoeschen()
@@ -118,7 +118,7 @@ class CloudViewModelTest {
         val geraet = CloudGeraet(server)
         val vm = vm(geraet, startDaten())
         vm.cloud.verbinden("https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
-        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 9 }
+        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 10 }
         val vorgemerkt = File(geraet.ordner, "server-loeschen.json")
 
         server.offline = true
@@ -130,7 +130,7 @@ class CloudViewModelTest {
 
         // Nächster Start, wieder mit Internet: Das Konto auf dem Server wird jetzt gelöscht.
         server.offline = false
-        val neu = AppViewModel(geraet)
+        val neu = haupt.vm(geraet)
         warten("Löschen nachgeholt") { server.geloeschteKonten == 1 && !vorgemerkt.exists() }
         assertNull(neu.cloud.zugang)
         assertEquals(0, server.anzahlKonten)
@@ -141,12 +141,12 @@ class CloudViewModelTest {
         val geraet = CloudGeraet(server)
         val vm = vm(geraet, startDaten())
         vm.cloud.verbinden("https://einsatz.example/#${NachgebauterServer.SCHLUESSEL}")
-        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 9 }
+        warten("verbunden") { vm.cloud.zugang != null && !vm.cloud.verbindet && server.zeilen().size == 10 }
         warten("Zustand gespeichert") { File(geraet.ordner, "abgleich.json").exists() }
 
         // Neustart: Die KI hat inzwischen einen Einsatz angelegt.
         server.schreiben("einsatz:ki7", JsonFormat.einsatzJson(Einsatz(id = "ki7", nummer = "777", datum = "2026-12-12", alarmzeit = "09:30")))
-        val neu = AppViewModel(geraet)
+        val neu = haupt.vm(geraet)
         warten("geladen und abgeglichen") { neu.geladen && neu.daten.value.einsaetze.any { it.id == "ki7" } }
         assertNotNull(neu.cloud.zugang)
     }
@@ -208,7 +208,7 @@ class CloudViewModelTest {
 
     private fun vm(p: CloudGeraet, daten: AppDaten): AppViewModel {
         Speicher(p.ordner.toOkioPath()).speichern(daten)
-        val vm = AppViewModel(p)
+        val vm = haupt.vm(p)
         warten("Daten geladen") { vm.geladen }
         return vm
     }
@@ -220,7 +220,7 @@ class CloudViewModelTest {
     }
 
     private companion object {
-        /** 1 Einsatz, 6 Listen, Besatzung, Stichwörter = 9 Datensätze. */
+        /** 1 Einsatz, 6 Listen, Besatzung, Stichwörter, Ziele = 10 Datensätze. */
         fun startDaten(): AppDaten = AppDaten()
             .mitListe(ListenTyp.ORTE, listOf("Musterstadt", "Beispielhausen"))
             .copy(

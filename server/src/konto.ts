@@ -24,6 +24,7 @@ import {
   listeAus,
   normalisieren,
   stichworteAus,
+  zieleAus,
   vorlageAus,
 } from "./daten";
 import { type KiZugang, type Schreibauftrag, type Speicher, kiServer } from "./ki";
@@ -345,6 +346,9 @@ export class Konto extends DurableObject<Umgebung> {
           break;
         case "stichworte":
           d.stichworte = stichworteAus(o);
+          break;
+        case "ziele":
+          d.ziele = zieleAus(o);
           break;
       }
     }

@@ -1,5 +1,12 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import de.firstresponder.einsatzstatistik.logik.Erfolg
+import de.firstresponder.einsatzstatistik.logik.ZielStand
+import de.firstresponder.einsatzstatistik.logik.erfolge
+import de.firstresponder.einsatzstatistik.logik.zielStaende
+import de.firstresponder.einsatzstatistik.logik.jetztLokal
+import de.firstresponder.einsatzstatistik.logik.datumWert
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +112,10 @@ private class StatistikStand(
     val dienste: DienstAuswertung,
     val vergleich: Zeitvergleich,
     val vorjahr: Vorjahresvergleich,
+    /** Abzeichen und Ziele zählen immer alles – unabhängig von Filter und Jahr. */
+    val erfolge: List<Erfolg>,
+    val ziele: List<ZielStand>,
+    val jeTag: Map<LocalDate, Int>,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +132,13 @@ fun StatistikScreen(
     onFilter: ((EinsatzFilter) -> Unit)? = null,
     /** Jahresrückblick für das Jahr öffnen. */
     onRueckblick: ((Int) -> Unit)? = null,
+    /** Eigener Name – zählt bei „Teamgeist“ nicht als Kollege. */
+    ich: String? = null,
+    onErfolge: (() -> Unit)? = null,
+    onBild: (() -> Unit)? = null,
+    onZiele: (() -> Unit)? = null,
+    /** Einsätze eines Tages in der Liste zeigen (aus dem Jahreskalender). */
+    onTag: ((LocalDate) -> Unit)? = null,
 ) {
     var gewaehltesJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     var bereich by rememberSaveable { mutableIntStateOf(startBereich) }
@@ -137,6 +155,9 @@ fun StatistikScreen(
             dienste = dienstAuswertung(daten, jahr),
             vergleich = Statistik.zeitvergleich(basis, heute),
             vorjahr = vorjahresvergleich(basis, jahr ?: heute.year, heute),
+            erfolge = erfolge(daten, ich, jetztLokal()),
+            ziele = zielStaende(daten, jetztLokal()),
+            jeTag = basis.mapNotNull { it.datumWert() }.groupingBy { it }.eachCount(),
         )
     }
     val zeitraum = if (jahr == null) "alle Jahre" else "Jahr $jahr"
@@ -165,6 +186,11 @@ fun StatistikScreen(
                                     contentDescription = if (filter.anzahl > 0) "Statistik filtern, ${filter.anzahl} gesetzt" else "Statistik filtern",
                                 )
                             }
+                        }
+                    }
+                    if (onBild != null && daten.einsaetze.isNotEmpty()) {
+                        IconButton(onClick = onBild) {
+                            Icon(Icons.Filled.Image, contentDescription = "Statistik als Bild teilen")
                         }
                     }
                     if (onBericht != null && daten.einsaetze.isNotEmpty()) {
@@ -235,9 +261,11 @@ fun StatistikScreen(
                     0 -> uebersicht(
                         a, zeitraum, s.best, s.dienste, jahr, onDienste, s.vorjahr,
                         rueckblick = if (onRueckblick != null && rueckblickJahr != null) ({ onRueckblick(rueckblickJahr) } to rueckblickJahr) else null,
+                        ziele = onZiele?.let { s.ziele to it },
+                        erfolge = onErfolge?.let { s.erfolge to it },
                     )
                     1 -> zeit(a)
-                    2 -> monateUndJahre(s.vergleich, heute)
+                    2 -> monateUndJahre(s.vergleich, heute, s.jeTag, jahr, onTag)
                     3 -> einsatzarten(a)
                     4 -> orteUndFahrzeuge(a)
                     5 -> besatzung(a)
@@ -307,9 +335,17 @@ private fun LazyListScope.uebersicht(
     vorjahr: Vorjahresvergleich,
     /** Öffnen und Jahr des Jahresrückblicks. */
     rueckblick: Pair<() -> Unit, Int>?,
+    ziele: Pair<List<ZielStand>, () -> Unit>?,
+    erfolge: Pair<List<Erfolg>, () -> Unit>?,
 ) {
     if (rueckblick != null) {
         item { RueckblickEinstieg(rueckblick.second, rueckblick.first) }
+    }
+    if (ziele != null) {
+        item { ZieleKarte(ziele.first, ziele.second) }
+    }
+    if (erfolge != null) {
+        item { ErfolgeKarte(erfolge.first, erfolge.second) }
     }
     item {
         AbschnittKarte("Kennzahlen", icon = Icons.Filled.BarChart) {
@@ -487,9 +523,16 @@ private fun LazyListScope.zeit(a: Auswertung) {
 
 // ============================================================================ Monate und Jahre
 
-private fun LazyListScope.monateUndJahre(v: Zeitvergleich, heute: LocalDate) {
+private fun LazyListScope.monateUndJahre(
+    v: Zeitvergleich,
+    heute: LocalDate,
+    jeTag: Map<LocalDate, Int>,
+    jahr: Int?,
+    onTag: ((LocalDate) -> Unit)?,
+) {
+    item { JahreskalenderKarte(jeTag, heute, jahr ?: heute.year, onTag) }
     item {
-        HinweisKarte("Dieser Bereich vergleicht immer das aktuelle Jahr mit dem Vorjahr – unabhängig vom Jahresfilter.")
+        HinweisKarte("Die Vergleiche unten zeigen immer das aktuelle Jahr neben dem Vorjahr – unabhängig vom Jahresfilter.")
     }
     item {
         val farben = LocalDiagrammFarben.current

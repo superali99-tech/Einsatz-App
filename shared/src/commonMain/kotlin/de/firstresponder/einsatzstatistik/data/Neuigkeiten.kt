@@ -5,6 +5,20 @@ data class Neuigkeit(val version: String, val punkte: List<String>)
 
 val NEUIGKEITEN = listOf(
     Neuigkeit(
+        "1.10.0",
+        listOf(
+            "Erfolge: Abzeichen in Bronze, Silber und Gold – für Einsätze, Nachteinsätze, Wochenenden, Festtage, " +
+                "Dienststunden, Kilometer und mehr. Du siehst, wann du sie geschafft hast und wie viel bis zur " +
+                "nächsten Stufe fehlt.",
+            "Eigene Ziele: zum Beispiel 40 Dienststunden im Monat. Ein Ring auf der Startseite und in der Statistik " +
+                "zeigt, wie weit du bist.",
+            "Jahreskalender unter „Statistik → Monate & Jahre“: das ganze Jahr als kleine Kästchen, je mehr Einsätze " +
+                "an einem Tag, desto kräftiger die Farbe. Tag antippen und die Einsätze ansehen.",
+            "Statistik als Bild: Monat oder Jahr aussuchen, Farbe wählen und an WhatsApp oder den Status schicken. " +
+                "Auf dem Bild stehen nur Zahlen – keine Orte, Namen oder Angaben zu Patienten.",
+        ),
+    ),
+    Neuigkeit(
         "1.9.0",
         listOf(
             "Frohes neues Jahr 2027! Neues App-Symbol und ein festliches Design in Nachtblau und Gold mit Feuerwerk. " +

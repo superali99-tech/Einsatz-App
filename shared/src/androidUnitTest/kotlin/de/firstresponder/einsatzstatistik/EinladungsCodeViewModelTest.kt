@@ -21,8 +21,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -48,15 +46,17 @@ class EinladungsCodeViewModelTest {
     private val planer = TestCoroutineScheduler()
     private val sammler = mutableListOf<Job>()
 
+    private val haupt = TestHaupt()
+
     @Before
     fun vorbereiten() {
-        Dispatchers.setMain(UnconfinedTestDispatcher(planer))
+        haupt.starten(UnconfinedTestDispatcher(planer))
     }
 
     @After
     fun aufraeumen() {
         sammler.forEach { it.cancel() }
-        Dispatchers.resetMain()
+        haupt.beenden()
     }
 
     @Test
@@ -240,7 +240,7 @@ class EinladungsCodeViewModelTest {
     }
 
     private fun vm(p: GeraetCode): AppViewModel {
-        val vm = AppViewModel(p)
+        val vm = haupt.vm(p)
         warten("Daten geladen") { vm.geladen }
         return vm
     }

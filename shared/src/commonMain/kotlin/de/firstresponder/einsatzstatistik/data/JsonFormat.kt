@@ -32,6 +32,7 @@ object JsonFormat {
         stammdatenJson(d).forEach { (name, wert) -> put(name, wert) }
         putJsonArray("dienste") { d.dienste.forEach { add(dienstJson(it)) } }
         putJsonArray("vorlagen") { d.vorlagen.forEach { add(vorlageJson(it)) } }
+        if (!d.ziele.leer) put("ziele", zieleJson(d.ziele))
         if (mitPapierkorb && d.papierkorb.isNotEmpty()) {
             putJsonArray("papierkorb") {
                 d.papierkorb.forEach { g ->
@@ -79,7 +80,25 @@ object JsonFormat {
         val papierkorb = o.liste("papierkorb").objekte().mapNotNull { g ->
             g.objekt("einsatz")?.let { Geloescht(einsatzAus(it), g.zahlLong("geloescht", jetztMillis())) }
         }
-        return s.copy(einsaetze = einsaetze, dienste = dienste, vorlagen = vorlagen, papierkorb = papierkorb)
+        return s.copy(
+            einsaetze = einsaetze,
+            dienste = dienste,
+            vorlagen = vorlagen,
+            ziele = o.objekt("ziele")?.let(::zieleAus) ?: Ziele(),
+            papierkorb = papierkorb,
+        )
+    }
+
+    fun zieleJson(z: Ziele): JsonObject = buildJsonObject {
+        put("stundenMonat", z.stundenMonat)
+        put("einsaetzeMonat", z.einsaetzeMonat)
+        put("stundenJahr", z.stundenJahr)
+        put("einsaetzeJahr", z.einsaetzeJahr)
+    }
+
+    fun zieleAus(o: JsonObject): Ziele {
+        fun ziel(name: String) = o.zahlInt(name, 0).coerceIn(0, Ziele.HOECHSTENS)
+        return Ziele(ziel("stundenMonat"), ziel("einsaetzeMonat"), ziel("stundenJahr"), ziel("einsaetzeJahr"))
     }
 
     fun vorlageJson(v: Vorlage): JsonObject = buildJsonObject {

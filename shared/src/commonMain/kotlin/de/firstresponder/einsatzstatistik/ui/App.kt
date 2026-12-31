@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik.ui
 
+import de.firstresponder.einsatzstatistik.ExtraSeite
 import androidx.compose.animation.AnimatedContent
 import de.firstresponder.einsatzstatistik.plattform.ZurueckTaste
 import de.firstresponder.einsatzstatistik.RechtsSeite
@@ -222,10 +223,14 @@ private fun HauptBereich(
     val cloudZeigen = vm.cloudSeiteOffen
     var rueckblickJahr by rememberSaveable { mutableStateOf<Int?>(null) }
     val rueckblickZeigen = rueckblickJahr != null
+    val extraZeigen = vm.extraSeite != null
+    val letzteExtraSeite = remember { arrayOfNulls<ExtraSeite>(1) }
+    vm.extraSeite?.let { letzteExtraSeite[0] = it }
+    var zieleOffen by rememberSaveable { mutableStateOf(false) }
     val letztesRueckblickJahr = remember { IntArray(1) }
     rueckblickJahr?.let { letztesRueckblickJahr[0] = it }
     // Was über den Bereichen liegt, verdeckt sie auch für Bildschirmleser.
-    val ueberBereichen = editorZeigen || diensteZeigen || papierkorbZeigen || checkZeigen || rueckblickZeigen || cloudZeigen
+    val ueberBereichen = editorZeigen || diensteZeigen || papierkorbZeigen || checkZeigen || rueckblickZeigen || cloudZeigen || extraZeigen
     val teilen = rememberTeilen { vm.meldung(it) }
     // Während das Formular hinausgleitet, ist der Entwurf schon weg – dann den letzten Stand zeigen.
     val letzterEntwurf = remember { arrayOfNulls<Einsatz>(1) }
@@ -259,6 +264,7 @@ private fun HauptBereich(
                             onBereich(Bereich.EINSAETZE)
                         },
                         rueckblick = { rueckblickJahr = it },
+                        ziele = { zieleOffen = true },
                     ),
                     laeuftEinsatz = entwurf != null && !vm.editorSichtbar,
                     einsatzBeendet = entwurf != null && entwurf.ende.isNotBlank(),
@@ -294,6 +300,14 @@ private fun HauptBereich(
                         filter = vm.statistikFilter,
                         onFilter = vm::statistikFilterSetzen,
                         onRueckblick = { rueckblickJahr = it },
+                        ich = vm.konto?.name,
+                        onErfolge = { vm.extraSeiteOeffnen(ExtraSeite.ERFOLGE) },
+                        onBild = { vm.extraSeiteOeffnen(ExtraSeite.BILD) },
+                        onZiele = { zieleOffen = true },
+                        onTag = { tag ->
+                            vm.listenFilterSetzen(EinsatzFilter(von = tag.alsIso(), bis = tag.alsIso()))
+                            onBereich(Bereich.EINSAETZE)
+                        },
                     )
                     BerichtWahl(vm, daten, berichtOffen) { berichtOffen = false }
                 }
@@ -318,6 +332,19 @@ private fun HauptBereich(
             modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
         ) {
             Jahresrueckblick(daten, letztesRueckblickJahr[0], vm.konto?.name, onZurueck = { rueckblickJahr = null })
+        }
+        // Erfolge und Statistik als Bild.
+        AnimatedVisibility(
+            visible = extraZeigen,
+            enter = seiteRein(),
+            exit = seiteRaus(),
+            modifier = if (editorZeigen) Modifier.clearAndSetSemantics { } else Modifier,
+        ) {
+            when (vm.extraSeite ?: letzteExtraSeite[0]) {
+                ExtraSeite.ERFOLGE -> ErfolgeSeite(daten, vm.konto?.name, onZurueck = vm::extraSeiteSchliessen)
+                ExtraSeite.BILD -> BildTeilenSeite(vm, daten, snackbar, onZurueck = vm::extraSeiteSchliessen)
+                null -> Unit
+            }
         }
         // Papierkorb und Daten-Check (aus „Mehr“ oder der Einsatzliste).
         AnimatedVisibility(
@@ -413,6 +440,16 @@ private fun HauptBereich(
             null
         }
         NeuigkeitenDialog(vm.versionName, vm::neuigkeitenGesehen, erlauben)
+    }
+    if (zieleOffen) {
+        ZieleDialog(
+            daten.ziele,
+            onOk = {
+                zieleOffen = false
+                if (it != daten.ziele) vm.zieleSetzen(it)
+            },
+            onAbbrechen = { zieleOffen = false },
+        )
     }
     if (vm.laufendHinweis) LaufendHinweisDialog(onZumEinsatz = vm::editorOeffnen, onSchliessen = vm::laufendHinweisSchliessen)
     vm.alarmTextDialog?.let { text ->

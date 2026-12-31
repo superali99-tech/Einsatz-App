@@ -127,6 +127,14 @@ export interface Geloescht {
   geloescht: number;
 }
 
+/** Eigene Ziele (wie Ziele in der App); 0 = kein Ziel. */
+export interface Ziele {
+  stundenMonat: number;
+  einsaetzeMonat: number;
+  stundenJahr: number;
+  einsaetzeJahr: number;
+}
+
 /** Gesamter Datenbestand eines Kontos (wie AppDaten). */
 export interface Daten {
   einsaetze: Einsatz[];
@@ -135,6 +143,7 @@ export interface Daten {
   stichworte: Stichwort[];
   dienste: Dienst[];
   vorlagen: Vorlage[];
+  ziele: Ziele;
   papierkorb: Geloescht[];
 }
 
@@ -292,18 +301,30 @@ export function stichworteAus(o: Obj): Stichwort[] {
     .filter((s) => s.stichwort.trim() !== "");
 }
 
+const ZIEL_HOECHSTENS = 8784;
+
+export function zieleAus(o: Obj): Ziele {
+  const ziel = (name: string) => Math.min(ZIEL_HOECHSTENS, Math.max(0, Math.trunc(zahl(o, name) ?? 0)));
+  return {
+    stundenMonat: ziel("stundenMonat"),
+    einsaetzeMonat: ziel("einsaetzeMonat"),
+    stundenJahr: ziel("stundenJahr"),
+    einsaetzeJahr: ziel("einsaetzeJahr"),
+  };
+}
+
 // ------------------------------------------------------------------ Schlüssel der Datensätze
 
 /**
  * Jeder Datensatz hat einen Schlüssel: "einsatz:<id>", "dienst:<id>", "vorlage:<id>",
- * "liste:<drk|hlr|kliniken|orte|alarmierung|rth>", "besatzung" oder "stichworte".
+ * "liste:<drk|hlr|kliniken|orte|alarmierung|rth>", "besatzung", "stichworte" oder "ziele".
  */
-export type Art = "einsatz" | "dienst" | "vorlage" | "liste" | "besatzung" | "stichworte";
+export type Art = "einsatz" | "dienst" | "vorlage" | "liste" | "besatzung" | "stichworte" | "ziele";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 
 export function artVon(schluessel: string): { art: Art; teil: string } | null {
-  if (schluessel === "besatzung" || schluessel === "stichworte") return { art: schluessel, teil: "" };
+  if (schluessel === "besatzung" || schluessel === "stichworte" || schluessel === "ziele") return { art: schluessel, teil: "" };
   const i = schluessel.indexOf(":");
   if (i < 0) return null;
   const art = schluessel.slice(0, i);
@@ -340,6 +361,8 @@ export function normalisieren(schluessel: string, daten: unknown, jetzt: number)
       return { personen: besatzungAus(daten) };
     case "stichworte":
       return { stichworte: stichworteAus(daten) };
+    case "ziele":
+      return { ...zieleAus(daten) };
   }
 }
 
@@ -351,6 +374,7 @@ export function leereDaten(): Daten {
     stichworte: [],
     dienste: [],
     vorlagen: [],
+    ziele: zieleAus({}),
     papierkorb: [],
   };
 }

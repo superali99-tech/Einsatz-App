@@ -141,6 +141,17 @@ describe("Abgleich", () => {
     expect(b.angenommen).toEqual([{ schluessel: "liste:orte", version: 4 }]);
   });
 
+  it("eigene Ziele: gleicht sie ab und begrenzt unsinnige Werte", async () => {
+    const { token } = await neuesKonto();
+    const r = await abgleich(token, 0, [
+      { schluessel: "ziele", daten: { stundenMonat: 40, einsaetzeMonat: -3, stundenJahr: 1e9, einsaetzeJahr: "viele", fremd: 1 }, geaendert: 1, geloescht: 0, basis: 0 },
+    ]);
+    expect(r.abgelehnt).toEqual([]);
+    const neu = await abgleich(token, 0, []);
+    const z = neu.datensaetze.find((d) => d.schluessel === "ziele");
+    expect(z?.daten).toEqual({ stundenMonat: 40, einsaetzeMonat: 0, stundenJahr: 8784, einsaetzeJahr: 0 });
+  });
+
   it("Löschen: Papierkorb und Grabsteine", async () => {
     const { token } = await neuesKonto();
     await abgleich(token, 0, [

@@ -1,5 +1,6 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.data.Ziele
 import de.firstresponder.einsatzstatistik.data.AppDaten
 import de.firstresponder.einsatzstatistik.data.Einsatz
 import de.firstresponder.einsatzstatistik.data.Entwurf
@@ -28,8 +29,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import okio.Path
@@ -59,15 +58,17 @@ class Version16ViewModelTest {
     private val planer = TestCoroutineScheduler()
     private val sammler = mutableListOf<Job>()
 
+    private val haupt = TestHaupt()
+
     @Before
     fun vorbereiten() {
-        Dispatchers.setMain(UnconfinedTestDispatcher(planer))
+        haupt.starten(UnconfinedTestDispatcher(planer))
     }
 
     @After
     fun aufraeumen() {
         sammler.forEach { it.cancel() }
-        Dispatchers.resetMain()
+        haupt.beenden()
     }
 
     // ------------------------------------------------------------------ Papierkorb
@@ -511,6 +512,48 @@ class Version16ViewModelTest {
         assertFalse(danach.grosseKnoepfe)
     }
 
+    // ------------------------------------------------------------------ 1.10.0: Abzeichen und Ziele
+
+    @Test
+    fun neuesAbzeichenWirdGemeldet() {
+        val p = geraet(stamm().copy(einsaetze = (1..9).map { voll("$it", "2026-03-0$it") }))
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+        vm.neuerEinsatz()
+        vm.entwurfAendern(vm.entwurf!!.copy(nummer = "10", datum = "2026-03-10", alarmzeit = "12:00", ort = "Musterstadt"))
+        assertEquals(null, vm.entwurfSpeichern())
+        warten("Abzeichen") { m.aktionen.any { "10 Einsätze" in it.text } }
+        val hinweis = m.aktionen.first { "10 Einsätze" in it.text }
+        assertTrue(hinweis.text, hinweis.text.startsWith("Neue"))
+        assertEquals(null, vm.extraSeite)
+        hinweis.aktion()
+        assertEquals(ExtraSeite.ERFOLGE, vm.extraSeite)
+        vm.extraSeiteSchliessen()
+        assertEquals(null, vm.extraSeite)
+
+        // Eine Änderung ohne neue Stufe meldet nichts.
+        val vorher = m.aktionen.size
+        vm.bearbeiten(vm.daten.value.einsaetze.first { it.nummer == "10" }.id)
+        vm.entwurfAendern(vm.entwurf!!.copy(notiz = "Nachtrag"))
+        vm.entwurfSpeichern()
+        Thread.sleep(300)
+        assertEquals(vorher, m.aktionen.size)
+    }
+
+    @Test
+    fun zieleBleibenNachNeustart() {
+        val p = geraet()
+        val vm = vm(p)
+        val m = mitschreiben(vm)
+        vm.zieleSetzen(Ziele(stundenMonat = 40, einsaetzeJahr = 100))
+        assertEquals("Ziele gespeichert", m.texte.last())
+        warten("gespeichert") { Speicher(p.datenOrdner).laden().ziele.stundenMonat == 40 }
+        val wieder = vm(p)
+        assertEquals(Ziele(stundenMonat = 40, einsaetzeJahr = 100), wieder.daten.value.ziele)
+        wieder.zieleSetzen(Ziele())
+        assertTrue(wieder.daten.value.ziele.leer)
+    }
+
     // ------------------------------------------------------------------ Hilfen
 
     private class Mitschrift {
@@ -539,7 +582,7 @@ class Version16ViewModelTest {
     }
 
     private fun vm(p: Geraet16): AppViewModel {
-        val vm = AppViewModel(p)
+        val vm = haupt.vm(p)
         warten("Daten geladen") { vm.geladen }
         return vm
     }

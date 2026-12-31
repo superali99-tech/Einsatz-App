@@ -31,12 +31,13 @@ const val ABWESEND = "-"
 
 /**
  * Zerlegt den Datenbestand in einzelne Datensätze mit festem Schlüssel – so, wie sie der Server
- * speichert: „einsatz:<id>“, „dienst:<id>“, „vorlage:<id>“, „liste:<drk|hlr|…>“, „besatzung“ und
- * „stichworte“ – und setzt Datensätze vom Server wieder in den Datenbestand ein.
+ * speichert: „einsatz:<id>“, „dienst:<id>“, „vorlage:<id>“, „liste:<drk|hlr|…>“, „besatzung“,
+ * „stichworte“ und „ziele“ – und setzt Datensätze vom Server wieder in den Datenbestand ein.
  */
 object Datensaetze {
     const val BESATZUNG = "besatzung"
     const val STICHWORTE = "stichworte"
+    const val ZIELE = "ziele"
     private const val EINSATZ = "einsatz:"
     private const val DIENST = "dienst:"
     private const val VORLAGE = "vorlage:"
@@ -47,9 +48,9 @@ object Datensaetze {
     fun vorlage(id: String) = VORLAGE + id
     fun liste(typ: ListenTyp) = LISTE + typ.schluessel
 
-    /** Listen, Besatzung und Stichwörter: Hier führt die App beide Seiten zusammen. */
+    /** Listen, Besatzung, Stichwörter und Ziele: Hier führt die App beide Seiten zusammen. */
     fun zusammenfuehrbar(schluessel: String): Boolean =
-        schluessel.startsWith(LISTE) || schluessel == BESATZUNG || schluessel == STICHWORTE
+        schluessel.startsWith(LISTE) || schluessel == BESATZUNG || schluessel == STICHWORTE || schluessel == ZIELE
 
     /** Nur Einsätze, Dienste und Vorlagen können gelöscht werden. */
     fun loeschbar(schluessel: String): Boolean =
@@ -91,6 +92,7 @@ object Datensaetze {
         for (typ in ListenTyp.entries) m[liste(typ)] = Satz(listeJson(d.liste(typ)))
         m[BESATZUNG] = Satz(besatzungJson(d.besatzung))
         m[STICHWORTE] = Satz(stichworteJson(d.stichworte))
+        m[ZIELE] = Satz(JsonFormat.zieleJson(d.ziele))
     }
 
     fun listeJson(werte: List<String>): JsonObject = buildJsonObject { putJsonArray("werte") { werte.forEach { add(it) } } }
@@ -150,6 +152,7 @@ object Datensaetze {
                 if (ListenTyp.ausSchluessel(schluessel.removePrefix(LISTE)) == null) null else Satz(listeJson(listeAus(daten)))
             schluessel == BESATZUNG -> Satz(besatzungJson(besatzungAus(daten)))
             schluessel == STICHWORTE -> Satz(stichworteJson(stichworteAus(daten)))
+            schluessel == ZIELE -> Satz(JsonFormat.zieleJson(JsonFormat.zieleAus(daten)))
             else -> null
         }
     }
@@ -166,6 +169,7 @@ object Datensaetze {
         var listen = d.listen
         var besatzung = d.besatzung
         var stichworte = d.stichworte
+        var ziele = d.ziele
         for ((k, s) in saetze) {
             when {
                 k.startsWith(EINSATZ) -> einsaetze[k.removePrefix(EINSATZ)] = s
@@ -177,6 +181,7 @@ object Datensaetze {
                 }
                 k == BESATZUNG -> if (s != null) besatzung = besatzungAus(s.daten)
                 k == STICHWORTE -> if (s != null) stichworte = stichworteAus(s.daten)
+                k == ZIELE -> if (s != null) ziele = JsonFormat.zieleAus(s.daten)
             }
         }
         val aktiv = { s: Satz? -> s != null && s.geloescht == 0L }
@@ -202,6 +207,7 @@ object Datensaetze {
             listen = listen,
             besatzung = besatzung,
             stichworte = stichworte,
+            ziele = ziele,
         )
     }
 

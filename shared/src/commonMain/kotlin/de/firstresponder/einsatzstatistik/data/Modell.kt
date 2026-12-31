@@ -173,6 +173,21 @@ const val PAPIERKORB_TAGE = 30
  */
 data class Vorlage(val id: String = neueId(), val name: String, val werte: Einsatz)
 
+/** Eigene Ziele, z. B. 40 Dienststunden im Monat. 0 = kein Ziel gesetzt. */
+data class Ziele(
+    val stundenMonat: Int = 0,
+    val einsaetzeMonat: Int = 0,
+    val stundenJahr: Int = 0,
+    val einsaetzeJahr: Int = 0,
+) {
+    val leer: Boolean get() = this == Ziele()
+
+    companion object {
+        /** Größtes sinnvolles Ziel (mehr Stunden hat ein Jahr nicht). */
+        const val HOECHSTENS = 8784
+    }
+}
+
 /** Gesamter Datenbestand der App. */
 data class AppDaten(
     val einsaetze: List<Einsatz> = emptyList(),
@@ -182,6 +197,7 @@ data class AppDaten(
     /** Bereitschaftsdienste (persönlich – werden nicht mit Einladungen geteilt). */
     val dienste: List<Dienst> = emptyList(),
     val vorlagen: List<Vorlage> = emptyList(),
+    val ziele: Ziele = Ziele(),
     /** Nur in der App-Datei, nicht in Backups. */
     val papierkorb: List<Geloescht> = emptyList(),
 ) {

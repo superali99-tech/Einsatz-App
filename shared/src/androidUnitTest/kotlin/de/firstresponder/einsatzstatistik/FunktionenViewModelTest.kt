@@ -34,8 +34,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -60,14 +58,16 @@ class FunktionenViewModelTest {
 
     private val planer = TestCoroutineScheduler()
 
+    private val haupt = TestHaupt()
+
     @Before
     fun vorbereiten() {
-        Dispatchers.setMain(UnconfinedTestDispatcher(planer))
+        haupt.starten(UnconfinedTestDispatcher(planer))
     }
 
     @After
     fun aufraeumen() {
-        Dispatchers.resetMain()
+        haupt.beenden()
     }
 
     private fun geraet(daten: AppDaten = AppDaten.mitVorgaben(), entwurf: Entwurf? = null): FunktionsGeraet {
@@ -86,7 +86,7 @@ class FunktionenViewModelTest {
     }
 
     private fun vm(p: FunktionsGeraet): AppViewModel {
-        val vm = AppViewModel(p)
+        val vm = haupt.vm(p)
         warten("Daten geladen") { vm.geladen }
         return vm
     }

@@ -1,5 +1,8 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.data.Ziele
+import de.firstresponder.einsatzstatistik.logik.erfolge
+import de.firstresponder.einsatzstatistik.logik.neueErfolge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -184,6 +187,9 @@ enum class Nachtmodus(val schluessel: String, val titel: String) {
         fun aus(s: String): Nachtmodus = entries.firstOrNull { it.schluessel == s } ?: AUS
     }
 }
+
+/** Seiten über den Bereichen, die nur Daten zeigen und keinen eigenen Zustand brauchen. */
+enum class ExtraSeite { ERFOLGE, BILD }
 
 /** Womit eine neue Liste beginnt. */
 enum class ListenStart { LEER, VORLAGE }
@@ -477,6 +483,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         cockpitOffen = false
         papierkorbOffen = false
         datenCheckOffen = false
+        extraSeite = null
         cloudSeiteOffen = false
         rechtsSeite = null
         meldung("Alle Daten wurden von diesem Handy gelöscht")
@@ -1099,12 +1106,14 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         if (e.nummer.isBlank()) return "Bitte eine Einsatznummer eintragen."
         val jetzt = jetztMillis()
         val fertig = e.copy(nummer = e.nummer.trim(), adresse = e.adresse.trim(), geaendert = jetzt)
-        aendern { d ->
-            val vorhanden = d.einsaetze.any { it.id == fertig.id }
-            d.copy(
-                einsaetze = if (vorhanden) d.einsaetze.map { if (it.id == fertig.id) fertig else it }
-                else d.einsaetze + fertig.copy(erstellt = jetzt)
-            )
+        mitErfolgen {
+            aendern { d ->
+                val vorhanden = d.einsaetze.any { it.id == fertig.id }
+                d.copy(
+                    einsaetze = if (vorhanden) d.einsaetze.map { if (it.id == fertig.id) fertig else it }
+                    else d.einsaetze + fertig.copy(erstellt = jetzt)
+                )
+            }
         }
         val warNeu = entwurfIstNeu
         entwurfSchliessen()
@@ -1510,6 +1519,43 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         return jetzt.map { alt[it.id] ?: it }
     }
 
+    // ------------------------------------------------------------ Erfolge, Ziele, Statistik als Bild
+
+    /** Offene Zusatzseite (Erfolge, Statistik als Bild …). */
+    var extraSeite by mutableStateOf<ExtraSeite?>(null)
+        private set
+
+    fun extraSeiteOeffnen(s: ExtraSeite) {
+        extraSeite = s
+    }
+
+    fun extraSeiteSchliessen() {
+        extraSeite = null
+    }
+
+    fun zieleSetzen(z: Ziele) {
+        aendern { it.copy(ziele = z) }
+        meldung(if (z.leer) "Ziele entfernt" else "Ziele gespeichert")
+    }
+
+    /** Führt [aktion] aus und meldet Abzeichen, die dadurch neu geschafft sind. */
+    private fun mitErfolgen(aktion: () -> Unit) {
+        val vorher = _daten.value
+        aktion()
+        val nachher = _daten.value
+        if (vorher === nachher) return
+        viewModelScope.launch(Dispatchers.Default) {
+            val jetzt = jetztLokal()
+            val neu = neueErfolge(erfolge(vorher, konto?.name, jetzt), erfolge(nachher, konto?.name, jetzt))
+            if (neu.isNotEmpty()) {
+                val text = neu.joinToString(", ") { (art, stufe) -> art.text(stufe) }
+                withContext(Dispatchers.Main) {
+                    meldung((if (neu.size == 1) "Neues Abzeichen: " else "Neue Abzeichen: ") + text, "Ansehen") { extraSeiteOeffnen(ExtraSeite.ERFOLGE) }
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------ Darstellung: Farbe und Schrift
 
     var akzent by mutableStateOf(Akzent.aus(prefs.text(P_AKZENT, "")))
@@ -1641,9 +1687,11 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
             geaendert = jetztMs,
         )
         val vorhanden = _daten.value.dienste.any { it.id == sauber.id }
-        aendern { d ->
-            val liste = if (vorhanden) d.dienste.map { if (it.id == sauber.id) sauber else it } else d.dienste + sauber.copy(erstellt = jetztMs)
-            d.copy(dienste = liste.sortedBy { it.beginn })
+        mitErfolgen {
+            aendern { d ->
+                val liste = if (vorhanden) d.dienste.map { if (it.id == sauber.id) sauber else it } else d.dienste + sauber.copy(erstellt = jetztMs)
+                d.copy(dienste = liste.sortedBy { it.beginn })
+            }
         }
         meldung(
             when {
@@ -1661,7 +1709,7 @@ class AppViewModel(private val plattform: Plattform) : ViewModel() {
         val jetzt = jetztLokal()
         val ende = if ((zeitpunktAus(d.beginn)?.minutenIndex() ?: 0L) > jetzt.minutenIndex()) d.beginn else jetzt.alsIsoMinute()
         val fertig = d.copy(ende = ende, geaendert = jetztMillis())
-        aendern { x -> x.copy(dienste = x.dienste.map { if (it.id == d.id) fertig else it }) }
+        mitErfolgen { aendern { x -> x.copy(dienste = x.dienste.map { if (it.id == d.id) fertig else it }) } }
         val dauer = fertig.dauerMin()
         meldung("Dienst beendet" + (dauer?.let { " – ${dauerText(it)}" } ?: ""))
     }

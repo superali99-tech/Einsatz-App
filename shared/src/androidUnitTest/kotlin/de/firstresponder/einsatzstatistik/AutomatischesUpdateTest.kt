@@ -12,11 +12,8 @@ import de.firstresponder.einsatzstatistik.plattform.Plattform
 import de.firstresponder.einsatzstatistik.update.Aktualisierung
 import de.firstresponder.einsatzstatistik.update.UpdateSchluessel
 import de.firstresponder.einsatzstatistik.update.VerfuegbaresUpdate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -38,14 +35,16 @@ import java.nio.file.Files
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomatischesUpdateTest {
 
+    private val haupt = TestHaupt()
+
     @Before
     fun vorbereiten() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        haupt.starten(UnconfinedTestDispatcher())
     }
 
     @After
     fun aufraeumen() {
-        Dispatchers.resetMain()
+        haupt.beenden()
     }
 
     private val neu = VerfuegbaresUpdate(
@@ -74,7 +73,7 @@ class AutomatischesUpdateTest {
     }
 
     private fun vm(p: TestGeraet): AppViewModel {
-        val vm = AppViewModel(p)
+        val vm = haupt.vm(p)
         val bis = System.currentTimeMillis() + 10_000
         while (!vm.geladen && System.currentTimeMillis() < bis) Thread.sleep(10)
         check(vm.geladen) { "Daten wurden nicht geladen" }

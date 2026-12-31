@@ -1,5 +1,25 @@
 package de.firstresponder.einsatzstatistik
 
+import de.firstresponder.einsatzstatistik.ui.bildAufzeichnen
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.width
+import de.firstresponder.einsatzstatistik.ui.ErfolgeSeite
+import de.firstresponder.einsatzstatistik.ui.ErfolgeKarte
+import de.firstresponder.einsatzstatistik.ui.ZieleKarte
+import de.firstresponder.einsatzstatistik.ui.ZieleDialog
+import de.firstresponder.einsatzstatistik.ui.JahreskalenderKarte
+import de.firstresponder.einsatzstatistik.ui.BildTeilenSeite
+import de.firstresponder.einsatzstatistik.ui.StatistikBildAnsicht
+import de.firstresponder.einsatzstatistik.ui.BildFarbe
+import de.firstresponder.einsatzstatistik.data.Ziele
+import de.firstresponder.einsatzstatistik.logik.erfolge
+import de.firstresponder.einsatzstatistik.logik.zielStaende
+import de.firstresponder.einsatzstatistik.logik.einsaetzeJeTag
+import de.firstresponder.einsatzstatistik.logik.statistikBild
+import de.firstresponder.einsatzstatistik.bericht.BerichtZeitraum
+import androidx.compose.foundation.layout.Arrangement
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -467,6 +487,56 @@ class BildschirmTest {
         paparazzi.snapshot("v19_formular_gross") { Rahmen(gross = true) { EinsatzEditor(vm, daten, daten.einsaetze.last(), SnackbarHostState()) } }
         paparazzi.snapshot("v19_darstellung") { Rahmen { Column(Modifier.padding(16.dp)) { DarstellungKarte(vm) } } }
         paparazzi.snapshot("v19_laden_neujahr") { Rahmen(festlich = true) { LadeBildschirm() } }
+    }
+
+    // ------------------------------------------------------------------ Neu in 1.10.0
+
+    @Test
+    fun erfolgeZieleKalender() {
+        val dezember = LocalDateTime(2026, 12, 9, 19, 30)
+        val heute = dezember.date
+        val d = daten.copy(
+            dienste = listOf(Dienst(beginn = "2026-12-05T18:00", ende = "2026-12-06T06:30"), Dienst(beginn = "2026-11-05T18:00", ende = "2026-11-06T06:30")),
+            ziele = Ziele(stundenMonat = 40, einsaetzeMonat = 3, einsaetzeJahr = 100),
+        )
+        val vm = vm()
+        val erfolge: @Composable () -> Unit = { ErfolgeSeite(d, "Max Mustermann", {}, dezember) }
+        paparazzi.snapshot("v110_erfolge") { Rahmen(inhalt = erfolge) }
+        paparazzi.snapshot("v110_erfolge_hell") { Rahmen(dunkel = false, inhalt = erfolge) }
+        paparazzi.snapshot("v110_erfolge_nacht") { Rahmen(nacht = true, inhalt = erfolge) }
+        val karten: @Composable () -> Unit = {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ErfolgeKarte(erfolge(d, "Max Mustermann", dezember)) {}
+                ZieleKarte(zielStaende(d, dezember)) {}
+            }
+        }
+        paparazzi.snapshot("v110_karten") { Rahmen(inhalt = karten) }
+        paparazzi.snapshot("v110_karten_hell") { Rahmen(dunkel = false, inhalt = karten) }
+        val kalender: @Composable () -> Unit = { Column(Modifier.padding(16.dp)) { JahreskalenderKarte(einsaetzeJeTag(d), heute) } }
+        paparazzi.snapshot("v110_kalender") { Rahmen(inhalt = kalender) }
+        paparazzi.snapshot("v110_kalender_hell") { Rahmen(dunkel = false, inhalt = kalender) }
+        paparazzi.snapshot("v110_kalender_nacht") { Rahmen(nacht = true, inhalt = kalender) }
+        paparazzi.snapshot("v110_bild") { Rahmen { BildTeilenSeite(vm, d, SnackbarHostState()) {} } }
+        paparazzi.snapshot("v110_bild_jahr") {
+            Rahmen(dunkel = false) {
+                Column(Modifier.padding(24.dp)) { StatistikBildAnsicht(statistikBild(d, BerichtZeitraum(2026), dezember), BildFarbe.NACHT) }
+            }
+        }
+        // Kleine Vorschau oben, darunter die Aufzeichnung für das geteilte Bild (1080 × 1350 Pixel).
+        paparazzi.snapshot("v110_bild_aufnahme") {
+            Rahmen {
+                val ebene = rememberGraphicsLayer()
+                Column {
+                    StatistikBildAnsicht(statistikBild(d, BerichtZeitraum(2026), dezember), BildFarbe.GRUEN, Modifier.width(140.dp).bildAufzeichnen(ebene))
+                    Canvas(Modifier.fillMaxSize()) { drawLayer(ebene) }
+                }
+            }
+        }
+        paparazzi.snapshot("v110_start_ziele") { Rahmen { Start(d, dezember) } }
+        paparazzi.snapshot("v110_ziele_dialog") { Rahmen { ZieleDialog(d.ziele, {}, {}) } }
+        paparazzi.snapshot("v110_statistik") {
+            Rahmen { Geruest(Bereich.STATISTIK) { StatistikScreen(d, onBericht = {}, onDienste = {}, onFilter = {}, onRueckblick = {}, onErfolge = {}, onBild = {}, onZiele = {}, onTag = {}) } }
+        }
     }
 
     // ------------------------------------------------------------------ Neu in 1.6.0
